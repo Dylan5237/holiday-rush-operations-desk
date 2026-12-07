@@ -1,0 +1,35 @@
+name: holiday-rush
+services:
+  sco-storage:
+    image: containers.intersystems.com/intersystems/supplychainorchestrator-community:2026.1-1.7.3
+    user: root
+    entrypoint: ["/bin/sh", "-ec", "chown \"$$(id -u irisowner):$$(id -g irisowner)\" /external"]
+    volumes:
+      - sco-data:/external
+  sco:
+    image: containers.intersystems.com/intersystems/supplychainorchestrator-community:2026.1-1.7.3
+    hostname: sco
+    depends_on:
+      sco-storage:
+        condition: service_completed_successfully
+    volumes:
+      - sco-data:/external
+      - .:/opt/holiday-rush:ro
+      - ${SCO_DATASET_DIR:-./.local/dataset}:/opt/crunchco-dataset:ro
+    environment:
+      ISC_DATA_DIRECTORY: /external/dur
+  gateway:
+    image: containers.intersystems.com/intersystems/webgateway:2026.1
+    init: true
+    depends_on:
+      - sco
+    ports:
+      - "127.0.0.1:${SCO_GATEWAY_PORT:-58173}:80"
+    environment:
+      ISC_DATA_DIRECTORY: /webgateway-shared/durable
+      ISC_CSP_CONF_FILE: /webgateway-shared/CSP.conf
+      ISC_CSP_INI_FILE: /webgateway-shared/CSP.ini
+    volumes:
+      - ${SCO_GATEWAY_CONFIG_DIR:-./.local/webgateway}:/webgateway-shared
+volumes:
+  sco-data:

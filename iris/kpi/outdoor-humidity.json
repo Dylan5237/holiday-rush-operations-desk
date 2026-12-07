@@ -1,0 +1,16 @@
+{
+  "name": "HolidayRushOutdoorHumidity",
+  "label": "Holiday Rush: outdoor relative humidity",
+  "description": "Highest last observation per source. Filter by source for a specific measurement.",
+  "type": "DeepSee",
+  "baseObject": "Location",
+  "status": "Active",
+  "issueKpi": false,
+  "deepseeKpiSpec": {
+    "namespace": "SC",
+    "cube": "HolidayRushHumidity",
+    "valueType": "raw",
+    "kpiMeasure": "Humidity",
+    "kpiDimensions": [{"name":"source","cubeDimension":"[Source].[H1].[Source]"}]
+  }
+}

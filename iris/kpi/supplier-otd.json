@@ -1,0 +1,16 @@
+{
+  "name": "HolidayRushSupplierOTD",
+  "label": "Holiday Rush: supplier on-time delivery",
+  "description": "Share of signed shipments delivered by the supplier's committed day",
+  "type": "DeepSee",
+  "baseObject": "SupplyShipment",
+  "status": "Active",
+  "issueKpi": false,
+  "deepseeKpiSpec": {
+    "namespace": "SC",
+    "cube": "HolidayRushSupplier",
+    "valueType": "percentage",
+    "kpiConditions": ["[Outcome].[H1].[Outcome].&[OnTime]"],
+    "kpiDimensions": [{"name":"supplier","cubeDimension":"[Supplier].[H1].[Supplier]"}]
+  }
+}

@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sam's Monday Operations Desk — Holiday Rush Supply Chain</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230F172A'/%3E%3Ctext x='2' y='11.5' font-size='8' fill='white' font-family='sans-serif'%3ECC%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-workspace">Skip to main workspace</a>
+
+  <div class="app-shell">
+    <header class="top-bar" aria-label="Global operations context">
+      <div class="top-bar-row top-bar-main">
+        <div class="brand-group">
+          <div class="brand-mark" aria-hidden="true">CC</div>
+          <div class="brand-titles">
+            <h1 class="app-title">Sam's Monday Operations Desk</h1>
+            <p class="app-subtitle">
+              <span class="badge badge-neutral mono" id="ctx-warehouse">Warehouse: Loading…</span>
+              <span class="badge badge-neutral mono" id="ctx-versions" hidden></span>
+            </p>
+          </div>
+        </div>
+
+        <div class="timeline-pair" aria-label="Separated business timelines">
+          <div class="timeline-chip timeline-readonly" id="ctx-snapshot-wrap" title="Historical facts frozen at EOD on ERP snapshot date">
+            <span class="timeline-label">ERP Snapshot</span>
+            <span class="mono timeline-value" id="ctx-snapshot">Loading…</span>
+            <span class="badge badge-neutral badge-compact">Read-Only</span>
+          </div>
+
+          <div class="timeline-chip timeline-picker">
+            <label class="timeline-label" for="ctx-pick-day">Scenario Pick Day</label>
+            <select id="ctx-pick-day" class="select-input mono" aria-label="Scenario Pick Day">
+              <option value="2026-12-11">2026-12-11 (Fri)</option>
+              <option value="2026-12-14" selected>2026-12-14 (Mon)</option>
+              <option value="2026-12-15">2026-12-15 (Tue)</option>
+              <option value="2026-12-18">2026-12-18 (Fri)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <span class="badge badge-sim mono" id="top-sim-indicator" hidden></span>
+          <button type="button" class="weather-pill" id="weather-pill" aria-label="Open Humidity and Alerts view">
+            <span class="weather-pill-icon" aria-hidden="true">☁</span>
+            <span class="weather-pill-text" id="weather-pill-text">Weather Signal: Loading…</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-open-policy" aria-haspopup="dialog">
+            <span aria-hidden="true">?</span>
+            <span>Policy &amp; Formulas</span>
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-open-sco" aria-haspopup="dialog">
+            <span>Verify in SCO</span>
+            <span aria-hidden="true">↗</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="global-context-banner" class="context-alert" hidden role="status"></div>
+
+      <nav class="tab-nav" aria-label="Operations views">
+        <div role="tablist" class="tab-list" aria-label="Primary workbench views">
+          <button
+            type="button"
+            role="tab"
+            id="tab-dispatch"
+            class="tab-btn"
+            aria-selected="true"
+            aria-controls="panel-dispatch"
+            tabindex="0"
+            data-tab="dispatch"
+          >
+            <span class="tab-index mono" aria-hidden="true">1</span>
+            <span>Monday Dispatch</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-fefo"
+            class="tab-btn"
+            aria-selected="false"
+            aria-controls="panel-fefo"
+            tabindex="-1"
+            data-tab="fefo"
+          >
+            <span class="tab-index mono" aria-hidden="true">2</span>
+            <span>FEFO Lot Picker</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-suppliers"
+            class="tab-btn"
+            aria-selected="false"
+            aria-controls="panel-suppliers"
+            tabindex="-1"
+            data-tab="suppliers"
+          >
+            <span class="tab-index mono" aria-hidden="true">3</span>
+            <span>Suppliers &amp; OTD</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-humidity"
+            class="tab-btn"
+            aria-selected="false"
+            aria-controls="panel-humidity"
+            tabindex="-1"
+            data-tab="humidity"
+          >
+            <span class="tab-index mono" aria-hidden="true">4</span>
+            <span>Humidity &amp; Alerts</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-overview"
+            class="tab-btn"
+            aria-selected="false"
+            aria-controls="panel-overview"
+            tabindex="-1"
+            data-tab="overview"
+          >
+            <span class="tab-index mono" aria-hidden="true">5</span>
+            <span>Warehouse Overview</span>
+          </button>
+        </div>
+      </nav>
+    </header>
+
+    <main id="main-workspace" class="workspace" tabindex="-1">
+      <section
+        id="panel-dispatch"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-dispatch"
+        data-tab-panel="dispatch"
+      ></section>
+
+      <section
+        id="panel-fefo"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-fefo"
+        data-tab-panel="fefo"
+        hidden
+      ></section>
+
+      <section
+        id="panel-suppliers"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-suppliers"
+        data-tab-panel="suppliers"
+        hidden
+      ></section>
+
+      <section
+        id="panel-humidity"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-humidity"
+        data-tab-panel="humidity"
+        hidden
+      ></section>
+
+      <section
+        id="panel-overview"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-overview"
+        data-tab-panel="overview"
+        hidden
+      ></section>
+    </main>
+  </div>
+
+  <!-- Screen reader live regions -->
+  <div id="live-polite" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <div id="live-assertive" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+
+  <!-- Policy & Formulas Modal -->
+  <div id="modal-policy" class="modal-backdrop" hidden>
+    <div
+      class="modal-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-policy-title"
+      tabindex="-1"
+    >
+      <div class="modal-header">
+        <div>
+          <h2 id="modal-policy-title" class="modal-title">Operational Policy, Formulas &amp; Boundaries</h2>
+          <p class="modal-subtitle">Whole-order impact diff with displacement attribution — strictly read-only calculations from live SCO REST endpoints.</p>
+        </div>
+        <button type="button" class="btn-icon" data-modal-close="modal-policy" aria-label="Close Policy and Formulas dialog">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="policy-grid">
+          <article class="policy-card">
+            <h3>1. Whole-Order Priority &amp; Read-Only Simulation</h3>
+            <p>Orders due on or before the selected <strong>Scenario Pick Day</strong> (with <code>Open</code> or <code>PartialShip</code> status and positive remaining quantity after snapshot shipments) are evaluated sequentially in deterministic order: <code>(CommittedShipDate ASC, PlacedDate ASC, OrderId ASC)</code>.</p>
+            <p>A whole order consumes inventory only when all remaining BOM components are available. Simulations add an assumed qualified receipt purely in memory — never modifying SCO on-hand inventory or shipping orders.</p>
+          </article>
+
+          <article class="policy-card">
+            <h3>2. FEFO Shelf-Life Rule (Strict Day-21 Cutoff)</h3>
+            <p>Eligible lots must satisfy <code>Quantity &gt; 0</code> and <code>ExpirationDate &gt; Pick Day + 21 calendar days</code>. Any lot expiring on the exact 21st day is excluded.</p>
+            <p>Eligible lots are sorted by <code>(ExpirationDate ASC, InventoryRowUID ASC)</code> so the earliest-expiring compliant lot is picked first.</p>
+          </article>
+
+          <article class="policy-card">
+            <h3>3. Dual-Basis Supplier OTD &amp; Deduplication</h3>
+            <p>Supplier On-Time Delivery is calculated per deduplicated delivered <code>SupplyShipment.UID</code> (multi-line shipments count once). Open in-transit shipments without a confirmed delivery date are excluded from the OTD denominator and tracked separately.</p>
+            <p>Toggle explicitly between <strong>vs. Supplier Committed Date</strong> and <strong>vs. PO Requested Date</strong>; delivered Cube timestamps align to <code>deliveredDateTime</code>.</p>
+          </article>
+
+          <article class="policy-card">
+            <h3>4. Outdoor Weather Signal vs. Indoor Warehouse</h3>
+            <p><strong>Outdoor Weather Signal (Advisory Only) — Not an Indoor Warehouse Sensor Reading.</strong> Recorded observations, synthetic replay fixtures, and live NWS station feeds are kept strictly separate from the historical ERP snapshot timeline.</p>
+            <p>The project inspection rule checks for 2 consecutive valid hourly observations &gt;= 85% RH within a 2-hour freshness window. Reading status never auto-creates an issue.</p>
+          </article>
+
+          <article class="policy-card">
+            <h3>5. Isolated Demand Forecast &amp; Thresholds</h3>
+            <p>Demand plan rows and inventory reorder thresholds are displayed exclusively as planning references in Warehouse Overview and are never mixed into open sales order demand or eligible on-hand stock.</p>
+          </article>
+
+          <article class="policy-card">
+            <h3>Keyboard Shortcuts</h3>
+            <dl class="shortcut-list">
+              <div class="shortcut-row"><dt><kbd>ArrowLeft</kbd> / <kbd>ArrowRight</kbd></dt><dd>Navigate primary tabs (in tab bar) or simulation presets</dd></div>
+              <div class="shortcut-row"><dt><kbd>ArrowUp</kbd> / <kbd>ArrowDown</kbd></dt><dd>Move active selection across dispatch orders; ±1 in Qty input (<kbd>Shift</kbd> for ±5)</dd></div>
+              <div class="shortcut-row"><dt><kbd>Enter</kbd> / <kbd>Space</kbd></dt><dd>Open order inspection drawer / bottom sheet</dd></div>
+              <div class="shortcut-row"><dt><kbd>/</kbd></dt><dd>Focus search or SKU query input</dd></div>
+              <div class="shortcut-row"><dt><kbd>[</kbd> / <kbd>]</kbd></dt><dd>Step simulation receipt quantity -1 / +1</dd></div>
+              <div class="shortcut-row"><dt><kbd>0</kbd></dt><dd>Reset simulation receipt quantity to +0</dd></div>
+              <div class="shortcut-row"><dt><kbd>Esc</kbd></dt><dd>Close open modal or mobile/tablet order drawer</dd></div>
+            </dl>
+          </article>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Verify in SCO Modal -->
+  <div id="modal-sco" class="modal-backdrop" hidden>
+    <div
+      class="modal-dialog modal-dialog-wide"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-sco-title"
+      tabindex="-1"
+    >
+      <div class="modal-header">
+        <div>
+          <h2 id="modal-sco-title" class="modal-title">Verify in SCO — Read-Only State &amp; Endpoint Readback</h2>
+          <p class="modal-subtitle">Confirm that UI simulations never mutate SCO inventory and inspect native SCO verification targets.</p>
+        </div>
+        <button type="button" class="btn-icon" data-modal-close="modal-sco" aria-label="Close Verify in SCO dialog">✕</button>
+      </div>
+      <div class="modal-body" id="modal-sco-body"></div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

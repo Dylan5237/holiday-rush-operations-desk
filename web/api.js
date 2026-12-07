@@ -1,0 +1,193 @@
+const channels = new Map();
+
+function getApiBase() {
+  const configured = typeof window !== 'undefined' && window.__HOLIDAY_RUSH_API_BASE__
+    ? String(window.__HOLIDAY_RUSH_API_BASE__)
+    : '/api/holiday-rush';
+  return configured.replace(/\/+$/, '');
+}
+
+export class ApiError extends Error {
+  constructor({ status = 0, code = 'UNKNOWN_ERROR', message = 'Request failed.', isNetworkError = false } = {}) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.isNetworkError = isNetworkError;
+    this.isContextMismatch = status === 409 || /CONTEXT|VERSION|STALE|MISMATCH/i.test(String(code));
+  }
+}
+
+export function isAbortError(error) {
+  return Boolean(error && error.name === 'AbortError');
+}
+
+export function abortChannel(channel) {
+  const existing = channels.get(channel);
+  if (existing) {
+    existing.abort();
+    channels.delete(channel);
+  }
+}
+
+function abortAndCreateSignal(channel) {
+  abortChannel(channel);
+  const controller = new AbortController();
+  channels.set(channel, controller);
+  return {
+    controller,
+    signal: controller.signal,
+    cleanup() {
+      if (channels.get(channel) === controller) {
+        channels.delete(channel);
+      }
+    },
+  };
+}
+
+async function requestJson(path, params = {}, channel = 'default') {
+  const base = getApiBase();
+  const query = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(params)) {
+    if (value === null || value === undefined || value === '') {
+      continue;
+    }
+    query.set(key, String(value));
+  }
+
+  const qs = query.toString();
+  const url = `${base}${path}${qs ? `?${qs}` : ''}`;
+  const { signal, cleanup } = abortAndCreateSignal(channel);
+
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal,
+    });
+
+    const rawText = await response.text();
+    let payload = null;
+    if (rawText) {
+      try {
+        payload = JSON.parse(rawText);
+      } catch {
+        payload = null;
+      }
+    }
+
+    if (!response.ok) {
+      const code = payload?.error?.code || `HTTP_${response.status}`;
+      const message = payload?.error?.message || response.statusText || `HTTP ${response.status} error`;
+      throw new ApiError({ status: response.status, code, message });
+    }
+
+    if (!payload || typeof payload !== 'object') {
+      throw new ApiError({
+        status: response.status,
+        code: 'INVALID_JSON',
+        message: 'Server returned an empty or non-JSON response.',
+      });
+    }
+
+    return payload;
+  } catch (error) {
+    if (isAbortError(error) || error instanceof ApiError) {
+      throw error;
+    }
+    throw new ApiError({
+      status: 0,
+      code: 'NETWORK_ERROR',
+      message: error?.message || 'Unable to reach Holiday Rush REST API.',
+      isNetworkError: true,
+    });
+  } finally {
+    cleanup();
+  }
+}
+
+export function fetchDispatchOverview({ pickDay }, channel = 'dispatch-overview') {
+  return requestJson('/dispatch/overview', { pickDay }, channel);
+}
+
+export function fetchDispatchOrder({ orderId, pickDay }, channel = 'dispatch-order') {
+  return requestJson(`/dispatch/orders/${encodeURIComponent(orderId)}`, { pickDay }, channel);
+}
+
+export function fetchDispatchSimulate(
+  {
+    pickDay,
+    orderId,
+    shipmentLineId,
+    sku,
+    extraQty,
+    availableDate,
+    expirationDate,
+    compareToExtra,
+    context,
+  },
+  channel = 'dispatch-simulate',
+) {
+  const params = {
+    ...requestContext(context),
+    pickDay,
+    orderId,
+    shipmentLineId,
+    sku,
+    extraQty,
+    availableDate,
+    expirationDate,
+  };
+  if (compareToExtra !== null && compareToExtra !== undefined && compareToExtra !== '') {
+    params.compareToExtra = compareToExtra;
+  }
+  return requestJson('/dispatch/simulate', params, channel);
+}
+
+export function fetchDispatchUnlockPreview(
+  {
+    orderId,
+    pickDay,
+    shipmentLineId,
+    sku,
+    availableDate,
+    expirationDate,
+    context,
+  },
+  channel = 'dispatch-unlock',
+) {
+  return requestJson(
+    `/dispatch/orders/${encodeURIComponent(orderId)}/unlock-preview`,
+    {
+      ...requestContext(context),
+      pickDay,
+      shipmentLineId,
+      sku,
+      availableDate,
+      expirationDate,
+    },
+    channel,
+  );
+}
+
+function requestContext(context) {
+  const { warehouseId, snapshotDate, datasetVersion, ruleVersion } = context || {};
+  return { warehouseId, snapshotDate, datasetVersion, ruleVersion };
+}
+
+export function fetchInventoryFefo({ itemId, pickDay }, channel = 'fefo') {
+  return requestJson('/inventory/fefo', { itemId, pickDay }, channel);
+}
+
+export function fetchSuppliersOtd({ basis, supplierId }, channel = 'suppliers') {
+  return requestJson('/suppliers/otd', { basis, supplierId }, channel);
+}
+
+export function fetchWeatherHumidity({ mode }, channel = 'weather') {
+  return requestJson('/weather/humidity', { mode }, channel);
+}
+
+export function fetchWarehouseOverview({ pickDay }, channel = 'warehouse-overview') {
+  return requestJson('/warehouse/overview', { pickDay }, channel);
+}

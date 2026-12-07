@@ -1,0 +1,68 @@
+"""Serve the contest UI beside a same-origin API on a local development port."""
+
+import argparse
+import json
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
+
+from rush.api import PREFIX, csv_api
+
+
+ROOT = Path(__file__).resolve().parent
+
+
+def handler_for(api, upstream):
+    class Handler(SimpleHTTPRequestHandler):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, directory=ROOT / "web", **kwargs)
+
+        def do_GET(self):
+            selected = urlsplit(self.path)
+            if not selected.path.startswith(PREFIX + "/"):
+                return super().do_GET()
+            if api is not None:
+                status, payload = api.response(selected.path, selected.query)
+                return self.send_json(status, json.dumps(payload).encode())
+            request = Request(upstream + self.path, headers={"Accept": "application/json"})
+            try:
+                with urlopen(request, timeout=30) as response:
+                    self.send_json(response.status, response.read())
+            except HTTPError as error:
+                if "application/json" in error.headers.get("Content-Type", ""):
+                    return self.send_json(error.code, error.read())
+                self.send_json(502, b'{"error":{"code":"SCO_GATEWAY_ERROR","message":"SCO did not return JSON"}}')
+            except (OSError, URLError):
+                self.send_json(502, b'{"error":{"code":"SCO_UNAVAILABLE","message":"SCO could not be reached"}}')
+
+        def send_json(self, status, raw):
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+    return Handler
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--dataset", type=Path, help="offline development with the pinned official CSVs")
+    mode.add_argument("--sco-url", help="loopback SCO gateway URL, such as http://127.0.0.1:58173")
+    parser.add_argument("--port", default=58174, type=int)
+    parser.add_argument("--weather-state", default=ROOT / ".local/weather.sqlite3", type=Path)
+    args = parser.parse_args()
+    if args.sco_url:
+        gateway = urlsplit(args.sco_url)
+        if (gateway.scheme not in {"http", "https"} or gateway.hostname not in {"localhost", "127.0.0.1"}
+                or gateway.username or gateway.password or gateway.path not in {"", "/"} or gateway.query or gateway.fragment):
+            parser.error("The SCO gateway must be a loopback HTTP origin without credentials")
+    local_api = csv_api(args.dataset, args.weather_state) if args.dataset else None
+    upstream = args.sco_url.rstrip("/") if args.sco_url else None
+    with ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(local_api, upstream)) as server:
+        print(f"Holiday Rush at http://127.0.0.1:{args.port}", flush=True)
+        server.serve_forever()

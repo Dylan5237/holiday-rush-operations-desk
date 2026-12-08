@@ -568,7 +568,7 @@ def _claim(kind, raw, fields, ranks, text):
     }
 
 
-def _claims(texts, fields, ranks):
+def _claims(texts, fields, ranks, current_fields=None):
     claims = []
     for text in texts:
         scan = ID_FRAGMENT_RE.sub(" ", text)
@@ -584,7 +584,7 @@ def _claims(texts, fields, ranks):
             scan, re.I,
         ):
             prefix = scan[max(0, match.start() - 24):match.start()]
-            if re.search(r"(?:adds?|adding|gains?|improves?|increases?|[+-])\s*$", prefix, re.I):
+            if re.search(r"(?:adds?|adding|gains?|improves?|increases?|[+-]|rank)\s*$", prefix, re.I):
                 continue
             claims.append(_claim(match.group(2).lower(), match.group(1), fields, ranks, text))
         for match in re.finditer(
@@ -623,11 +623,12 @@ def _claims(texts, fields, ranks):
             claims.append(_claim("rank", match.group(1), fields, ranks, text))
         if re.search(r"\b(?:no|zero)\s+(?:orders?\s+)?(?:were\s+)?(?:displaced|displacement)\b", scan, re.I):
             displaced = set()
+            source = current_fields or fields
             if re.search(r"\b(?:one|1|single|previous|comparison)[\s-]+unit", scan, re.I):
                 displaced.update(fields.get("comparisonDisplacedCount", set()))
             else:
                 for alias in ("displaced", "displacedCount"):
-                    displaced.update(fields.get(alias, set()))
+                    displaced.update(source.get(alias, set()))
             claims.append({
                 "kind": "no-displacement", "value": "0", "ok": not any(float(value) for value in displaced),
                 "expected": sorted(displaced)[:6], "text": _clip(text, 160),
@@ -656,7 +657,10 @@ def _grounding(answer, facts):
                     derived_matches.append(token)
                 continue
             unmatched.append({"value": token, "context": _clip(text, 180)})
-    claims = _claims(texts, fields, ranks)
+    current_fields = None
+    if isinstance(facts, dict) and "tools" in facts:
+        _, current_fields, _, _ = _fact_sets(facts["tools"])
+    claims = _claims(texts, fields, ranks, current_fields)
     failed = [claim for claim in claims if not claim["ok"]]
     evidence = [
         item for action in answer.get("actions") or [] for item in action.get("evidence") or []

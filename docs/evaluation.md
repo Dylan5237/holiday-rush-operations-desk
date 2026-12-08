@@ -25,3 +25,20 @@ python scripts/verify.py http://127.0.0.1:58174 --source sco --native
 ```
 
 The first command checks **12 prewritten expected decisions** and **13 persisted event lifecycle steps** across the complete shift and a second run with missing observations. The lifecycle check uses a counting writer to verify two create requests per run. A new episode after the gap must wait for a second high reading and receive its own issue ID. The second command confirms that the running SCO API exposes all five checkpoints and a linked native inspection. The third reads native KPIs and verifies that two replays still leave one persisted issue for the default fixture.
+
+## Workflow efficiency: deterministic path vs agent
+
+The same decision was measured on the pinned snapshot: **does a 2-unit Candy Canes receipt on shipment line `190f9f52-8de6-4678-932d-a945ba701d12-20` clear order rank 92, and does anything displace?** The deterministic sequence mirrors the 0.2.0 workbench: dispatch overview, order detail, unlock preview, then the receipt simulation. The 0.4.0 agent receives one natural-language question and chooses its own read-only tools.
+
+```shell
+python -m scripts.compare_workflow_efficiency http://127.0.0.1:58177 --repeat 3
+```
+
+Measured on December 9, 2026, three runs against the local CSV-backed server:
+
+| Path | Client operations | Tool calls | Wall time, mean (range) | Response bytes, mean | Business result |
+| --- | --- | --- | --- | --- | --- |
+| Deterministic workbench (0.2.0 capability) | 4 HTTP requests | 0 | **53.2 ms** (43.1-63.9) | 81,106 | 117 → 118 ready; rank 92 entered; 0 displaced; minimum 2 |
+| AI agent (0.4.0) | 1 question | 3-4 read-only tools | **6,702 ms** (6,104-7,309) | 10,152 | 117 → 118 ready; 1 entered; 0 displaced; minimum 2 |
+
+The agent answered with `grounding: full`, `evidenceStatus: full` and no failed business claims in all three runs. The deterministic API is about two orders of magnitude faster in wall time because it omits model latency; the agent reduces the client to one operation and returns a grounded explanation instead of raw JSON. The measurement does not claim human-time savings, because the browser interaction was not instrumented. The reproducible artifact is `.local/artifacts/efficiency-0.4.0.json`.

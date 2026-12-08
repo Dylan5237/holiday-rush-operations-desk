@@ -21,6 +21,8 @@ The **AI Briefing** tab is the default landing view. A live model plans and expl
 
 The custom agent was chosen after checking the SCO Community Edition image. The image contains `SC.Core.AI.*` and `/api/SC/scai/v1`, but the shipped assistant does not expose custom tool or agent registration and requires Azure bring-your-own-license. The application therefore keeps the deterministic SCO capabilities and adds its own guarded tool layer.
 
+![AI decision layer: browser, IRIS/SCO dispatch, AgentService, 14 read-only tools, DeepSeek API, deterministic engine and guardrails](https://github.com/Dylan5237/holiday-rush-operations-desk/raw/main/docs/architecture-ai.png)
+
 ## What the evidence says
 
 On the pinned December 11 snapshot, the promise-date policy packs **117 of 140** orders for December 14. A smaller-orders-first policy packs **121**, but 12 orders enter the ready queue and 8 already-ready orders leave it; across the 16 pick-day and receipt combinations, 12 change the ready set. The application keeps the promise-date policy and shows both the entered and displaced orders. [Evaluation](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.3.0/docs/evaluation.md) describes the comparison and its limits.

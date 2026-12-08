@@ -36,7 +36,7 @@ In **Humidity & Alerts**, select **Synthetic Demo Replay** to see two hourly obs
 
 | Feature | Evidence |
 | --- | --- |
-| Promise-date allocation, receipt impact and batch holds | [Allocation and lot trace](rush/dispatch.py), plus order swaps, batch changes and unchanged native inventory in [the verifier](scripts/verify.py) |
+| Promise-date allocation, receipt impact and batch holds | [Allocation and lot trace](rush/dispatch.py), plus order swaps, batch changes and unchanged native inventory in [the verifier](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/scripts/verify.py) |
 | Official data and supplier KPI | [Native SCO data adapter](rush/sco_data.py), [SCO Analytics Cube](iris/HolidayRush/SupplierCube.cls), and [KPI definition](iris/kpi/supplier-otd.json) |
 | Outdoor humidity and inspection | [Hourly observation rule](rush/weather.py), [native issue job](iris/HolidayRush/WeatherJob.cls), and [humidity KPI definition](iris/kpi/outdoor-humidity.json) |
 | Community Idea DPI-I-772 | [Production business service](iris/HolidayRush/WeatherService.cls), [event aggregation](rush/weather_production.py), and [Community Opportunity](https://ideas.intersystems.com/ideas/DPI-I-772) |

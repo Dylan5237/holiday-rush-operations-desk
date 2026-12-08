@@ -88,7 +88,8 @@ def install(dataset, port):
         'try { set s=##class(HolidayRush.Install).RegisterApi() if $SYSTEM.Status.IsError(s) { do $SYSTEM.Status.DisplayError(s) halt } } catch ex { write ex.DisplayString(),! halt }',
         'try { write ##class(HolidayRush.Install).ImportData("/opt/crunchco-dataset"),! } catch ex { write ex.DisplayString(),! halt }',
         'try { set s=##class(HolidayRush.Install).SetupAnalytics() if $SYSTEM.Status.IsError(s) { do $SYSTEM.Status.DisplayError(s) halt } } catch ex { write ex.DisplayString(),! halt }',
-        'try { write ##class(HolidayRush.WeatherJob).Run("demo"),! } catch ex { write ex.DisplayString(),! halt }',
+        'try { set s=##class(HolidayRush.WeatherService).Configure() if $SYSTEM.Status.IsError(s) { do $SYSTEM.Status.DisplayError(s) halt } } catch ex { write ex.DisplayString(),! halt }',
+        'try { set s=##class(HolidayRush.WeatherService).SeedReplay() if $SYSTEM.Status.IsError(s) { do $SYSTEM.Status.DisplayError(s) halt } } catch ex { write ex.DisplayString(),! halt }',
         'write "HOLIDAY_RUSH_INSTALL_OK",!',
         'halt',
     ]
@@ -107,10 +108,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", type=Path, help="reuse an existing checkout of the pinned contest dataset")
     parser.add_argument("--port", type=int, default=58173)
+    parser.add_argument("--serve", action="store_true", help="start the review workbench after installation")
+    parser.add_argument("--workbench-port", type=int, default=58174)
     args = parser.parse_args()
     url = install(prepare_assets(args.dataset), args.port)
     print(f"SCO data API ready: {url}")
-    print(f"Run the workbench: {Path(sys.executable).name} serve.py --sco-url {url}")
+    if args.serve:
+        try:
+            subprocess.run(
+                [sys.executable, "-B", "serve.py", "--sco-url", url, "--port", str(args.workbench_port)],
+                cwd=ROOT, check=True,
+            )
+        except KeyboardInterrupt:
+            pass
+    else:
+        print(f"Run the workbench: {Path(sys.executable).name} serve.py --sco-url {url}")
 
 
 if __name__ == "__main__":

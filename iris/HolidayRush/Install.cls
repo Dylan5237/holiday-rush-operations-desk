@@ -3,6 +3,12 @@ Include %occStatus
 Class HolidayRush.Install Extends %RegisteredObject
 {
 
+ClassMethod AssetRoot() As %String
+{
+    If ##class(%File).Exists("/opt/holiday-rush/rush/api.py") { Return "/opt/holiday-rush" }
+    Return ##class(%File).ManagerDirectory()_"holiday-rush"
+}
+
 ClassMethod RegisterApi() As %Status
 {
     New $Namespace
@@ -20,6 +26,10 @@ ClassMethod RegisterApi() As %Status
         Set grant = ##class(%SQL.Statement).%ExecDirect(, "GRANT SELECT ON SC_Data."_table_" TO HolidayRushRead")
         If grant.%SQLCODE < 0 { Return $$$ERROR($$$GeneralError, "Read access to "_table_": "_grant.%Message) }
     }
+    Set view = ##class(%SQL.Statement).%ExecDirect(, "CREATE OR REPLACE VIEW HolidayRush.WeatherPollEvent AS SELECT Text,TimeLogged FROM Ens_Util.Log WHERE ConfigName='HolidayRushWeatherPoll' AND Text LIKE 'HolidayRushWeather|%'")
+    If view.%SQLCODE < 0 { Return $$$ERROR($$$GeneralError, "Weather production view: "_view.%Message) }
+    Set grant = ##class(%SQL.Statement).%ExecDirect(, "GRANT SELECT ON HolidayRush.WeatherPollEvent TO HolidayRushRead")
+    If grant.%SQLCODE < 0 { Return $$$ERROR($$$GeneralError, "Read access to the weather production view: "_grant.%Message) }
     Set $Namespace = "%SYS"
     Set properties("NameSpace") = "SC"
     Set properties("DispatchClass") = "HolidayRush.Dispatch"
@@ -35,9 +45,10 @@ ClassMethod RegisterApi() As %Status
 ClassMethod ImportData(folder As %String) As %String(MAXLEN = 1048576) [ Language = python ]
 {
     import json
+    import iris
     import sys
 
-    root = "/opt/holiday-rush"
+    root = iris.cls("HolidayRush.Install").AssetRoot()
     if root not in sys.path:
         sys.path.insert(0, root)
     from rush.install import install_snapshot
@@ -58,9 +69,10 @@ ClassMethod SetupAnalytics() As %Status
     }
     Set status = ##class(%DeepSee.Utils).%BuildCube("HolidayRushSupplier", 0, 0)
     If $$$ISERR(status) { Return status }
-    Set status = ..RegisterKpi("HolidayRushSupplierOTD", "/opt/holiday-rush/iris/kpi/supplier-otd.json")
+    Set directory = ..AssetRoot()_"/iris/kpi/"
+    Set status = ..RegisterKpi("HolidayRushSupplierOTD", directory_"supplier-otd.json")
     If $$$ISERR(status) { Return status }
-    Return ..RegisterKpi("HolidayRushOutdoorHumidity", "/opt/holiday-rush/iris/kpi/outdoor-humidity.json")
+    Return ..RegisterKpi("HolidayRushOutdoorHumidity", directory_"outdoor-humidity.json")
 }
 
 ClassMethod RegisterKpi(name As %String, path As %String) As %Status [ Private ]
@@ -84,9 +96,10 @@ ClassMethod RegisterKpi(name As %String, path As %String) As %Status [ Private ]
 
 ClassMethod LoadSupplierFacts() As %Integer [ Language = python, Private ]
 {
+    import iris
     import sys
 
-    root = "/opt/holiday-rush"
+    root = iris.cls("HolidayRush.Install").AssetRoot()
     if root not in sys.path:
         sys.path.insert(0, root)
     from rush.analytics import load_supplier_facts

@@ -1,5 +1,4 @@
 import json
-import os
 import re
 from datetime import date
 from functools import lru_cache
@@ -9,11 +8,13 @@ from urllib.parse import parse_qs
 from .data import DATASET_VERSION, PICK_DAY, ROW_COUNTS, RULE_VERSION, SNAPSHOT, WAREHOUSE, RequestError, load_csv
 from .dispatch import Dispatch
 from .metrics import SupplierPerformance, warehouse_overview
-from .weather import Weather
+from .weather import Weather, sco_weather_state
+from .weather_production import production_stats
 
 
 PREFIX = "/api/holiday-rush"
 ORDER_ROUTE = re.compile(r"/dispatch/orders/([0-9a-fA-F-]{36})(/unlock-preview)?")
+CHALLENGE_LOT = "258f96f8-0007-4008-9ec4-00623a2778ea"
 
 
 def date_param(query, name, default=None):
@@ -67,8 +68,23 @@ class Api:
             return {"status": "ok", "source": self.source, "datasetVersion": DATASET_VERSION}
         if route == "/weather/humidity":
             return self.weather.view(query.get("mode", "demo"))
+        if route == "/weather/production":
+            return production_stats() if self.source == "sco" else {"source": self.source}
+        if route == "/dispatch/lot-hold":
+            return self.dispatch_for(query).simulate_lot_hold(query.get("lotId"))
+        if route == "/dispatch/challenge":
+            dispatch = self.dispatch_for({**query, "pickDay": PICK_DAY.isoformat()})
+            return {
+                "caseId": "gingerbread-lot-hold", "seconds": 90, "readOnly": True,
+                "context": dispatch.context(), "lot": dispatch.lot_details(CHALLENGE_LOT),
+            }
         if route == "/suppliers/otd":
-            return self.suppliers.report(query.get("basis", "committed"), query.get("supplierId"))
+            detail = query.get("detail")
+            if detail not in {None, "all"} or (detail == "all" and "supplierId" in query):
+                raise RequestError("INVALID_DETAIL", "Use detail=all or filter by supplierId")
+            return self.suppliers.report(
+                query.get("basis", "committed"), query.get("supplierId"), all_shipments=detail == "all"
+            )
         match = ORDER_ROUTE.fullmatch(route)
         if route in {"/dispatch/overview", "/inventory/fefo", "/dispatch/simulate", "/warehouse/overview"} or match:
             dispatch = self.dispatch_for(query)
@@ -123,7 +139,7 @@ def sco_api():
     if any(len(tables.get(name, ())) != count for name, count in ROW_COUNTS.items()):
         raise ValueError("SCO does not contain the complete contest snapshot")
     return Api(
-        tables, Weather(os.environ.get("HOLIDAY_RUSH_WEATHER_DB", "/external/holiday-rush/weather.sqlite3")),
+        tables, Weather(sco_weather_state()),
         "sco", active_sco_issues,
     )
 

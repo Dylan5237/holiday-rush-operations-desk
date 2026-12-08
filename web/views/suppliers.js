@@ -1,4 +1,5 @@
 import { fetchSuppliersOtd, isAbortError } from '../api.js';
+import { originalText } from '../i18n.js';
 import {
   copyText,
   escapeHtml,
@@ -37,8 +38,13 @@ export function createSuppliersView({ panel, announcePolite }) {
               <h2 class="section-title">Suppliers &amp; On-Time Delivery (OTD)</h2>
               <p class="section-subtitle">
                 Unit: Deduplicated Delivered Supply Shipments (In-Transit excluded from OTD).
-                <span class="mono">Cube Basis: actualTimeOfArrival aligned to deliveredDateTime for delivered rows.</span>
               </p>
+              <details class="inline-disclosure" style="margin-top: 6px;">
+                <summary>Cube alignment &amp; deduplication note</summary>
+                <div class="inline-disclosure-body mono">
+                  Multi-line SupplyShipment.UIDs count once; actualTimeOfArrival aligns to deliveredDateTime for delivered rows.
+                </div>
+              </details>
             </div>
 
             <div class="sim-group">
@@ -136,7 +142,7 @@ export function createSuppliersView({ panel, announcePolite }) {
       if (copyBtn) {
         const ok = await copyText(copyBtn.getAttribute('data-copy-text'));
         if (ok) {
-          const prev = copyBtn.textContent;
+          const prev = originalText(copyBtn);
           copyBtn.textContent = '✓ Copied';
           announcePolite('Shipment ID copied to clipboard.');
           window.setTimeout(() => {

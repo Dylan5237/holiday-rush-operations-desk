@@ -1,3 +1,4 @@
+import csv
 import json
 import os
 import sqlite3
@@ -16,6 +17,23 @@ STATION = "KCXY"
 THRESHOLD = 85
 FRESHNESS = timedelta(hours=2)
 HOUR = timedelta(hours=1)
+REPLAY_FILE = Path(__file__).resolve().parents[1] / "data" / "humidity-replay.csv"
+REPLAY_CHECKPOINTS = (
+    ("09:00", "Isolated spike"),
+    ("13:00", "First sustained high"),
+    ("15:00", "Two lower readings"),
+    ("17:00", "Second episode"),
+    ("22:01", "Source falls stale"),
+)
+
+
+def sco_weather_state():
+    state = os.environ.get("HOLIDAY_RUSH_WEATHER_DB")
+    if state:
+        return Path(state)
+    if Path("/external").is_dir():
+        return Path("/external/holiday-rush/weather.sqlite3")
+    return REPLAY_FILE.parents[1] / "state" / "weather.sqlite3"
 
 
 @dataclass(frozen=True)
@@ -35,13 +53,22 @@ def time_at(value):
     return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc)
 
 
+def replay_observations():
+    """Load authored outdoor-humidity values for the synthetic Monday exercise."""
+    with REPLAY_FILE.open(encoding="utf-8", newline="") as stream:
+        return [
+            Observation(time_at(row["observed_at_utc"]), float(row["relative_humidity_pct"]))
+            for row in csv.DictReader(stream)
+        ]
+
+
 def read_observations(mode):
     if mode == "recorded":
         at = time_at("2026-11-30T07:50:00Z")
         return at, [Observation(at, 93.45)]
     if mode == "demo":
         clock = time_at("2026-12-14T13:00:00Z")
-        return clock, [Observation(clock - HOUR, 86), Observation(clock, 88)]
+        return clock, replay_observations()
     if mode != "live":
         raise RequestError("INVALID_MODE", "Choose recorded, demo, or live")
 
@@ -105,6 +132,17 @@ def classify(clock, observations):
     return "high", start, recent
 
 
+def replay_summary(observations):
+    checkpoints = []
+    for at, label in REPLAY_CHECKPOINTS:
+        state, _, recent = classify(time_at(f"2026-12-14T{at}:00Z"), observations)
+        checkpoints.append({
+            "checkpoint": at, "label": label, "state": state,
+            "humidity": [obs.humidity for obs in recent],
+        })
+    return {"observationCount": len(observations), "timezone": "UTC", "checkpoints": checkpoints}
+
+
 class ScoIssueWriter:
     def read_or_create(self, key):
         import iris
@@ -136,12 +174,15 @@ class Weather:
                     ).fetchone()
                     if linked and linked[1] == recent[-1].bucket.isoformat():
                         identifier = linked[0]
-        return {
+        report = {
             "mode": mode, "station": STATION, "observations": [obs.json() for obs in recent],
             "state": state, "issueId": identifier,
             "issueState": "linked" if identifier else "eligible" if state == "high" else "notTriggered",
             "threshold": THRESHOLD, "observedClock": clock.isoformat(), "outdoorOnly": True,
         }
+        if mode == "demo":
+            report["replay"] = replay_summary(observations)
+        return report
 
     def ingest(self, mode, source=read_observations):
         if mode not in {"demo", "live"} or self.writer is None:
@@ -165,7 +206,8 @@ class Weather:
                 bucket = obs.bucket.isoformat()
                 if last_at is not None and bucket <= last_at:
                     continue
-                if last_at is None or obs.bucket - time_at(last_at) != HOUR:
+                if last_at is not None and obs.bucket - time_at(last_at) != HOUR:
+                    identifier = None
                     low = 0
                 low = low + 1 if obs.humidity < THRESHOLD else 0
                 if low >= 2:

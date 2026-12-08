@@ -83,7 +83,6 @@ export function createOverviewView({ panel, onJumpToFefo, onJumpToSuppliers, onO
       if (isAbortError(error)) return;
       state.loading = false;
       state.error = error;
-      state.data = null;
       render();
     }
   }
@@ -174,30 +173,36 @@ export function createOverviewView({ panel, onJumpToFefo, onJumpToSuppliers, onO
         </section>
 
         <section class="isolated-ref-card" aria-label="Isolated demand forecast and inventory thresholds">
-          <div class="alert-box alert-info" style="margin-bottom: 14px;">
+          <div class="sim-row" style="margin-bottom: 12px;">
             <div>
-              <strong>Reference Only — Isolated Planning Signals:</strong>
-              Demand Forecast (Separate from Open Orders) and Inventory Thresholds are <strong>NOT</strong> added to open sales order demand or available on-hand stock.
+              <h2 class="section-title">Isolated Planning References</h2>
+              <p class="section-subtitle">
+                Demand Forecast and Inventory Reorder Thresholds are displayed for reference only and are <strong>NOT</strong> added to open sales order demand or available on-hand stock.
+              </p>
             </div>
             <span class="badge badge-neutral mono">Strictly Isolated</span>
           </div>
 
           <div class="two-col-grid">
-            <div class="diff-list-box">
-              <div class="order-card-row" style="margin-bottom: 8px;">
-                <h3 class="section-title" style="font-size: 13.5px;">Demand Forecast (Separate from Open Orders)</h3>
-                <span class="badge badge-neutral mono">${formatRowCount(forecastRows)} rows</span>
+            <details class="evidence-disclosure">
+              <summary class="evidence-summary">
+                <span class="evidence-title">Demand Forecast (Separate from Open Orders)</span>
+                <span class="badge badge-neutral badge-compact mono">${formatRowCount(forecastRows)} rows</span>
+              </summary>
+              <div class="evidence-body">
+                ${renderReferenceBody(forecastRows, ['productId', 'locationId', 'startDate', 'periodLength', 'quantity'])}
               </div>
-              ${renderReferenceBody(forecastRows, ['productId', 'locationId', 'startDate', 'periodLength', 'quantity'])}
-            </div>
+            </details>
 
-            <div class="diff-list-box">
-              <div class="order-card-row" style="margin-bottom: 8px;">
-                <h3 class="section-title" style="font-size: 13.5px;">Inventory Reorder Thresholds (Separate from On-Hand)</h3>
-                <span class="badge badge-neutral mono">${formatRowCount(thresholdRows)} rows</span>
+            <details class="evidence-disclosure">
+              <summary class="evidence-summary">
+                <span class="evidence-title">Inventory Reorder Thresholds (Separate from On-Hand)</span>
+                <span class="badge badge-neutral badge-compact mono">${formatRowCount(thresholdRows)} rows</span>
+              </summary>
+              <div class="evidence-body">
+                ${renderReferenceBody(thresholdRows, ['productId', 'locationId', 'minQty', 'maxQty', 'reorderPoint'])}
               </div>
-              ${renderReferenceBody(thresholdRows, ['productId', 'locationId', 'minQty', 'maxQty', 'reorderPoint'])}
-            </div>
+            </details>
           </div>
         </section>
 

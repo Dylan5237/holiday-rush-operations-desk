@@ -1,0 +1,171 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.7.0/schema.json",
+  "name": "00000000000000000006",
+  "position": {
+    "x": 22,
+    "y": 502,
+    "z": 6,
+    "tabOrder": 6,
+    "width": 1236,
+    "height": 299
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Shipments"
+                    }
+                  },
+                  "Property": "Supplier"
+                }
+              },
+              "queryRef": "Shipments.Supplier",
+              "nativeQueryRef": "Supplier"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Shipments"
+                    }
+                  },
+                  "Property": "Outcome"
+                }
+              },
+              "queryRef": "Shipments.Outcome",
+              "nativeQueryRef": "Outcome"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Shipments"
+                    }
+                  },
+                  "Property": "Days late"
+                }
+              },
+              "queryRef": "Shipments.Days late",
+              "nativeQueryRef": "Days late"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Shipments"
+                    }
+                  },
+                  "Property": "ETA"
+                }
+              },
+              "queryRef": "Shipments.ETA",
+              "nativeQueryRef": "ETA"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Shipments"
+                    }
+                  },
+                  "Property": "Delivered"
+                }
+              },
+              "queryRef": "Shipments.Delivered",
+              "nativeQueryRef": "Delivered"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Shipments"
+                    }
+                  },
+                  "Property": "Compared date"
+                }
+              },
+              "queryRef": "Shipments.Compared date",
+              "nativeQueryRef": "Compared date"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Shipments"
+                    }
+                  },
+                  "Property": "Date basis"
+                }
+              },
+              "queryRef": "Shipments.Date basis",
+              "nativeQueryRef": "Date basis"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Shipments"
+                    }
+                  },
+                  "Property": "Shipment"
+                }
+              },
+              "queryRef": "Shipments.Shipment",
+              "nativeQueryRef": "Shipment"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Shipments"
+                    }
+                  },
+                  "Property": "Purchase orders"
+                }
+              },
+              "queryRef": "Shipments.Purchase orders",
+              "nativeQueryRef": "Purchase orders"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Shipment details \u00b7 select an outcome above to find exceptions'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

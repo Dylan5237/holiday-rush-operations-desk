@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Export generator="Cache" version="25">
+  <Document name="holiday-rush-sco.ZPM">
+    <Module>
+      <Name>holiday-rush-sco</Name>
+      <Version>0.2.0</Version>
+      <Description>Holiday Rush REST, supplier and humidity analytics for the SCO Community Edition SC namespace</Description>
+      <Packaging>module</Packaging>
+      <SourcesRoot>iris</SourcesRoot>
+      <Resource Name="HolidayRush.PKG" Directory="."/>
+      <FileCopy Name="rush/" Target="${mgrDir}holiday-rush/rush/"/>
+      <FileCopy Name="data/humidity-replay.csv" Target="${mgrDir}holiday-rush/data/humidity-replay.csv"/>
+      <FileCopy Name="iris/kpi/" Target="${mgrDir}holiday-rush/iris/kpi/"/>
+    </Module>
+  </Document>
+</Export>

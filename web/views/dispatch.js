@@ -1,3 +1,4 @@
+import { originalText } from '../i18n.js';
 import {
   fetchDispatchOrder,
   fetchDispatchOverview,
@@ -60,6 +61,7 @@ export function createDispatchView({
     filter: 'all', // 'all' | 'blocked' | 'changed' | 'entered' | 'displaced'
     searchQuery: '',
     diffExpanded: false,
+    simOptionsOpen: false,
     mobileSimExpanded: false,
     mobileDrawerOpen: false,
     lastFocusedTrigger: null,
@@ -81,20 +83,19 @@ export function createDispatchView({
         <section class="sim-bar" id="dispatch-sim-bar" aria-label="Read-only receipt simulator">
           <div class="sim-mobile-bar">
             <div class="sim-group">
-              <span class="badge badge-sim mono" id="sim-mobile-summary">🔒 Sim: +0 PART001</span>
+              <span class="badge badge-sim mono" id="sim-mobile-summary">Baseline (+0) · PART001</span>
             </div>
             <button type="button" class="btn btn-secondary btn-sm" id="sim-mobile-toggle" aria-expanded="false" aria-controls="sim-controls-body">
-              Edit Sim
+              What-If Sim
             </button>
           </div>
 
           <div class="sim-controls-body is-collapsed" id="sim-controls-body">
             <div class="sim-row">
               <div class="sim-group">
-                <label class="control-label" for="sim-sku-select">SKU</label>
-                <select id="sim-sku-select" class="select-input mono"></select>
+                <span class="control-label">What-If Receipt</span>
+                <span class="badge badge-neutral mono" id="sim-sku-pill">PART001</span>
 
-                <span class="control-label">Add Qualified Receipt (+Units)</span>
                 <div class="segmented-group" id="sim-preset-group" role="radiogroup" aria-label="Preset receipt quantities">
                   ${PRESET_QTYS.map(
                     (qty, idx) => `
@@ -122,48 +123,60 @@ export function createDispatchView({
                     aria-label="Custom qualified receipt quantity"
                   >
                   <button type="button" class="btn btn-secondary btn-sm mono" id="sim-step-plus" aria-label="Increase simulated receipt by 1">+</button>
-                  <button type="button" class="btn btn-secondary btn-sm" id="sim-reset-btn">Reset to +0</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="sim-reset-btn" hidden>Reset</button>
                 </div>
               </div>
 
               <div class="sim-group">
-                <span class="badge badge-neutral mono" id="sim-readonly-badge">Simulation Read-Only</span>
+                <span class="badge badge-neutral mono" id="sim-readonly-badge">Baseline · Read-Only</span>
                 <span class="badge badge-info mono" id="sim-line-pill" hidden></span>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm"
+                  id="sim-options-toggle"
+                  aria-expanded="false"
+                  aria-controls="sim-advanced-row"
+                >Options &amp; Dates ▾</button>
               </div>
             </div>
 
-            <div class="sim-row">
-              <div class="sim-group">
-                <span class="control-label">Compare</span>
-                <div class="segmented-group" id="sim-compare-group" role="radiogroup" aria-label="Simulation comparison basis">
-                  <button
-                    type="button"
-                    role="radio"
-                    class="seg-btn is-active"
-                    data-compare-mode="baseline"
-                    aria-checked="true"
-                    tabindex="0"
-                  >Compare vs. Baseline (+0)</button>
-                  <button
-                    type="button"
-                    role="radio"
-                    class="seg-btn"
-                    data-compare-mode="previous"
-                    aria-checked="false"
-                    tabindex="-1"
-                  >Compare vs. Previous Step</button>
-                </div>
-                <span class="cell-secondary mono" id="sim-compare-pair"></span>
-              </div>
+            <div class="sim-advanced-row" id="sim-advanced-row" hidden>
+              <div class="sim-row">
+                <div class="sim-group">
+                  <label class="control-label" for="sim-sku-select">SKU</label>
+                  <select id="sim-sku-select" class="select-input mono"></select>
 
-              <div class="sim-group">
-                <div class="sim-date-field">
-                  <label class="control-label" for="sim-available-date">Assumed Available Date</label>
-                  <input id="sim-available-date" type="date" class="text-input mono" value="${escapeHtml(state.availableDate)}">
+                  <span class="control-label">Compare</span>
+                  <div class="segmented-group" id="sim-compare-group" role="radiogroup" aria-label="Simulation comparison basis">
+                    <button
+                      type="button"
+                      role="radio"
+                      class="seg-btn is-active"
+                      data-compare-mode="baseline"
+                      aria-checked="true"
+                      tabindex="0"
+                    >vs. Baseline (+0)</button>
+                    <button
+                      type="button"
+                      role="radio"
+                      class="seg-btn"
+                      data-compare-mode="previous"
+                      aria-checked="false"
+                      tabindex="-1"
+                    >vs. Previous Step</button>
+                  </div>
+                  <span class="cell-secondary mono" id="sim-compare-pair"></span>
                 </div>
-                <div class="sim-date-field">
-                  <label class="control-label" for="sim-expiration-date">Assumed Expiration Date</label>
-                  <input id="sim-expiration-date" type="date" class="text-input mono" value="${escapeHtml(state.expirationDate)}">
+
+                <div class="sim-group">
+                  <div class="sim-date-field">
+                    <label class="control-label" for="sim-available-date">Available</label>
+                    <input id="sim-available-date" type="date" class="text-input mono" value="${escapeHtml(state.availableDate)}">
+                  </div>
+                  <div class="sim-date-field">
+                    <label class="control-label" for="sim-expiration-date">Expiration</label>
+                    <input id="sim-expiration-date" type="date" class="text-input mono" value="${escapeHtml(state.expirationDate)}">
+                  </div>
                 </div>
               </div>
             </div>
@@ -189,10 +202,13 @@ export function createDispatchView({
                     autocomplete="off"
                   >
                 </div>
-              </div>
-              <div class="queue-toolbar-row">
-                <span class="cell-secondary mono">Order Priority: CommittedShipDate ASC → PlacedDate ASC → OrderId ASC (Locked)</span>
-                <span class="cell-secondary mono" id="dispatch-queue-count"></span>
+                <div class="queue-meta-inline">
+                  <span class="cell-secondary mono" id="dispatch-queue-count"></span>
+                  <details class="inline-disclosure inline-disclosure-compact">
+                    <summary>Priority rule</summary>
+                    <div class="inline-disclosure-body mono">CommittedShipDate ASC → PlacedDate ASC → OrderId ASC (Locked)</div>
+                  </details>
+                </div>
               </div>
             </div>
 
@@ -218,6 +234,7 @@ export function createDispatchView({
       simMobileToggle: panel.querySelector('#sim-mobile-toggle'),
       simMobileSummary: panel.querySelector('#sim-mobile-summary'),
       simControlsBody: panel.querySelector('#sim-controls-body'),
+      simSkuPill: panel.querySelector('#sim-sku-pill'),
       simSkuSelect: panel.querySelector('#sim-sku-select'),
       simPresetGroup: panel.querySelector('#sim-preset-group'),
       simStepMinus: panel.querySelector('#sim-step-minus'),
@@ -226,6 +243,8 @@ export function createDispatchView({
       simResetBtn: panel.querySelector('#sim-reset-btn'),
       simReadonlyBadge: panel.querySelector('#sim-readonly-badge'),
       simLinePill: panel.querySelector('#sim-line-pill'),
+      simOptionsToggle: panel.querySelector('#sim-options-toggle'),
+      simAdvancedRow: panel.querySelector('#sim-advanced-row'),
       simCompareGroup: panel.querySelector('#sim-compare-group'),
       simComparePair: panel.querySelector('#sim-compare-pair'),
       simAvailableDate: panel.querySelector('#sim-available-date'),
@@ -248,6 +267,11 @@ export function createDispatchView({
   function bindStaticListeners() {
     els.simMobileToggle.addEventListener('click', () => {
       state.mobileSimExpanded = !state.mobileSimExpanded;
+      renderSimBar();
+    });
+
+    els.simOptionsToggle.addEventListener('click', () => {
+      state.simOptionsOpen = !state.simOptionsOpen;
       renderSimBar();
     });
 
@@ -516,6 +540,7 @@ export function createDispatchView({
         state.pinnedShipmentLineId = lineId;
         state.sku = sku;
         state.receiptDetail = state.orderDetail;
+        state.simOptionsOpen = true;
         renderSimBar();
         loadUnlockPreview();
         if (isSimQueryNeeded()) {
@@ -664,7 +689,6 @@ export function createDispatchView({
       }
       state.overviewLoading = false;
       state.overviewError = error;
-      state.overview = null;
       renderAll();
     }
   }
@@ -788,6 +812,9 @@ export function createDispatchView({
       return;
     }
     state.compareMode = mode;
+    if (mode === 'previous') {
+      state.simOptionsOpen = true;
+    }
     if (!isSimQueryNeeded()) {
       state.simulation = null;
       state.simError = null;
@@ -952,8 +979,8 @@ export function createDispatchView({
     const bottlenecks = state.overview.bottlenecks || [];
 
     const readyValueHtml = isSim
-      ? `${formatInt(baselineReady)} → ${formatInt(currentReady)} <span class="badge badge-sim mono">${netVsBase >= 0 ? `+${netVsBase}` : netVsBase} Sim</span>`
-      : formatInt(baselineReady);
+      ? `${formatInt(baselineReady)} → ${formatInt(currentReady)} <span class="badge badge-sim badge-compact mono">${netVsBase >= 0 ? `+${netVsBase}` : netVsBase}</span>`
+      : `${formatInt(baselineReady)} / ${formatInt(dueOrders)}`;
 
     const blockedValueHtml = isSim
       ? `${formatInt(baseBlocked)} → ${formatInt(currentBlocked)}`
@@ -963,8 +990,7 @@ export function createDispatchView({
       ? `
         <div class="kpi-value mono">${formatInt(primary.eligibleOnHand)} / ${formatInt(primary.demand)}</div>
         <div class="kpi-meta">
-          <span>${escapeHtml(primary.itemName || primary.itemId)}</span>
-          ${renderBadge('info', '⛟', 'In-Transit Excluded (Not On-Hand)')}
+          <span>${escapeHtml(primary.itemName || primary.itemId)} · in-transit excluded</span>
         </div>
       `
       : `
@@ -972,42 +998,49 @@ export function createDispatchView({
         <div class="kpi-meta">No bottleneck SKU reported</div>
       `;
 
+    const modeCardHtml = isSim
+      ? `
+        <article class="kpi-card is-sim">
+          <div class="kpi-label"><span>What-If Mode</span><span class="mono">Read-Only</span></div>
+          <div class="kpi-value mono" style="font-size: 20px;">+${formatInt(state.extraQty)} ${escapeHtml(state.sku)}</div>
+          <div class="kpi-meta">SCO live stock unchanged (${primary ? formatInt(primary.eligibleOnHand) : '—'})</div>
+        </article>
+      `
+      : `
+        <article class="kpi-card">
+          <div class="kpi-label"><span>Plan Status</span><span class="mono">${escapeHtml(state.pickDay)}</span></div>
+          <div class="kpi-value mono" style="font-size: 20px;">Baseline (+0)</div>
+          <div class="kpi-meta">Snapshot ${escapeHtml(state.overview?.context?.snapshotDate || '—')} · Read-only</div>
+        </article>
+      `;
+
     els.kpiMount.innerHTML = `
       <div class="kpi-grid">
-        <article class="kpi-card">
-          <div class="kpi-label"><span>Due Orders</span><span class="mono">${escapeHtml(state.pickDay)}</span></div>
-          <div class="kpi-value mono">${formatInt(dueOrders)}</div>
+        <article class="kpi-card kpi-ok ${isSim ? 'is-sim' : ''}">
+          <div class="kpi-label"><span>Ready to Pack</span><span class="mono">Whole-Order</span></div>
+          <div class="kpi-value mono">${readyValueHtml}</div>
           <div class="kpi-meta">
             <span class="mono">${formatInt(totalBaskets)} baskets remaining</span>
           </div>
         </article>
 
-        <article class="kpi-card ${isSim ? 'is-sim' : ''}">
-          <div class="kpi-label">
-            <span>Ready Whole-Order</span>
-            ${isSim ? renderBadge('sim', '🔒', 'Read-Only Sim') : renderBadge('ready', '✓', 'Baseline')}
-          </div>
-          <div class="kpi-value mono">${readyValueHtml}</div>
-          <div class="kpi-meta">
-            <span>Snapshot ${escapeHtml(state.overview?.context?.snapshotDate || '—')}</span>
-          </div>
-        </article>
-
-        <article class="kpi-card ${isSim ? 'is-sim' : ''}">
-          <div class="kpi-label"><span>Blocked Orders</span></div>
+        <article class="kpi-card ${baseBlocked > 0 ? 'kpi-bad' : 'kpi-ok'} ${isSim ? 'is-sim' : ''}">
+          <div class="kpi-label"><span>Blocked Orders</span><span class="mono">${escapeHtml(formatInt(dueOrders))} due</span></div>
           <div class="kpi-value mono">${blockedValueHtml}</div>
           <div class="kpi-meta">
             <span>${bottlenecks.length > 0 ? `${escapeHtml(bottlenecks.map((b) => b.itemId).join(', '))}` : 'Whole-order policy'}</span>
           </div>
         </article>
 
-        <article class="kpi-card">
+        <article class="kpi-card kpi-warn">
           <div class="kpi-label">
-            <span>Bottleneck: ${escapeHtml(primary?.itemId || state.sku)}</span>
-            <span class="mono">Eligible / Demand</span>
+            <span>Bottleneck · ${escapeHtml(primary?.itemId || state.sku)}</span>
+            <span class="mono">Eligible / Need</span>
           </div>
           ${bottleneckHtml}
         </article>
+
+        ${modeCardHtml}
       </div>
     `;
   }
@@ -1017,11 +1050,19 @@ export function createDispatchView({
     els.simBar.classList.toggle('is-simulating', isSim);
     els.simControlsBody.classList.toggle('is-collapsed', !state.mobileSimExpanded);
     els.simMobileToggle.setAttribute('aria-expanded', String(state.mobileSimExpanded));
-    els.simMobileToggle.textContent = state.mobileSimExpanded ? 'Done' : 'Edit Sim';
+    els.simMobileToggle.textContent = state.mobileSimExpanded ? 'Done' : 'What-If Sim';
 
     const primary = getPrimaryBottleneck();
     const scoOnHand = primary?.eligibleOnHand;
-    const onHandSuffix = scoOnHand !== undefined && scoOnHand !== null ? ` (SCO On-Hand: ${formatInt(scoOnHand)})` : '';
+    const onHandSuffix = scoOnHand !== undefined && scoOnHand !== null ? ` (On-Hand: ${formatInt(scoOnHand)})` : '';
+
+    if (els.simSkuPill) {
+      els.simSkuPill.textContent = state.sku;
+    }
+
+    if (els.simResetBtn) {
+      els.simResetBtn.hidden = !isSim && state.compareMode === 'baseline';
+    }
 
     els.simMobileSummary.textContent = isSim
       ? `🔒 Sim: +${state.extraQty} ${state.sku}${onHandSuffix}`
@@ -1029,10 +1070,10 @@ export function createDispatchView({
 
     if (isSim) {
       els.simReadonlyBadge.className = 'badge badge-sim mono';
-      els.simReadonlyBadge.textContent = `🔒 Simulation Only — Read-Only${onHandSuffix}`;
+      els.simReadonlyBadge.textContent = `🔒 Sim +${state.extraQty} · Read-Only${onHandSuffix}`;
     } else {
       els.simReadonlyBadge.className = 'badge badge-neutral mono';
-      els.simReadonlyBadge.textContent = `Baseline Active — Read-Only${onHandSuffix}`;
+      els.simReadonlyBadge.textContent = `Baseline · Read-Only${onHandSuffix}`;
     }
 
     // Preserve focus & selection in SKU select by only rewriting options when SKU list changed
@@ -1088,8 +1129,8 @@ export function createDispatchView({
 
     els.simComparePair.textContent =
       state.compareMode === 'previous'
-        ? `Comparing Prev +${state.previousExtraQty} → Current +${state.extraQty}`
-        : `Comparing Baseline +0 → Current +${state.extraQty}`;
+        ? `Prev +${state.previousExtraQty} → Current +${state.extraQty}`
+        : `Baseline +0 → Current +${state.extraQty}`;
 
     if (document.activeElement !== els.simAvailableDate) {
       els.simAvailableDate.value = state.availableDate;
@@ -1100,7 +1141,7 @@ export function createDispatchView({
 
     if (state.pinnedShipmentLineId) {
       els.simLinePill.hidden = false;
-      els.simLinePill.innerHTML = `Candidate Line: ${escapeHtml(shortId(state.pinnedShipmentLineId, 14))} <button type="button" class="inline-copy-btn" data-clear-line="1" aria-label="Clear pinned shipment line">×</button>`;
+      els.simLinePill.innerHTML = `Line: ${escapeHtml(shortId(state.pinnedShipmentLineId, 12))} <button type="button" class="inline-copy-btn" data-clear-line="1" aria-label="Clear pinned shipment line">×</button>`;
     } else {
       els.simLinePill.hidden = true;
       els.simLinePill.innerHTML = '';
@@ -1115,11 +1156,19 @@ export function createDispatchView({
       warnings.push(`Assumed Expiration Date (${state.expirationDate}) fails the strict > ${cutoff} (> Pick Day + 21d) shelf-life rule.`);
     }
     if (warnings.length > 0) {
+      state.simOptionsOpen = true;
       els.simDateHint.hidden = false;
       els.simDateHint.textContent = `⚠ ${warnings.join(' ')}`;
     } else {
       els.simDateHint.hidden = true;
       els.simDateHint.textContent = '';
+    }
+
+    const shouldShowOptions = state.simOptionsOpen || state.compareMode === 'previous';
+    if (els.simAdvancedRow && els.simOptionsToggle) {
+      els.simAdvancedRow.hidden = !shouldShowOptions;
+      els.simOptionsToggle.setAttribute('aria-expanded', String(shouldShowOptions));
+      els.simOptionsToggle.textContent = shouldShowOptions ? 'Options & Dates ▴' : 'Options & Dates ▾';
     }
   }
 
@@ -1135,20 +1184,7 @@ export function createDispatchView({
     }
 
     if (!state.simulation) {
-      const baseSummary = state.overview.summary || {};
-      const primary = getPrimaryBottleneck();
-      els.diffMount.innerHTML = `
-        <div class="diff-banner">
-          <div class="diff-banner-top">
-            <div class="diff-metrics">
-              ${renderBadge('neutral', '●', 'Baseline Active (+0)')}
-              <span class="mono">${formatInt(baseSummary.baselineReady ?? baseSummary.simulatedReady)} Ready / ${formatInt(baseSummary.blocked)} Blocked</span>
-              ${primary ? `<span class="cell-secondary mono">SCO Live Eligible On-Hand (${escapeHtml(primary.itemId)}): ${formatInt(primary.eligibleOnHand)}</span>` : ''}
-            </div>
-            <span class="cell-secondary">Adjust receipt quantity above to evaluate whole-order additions and displacements.</span>
-          </div>
-        </div>
-      `;
+      els.diffMount.innerHTML = '';
       return;
     }
 
@@ -1347,11 +1383,15 @@ export function createDispatchView({
     };
 
     const chips = [
-      { id: 'all', label: `All (${formatInt(counts.all)})`, disabled: false },
-      { id: 'blocked', label: `Blocked (${formatInt(counts.blocked)})`, disabled: false },
-      { id: 'changed', label: `Changed vs Compare (${formatInt(counts.changed)})`, disabled: !simActive },
-      { id: 'entered', label: `Newly Ready (${formatInt(counts.entered)})`, disabled: !simActive },
-      { id: 'displaced', label: `Displaced (${formatInt(counts.displaced)})`, disabled: !simActive },
+      { id: 'all', label: `All (${formatInt(counts.all)})` },
+      { id: 'blocked', label: `Blocked (${formatInt(counts.blocked)})` },
+      ...(simActive
+        ? [
+            { id: 'changed', label: `Changed (${formatInt(counts.changed)})` },
+            { id: 'entered', label: `Newly Ready (${formatInt(counts.entered)})` },
+            { id: 'displaced', label: `Displaced (${formatInt(counts.displaced)})` },
+          ]
+        : []),
     ];
 
     els.filterChips.innerHTML = chips
@@ -1361,7 +1401,6 @@ export function createDispatchView({
           type="button"
           class="chip-btn ${state.filter === c.id ? 'is-active' : ''}"
           data-queue-filter="${c.id}"
-          ${c.disabled ? 'disabled' : ''}
         >${escapeHtml(c.label)}</button>
       `,
       )
@@ -1380,7 +1419,7 @@ export function createDispatchView({
       return true;
     });
 
-    els.queueCount.textContent = `Showing ${formatInt(filtered.length)} of ${formatInt(decorated.length)} orders`;
+    els.queueCount.textContent = `${formatInt(filtered.length)} / ${formatInt(decorated.length)}`;
 
     if (filtered.length === 0) {
       els.queueBody.innerHTML = `
@@ -1418,15 +1457,7 @@ export function createDispatchView({
           >
             <td class="mono cell-primary">#${formatInt(order.rank)}</td>
             <td>
-              <div class="mono cell-primary" title="${escapeHtml(order.orderId)}">
-                ${escapeHtml(shortId(order.orderId, 8))}
-                <button
-                  type="button"
-                  class="inline-copy-btn"
-                  data-copy-text="${escapeHtml(order.orderId)}"
-                  aria-label="Copy Order ID ${escapeHtml(order.orderId)}"
-                >Copy</button>
-              </div>
+              <div class="mono cell-primary" title="${escapeHtml(order.orderId)}">${escapeHtml(shortId(order.orderId, 8))}</div>
               <div class="cell-secondary">Placed ${escapeHtml(order.placedDate || '—')}</div>
             </td>
             <td>
@@ -1596,70 +1627,39 @@ export function createDispatchView({
       </div>
 
       <div class="drawer-body">
-        <section class="drawer-section" aria-label="Remaining demand and shortages">
-          <h3 class="drawer-section-title">1. Remaining Demand (After Snapshot Shipments)</h3>
+        <section class="drawer-section" aria-label="Missing components and BOM shortages">
+          <h3 class="drawer-section-title">BOM Shortages</h3>
           ${
-            activeLines.length === 0
-              ? '<p class="cell-secondary">No active remaining lines.</p>'
+            shortages.length === 0
+              ? `<p class="cell-secondary" style="margin: 0;">None — all BOM components are covered at baseline.</p>`
               : `<ul class="diff-order-list">
-                  ${activeLines
+                  ${shortages
                     .map(
-                      (line) => `
+                      (s) => `
                     <li class="diff-order-item">
                       <div class="order-card-row">
-                        <span class="mono cell-primary">Line ${escapeHtml(line.lineNumber)} · ${escapeHtml(line.productId)}</span>
-                        <span class="mono cell-primary">${formatNumber(line.remaining)} remaining</span>
+                        <span class="mono cell-primary">${escapeHtml(s.itemId)} — ${escapeHtml(s.itemName || '')}</span>
+                        ${renderBadge('blocked', '!', `Need ${formatNumber(s.quantity)}`, 'mono')}
                       </div>
-                      <div class="cell-secondary">${escapeHtml(line.productName || '')} (Ordered ${formatNumber(line.ordered)}, Shipped ${formatNumber(line.shipped)})</div>
+                      <div>
+                        <button type="button" class="link-btn" data-jump-fefo="${escapeHtml(s.itemId)}">Inspect in FEFO Lot Picker (${escapeHtml(s.itemId)}) →</button>
+                      </div>
                     </li>
                   `,
                     )
                     .join('')}
                 </ul>`
           }
-
-          ${
-            shippedLines.length > 0
-              ? `<p class="cell-secondary" style="margin-top: 8px;">Already shipped by snapshot (0 remaining): ${escapeHtml(
-                  shippedLines.map((l) => `Line ${l.lineNumber} ${l.productId}`).join(', '),
-                )}</p>`
-              : ''
-          }
-
-          <div style="margin-top: 10px;">
-            <strong class="control-label">Missing Components (BOM Shortages):</strong>
-            ${
-              shortages.length === 0
-                ? `<p class="cell-secondary" style="margin: 4px 0 0;">None — all BOM components are covered at baseline.</p>`
-                : `<ul class="diff-order-list" style="margin-top: 6px;">
-                    ${shortages
-                      .map(
-                        (s) => `
-                      <li class="diff-order-item">
-                        <div class="order-card-row">
-                          <span class="mono cell-primary">${escapeHtml(s.itemId)} — ${escapeHtml(s.itemName || '')}</span>
-                          ${renderBadge('blocked', '!', `Need ${formatNumber(s.quantity)}`, 'mono')}
-                        </div>
-                        <div>
-                          <button type="button" class="link-btn" data-jump-fefo="${escapeHtml(s.itemId)}">Jump to FEFO Lot Picker (${escapeHtml(s.itemId)}) →</button>
-                        </div>
-                      </li>
-                    `,
-                      )
-                      .join('')}
-                  </ul>`
-            }
-          </div>
         </section>
 
         <section class="drawer-section" aria-label="Conditional unlock preview">
-          <h3 class="drawer-section-title">2. Conditional Unlock Preview (Read-Only)</h3>
+          <h3 class="drawer-section-title">Conditional Unlock Preview (Read-Only)</h3>
           ${renderUnlockPreviewSection(order, shortages)}
         </section>
 
         <section class="drawer-section" aria-label="Candidate inbound supply verification">
-          <h3 class="drawer-section-title">3. Candidate Inbound Supply (Verification Only — Pending Dock Receipt)</h3>
-          <p class="cell-secondary" style="margin: 0 0 8px;">Matched by missing SKU &amp; destination warehouse; delivery remains pending confirmation.</p>
+          <h3 class="drawer-section-title">Candidate Inbound Supply</h3>
+          <p class="cell-secondary" style="margin: 0 0 8px;">Pending dock confirmation — not counted in on-hand stock.</p>
           ${
             inTransitLinks.length === 0
               ? `<div class="empty-state">No open in-transit shipment found for missing SKU(s). Contact purchasing to place or expedite PO.</div>`
@@ -1667,6 +1667,40 @@ export function createDispatchView({
                   ${inTransitLinks.map((candidate, idx) => renderCandidateCard(candidate, idx)).join('')}
                 </div>`
           }
+        </section>
+
+        <section class="drawer-section" aria-label="Remaining demand lines">
+          <details class="inline-disclosure" ${shortages.length === 0 ? 'open' : ''}>
+            <summary>Order lines (${formatInt(activeLines.length)} remaining${shippedLines.length > 0 ? `, ${formatInt(shippedLines.length)} shipped` : ''})</summary>
+            <div class="inline-disclosure-body">
+              ${
+                activeLines.length === 0
+                  ? '<p class="cell-secondary" style="margin: 0;">No active remaining lines.</p>'
+                  : `<ul class="diff-order-list">
+                      ${activeLines
+                        .map(
+                          (line) => `
+                        <li class="diff-order-item">
+                          <div class="order-card-row">
+                            <span class="mono cell-primary">Line ${escapeHtml(line.lineNumber)} · ${escapeHtml(line.productId)}</span>
+                            <span class="mono cell-primary">${formatNumber(line.remaining)} remaining</span>
+                          </div>
+                          <div class="cell-secondary">${escapeHtml(line.productName || '')} (Ordered ${formatNumber(line.ordered)}, Shipped ${formatNumber(line.shipped)})</div>
+                        </li>
+                      `,
+                        )
+                        .join('')}
+                    </ul>`
+              }
+              ${
+                shippedLines.length > 0
+                  ? `<p class="cell-secondary" style="margin-top: 8px;">Already shipped by snapshot (0 remaining): ${escapeHtml(
+                      shippedLines.map((l) => `Line ${l.lineNumber} ${l.productId}`).join(', '),
+                    )}</p>`
+                  : ''
+              }
+            </div>
+          </details>
         </section>
       </div>
     `;
@@ -1792,24 +1826,8 @@ export function createDispatchView({
 
         <div class="kv-grid">
           <div class="kv-item">
-            <span class="kv-label">Shipment ID</span>
-            <span class="kv-value mono">${escapeHtml(candidate.shipmentId || '—')}</span>
-          </div>
-          <div class="kv-item">
-            <span class="kv-label">Shipment Line ID</span>
-            <span class="kv-value mono">${escapeHtml(candidate.shipmentLineId || '—')}</span>
-          </div>
-          <div class="kv-item">
-            <span class="kv-label">Purchase Order</span>
-            <span class="kv-value mono">${escapeHtml(candidate.purchaseOrderId || '—')}</span>
-          </div>
-          <div class="kv-item">
             <span class="kv-label">Supplier</span>
             <span class="kv-value">${escapeHtml(candidate.supplierId || '—')} ${candidate.supplierName ? `(${escapeHtml(candidate.supplierName)})` : ''}</span>
-          </div>
-          <div class="kv-item">
-            <span class="kv-label">Carrier</span>
-            <span class="kv-value">${escapeHtml(candidate.carrierId || '—')} ${candidate.carrierName ? `(${escapeHtml(candidate.carrierName)})` : ''}</span>
           </div>
           <div class="kv-item">
             <span class="kv-label">In-Transit Qty &amp; Status</span>
@@ -1820,14 +1838,42 @@ export function createDispatchView({
             <span class="kv-value mono">${escapeHtml(candidate.eta || '—')} / ${escapeHtml(deliveredText)}</span>
           </div>
           <div class="kv-item">
-            <span class="kv-label">Requested / Committed</span>
-            <span class="kv-value mono">${escapeHtml(candidate.requestedDate || '—')} / ${escapeHtml(candidate.committedDate || '—')}</span>
-          </div>
-          <div class="kv-item" style="grid-column: 1 / -1;">
-            <span class="kv-label">Latest Coordinate</span>
-            <span class="kv-value mono">${escapeHtml(coordText)}</span>
+            <span class="kv-label">Shipment ID</span>
+            <span class="kv-value mono">${escapeHtml(shortId(candidate.shipmentId, 14))}</span>
           </div>
         </div>
+
+        <details class="inline-disclosure">
+          <summary>Shipment &amp; tracking details</summary>
+          <div class="inline-disclosure-body">
+            <div class="kv-grid">
+              <div class="kv-item">
+                <span class="kv-label">Full Shipment ID</span>
+                <span class="kv-value mono">${escapeHtml(candidate.shipmentId || '—')}</span>
+              </div>
+              <div class="kv-item">
+                <span class="kv-label">Shipment Line ID</span>
+                <span class="kv-value mono">${escapeHtml(candidate.shipmentLineId || '—')}</span>
+              </div>
+              <div class="kv-item">
+                <span class="kv-label">Purchase Order</span>
+                <span class="kv-value mono">${escapeHtml(candidate.purchaseOrderId || '—')}</span>
+              </div>
+              <div class="kv-item">
+                <span class="kv-label">Carrier</span>
+                <span class="kv-value">${escapeHtml(candidate.carrierId || '—')} ${candidate.carrierName ? `(${escapeHtml(candidate.carrierName)})` : ''}</span>
+              </div>
+              <div class="kv-item">
+                <span class="kv-label">Requested / Committed</span>
+                <span class="kv-value mono">${escapeHtml(candidate.requestedDate || '—')} / ${escapeHtml(candidate.committedDate || '—')}</span>
+              </div>
+              <div class="kv-item">
+                <span class="kv-label">Latest Coordinate</span>
+                <span class="kv-value mono">${escapeHtml(coordText)}</span>
+              </div>
+            </div>
+          </div>
+        </details>
 
         <div class="sim-group">
           <button type="button" class="btn btn-primary btn-sm" data-copy-chase-index="${idx}">Copy Chase Brief</button>
@@ -1853,7 +1899,7 @@ export function createDispatchView({
       announcePolite('Clipboard write unavailable in this browser.');
       return;
     }
-    const original = button.textContent;
+    const original = originalText(button);
     button.textContent = '✓ Copied';
     announcePolite(announcement);
     window.setTimeout(() => {

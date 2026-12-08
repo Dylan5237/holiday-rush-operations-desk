@@ -1,4 +1,4 @@
-import { fetchWeatherHumidity, isAbortError } from '../api.js';
+import { fetchWeatherHumidity, fetchWeatherProduction, isAbortError } from '../api.js';
 import {
   escapeHtml,
   formatNumber,
@@ -32,6 +32,13 @@ const MODE_META = {
     badgeText: 'Live NWS Observation',
     description: 'Live upstream NWS observation for the Harrisburg station.',
   },
+};
+
+const PRODUCTION_ERROR_LABELS = {
+  unavailable: 'NWS request failed',
+  missing: 'No valid observations',
+  stale: 'Observation was stale',
+  processingFailed: 'IRIS processing failed',
 };
 
 export function createHumidityView({ panel, onWeatherUpdate }) {
@@ -83,6 +90,10 @@ export function createHumidityView({ panel, onWeatherUpdate }) {
 
         <div id="humidity-error-mount"></div>
         <div id="humidity-content-mount"></div>
+        <section class="section-card" aria-labelledby="weather-production-title">
+          <h3 class="section-title" id="weather-production-title">Weather Poll Reliability</h3>
+          <div id="weather-production-mount" aria-live="polite"></div>
+        </section>
       </div>
     `;
 
@@ -91,6 +102,7 @@ export function createHumidityView({ panel, onWeatherUpdate }) {
       refreshBtn: panel.querySelector('#humidity-refresh-btn'),
       errorMount: panel.querySelector('#humidity-error-mount'),
       contentMount: panel.querySelector('#humidity-content-mount'),
+      productionMount: panel.querySelector('#weather-production-mount'),
     };
 
     bindListeners();
@@ -141,6 +153,7 @@ export function createHumidityView({ panel, onWeatherUpdate }) {
     state.loading = true;
     state.error = null;
     render();
+    void loadProduction();
 
     try {
       const data = await fetchWeatherHumidity({ mode: state.mode });
@@ -160,6 +173,46 @@ export function createHumidityView({ panel, onWeatherUpdate }) {
       }
       render();
     }
+  }
+
+  async function loadProduction() {
+    if (!els.productionMount.hasChildNodes()) {
+      els.productionMount.textContent = 'Reading IRIS Production events…';
+    }
+    try {
+      const production = await fetchWeatherProduction();
+      if (production.source !== 'sco-production') {
+        els.productionMount.textContent = 'Start the SCO-backed app to read IRIS Production events.';
+        return;
+      }
+      els.productionMount.innerHTML = `
+        <p class="section-subtitle">Outcomes reported by <code>${escapeHtml(production.productionItem)}</code> to the IRIS Production Event Log.</p>
+        <div class="two-col-grid">
+          ${renderProductionSeries(`Live NWS · last ${formatNumber(production.live.windowHours)} hours`, production.live)}
+          ${renderProductionSeries('Controlled replay · test inputs', production.replay)}
+        </div>
+      `;
+    } catch (error) {
+      if (!isAbortError(error)) {
+        els.productionMount.textContent = 'IRIS Production events could not be loaded. Use Refresh Status to retry.';
+      }
+    }
+  }
+
+  function renderProductionSeries(title, series) {
+    return `
+      <div class="diff-list-box">
+        <h4>${escapeHtml(title)}</h4>
+        <p class="mono cell-primary">${formatNumber(series.failures)} failed / ${formatNumber(series.polls)} polls</p>
+        <p class="cell-secondary">${series.lastSuccessAt
+          ? `Last successful poll ${escapeHtml(formatTimestamp(series.lastSuccessAt))}`
+          : series.polls ? 'No successful poll in this window.' : 'No polls recorded in this window.'}</p>
+        ${series.errors.length ? `<ul class="diff-order-list">${series.errors.map(({ type, count }) => `
+          <li class="diff-order-item">
+            <span>${escapeHtml(PRODUCTION_ERROR_LABELS[type] || type)}</span>
+            <strong class="mono">${formatNumber(count)}</strong>
+          </li>`).join('')}</ul>` : ''}
+      </div>`;
   }
 
   function syncModeToggle() {
@@ -244,7 +297,7 @@ export function createHumidityView({ panel, onWeatherUpdate }) {
 
             <article class="kpi-card">
               <div class="kpi-label"><span>Rule Evaluation</span><span class="mono">2 × &gt;= 85% RH</span></div>
-              <div class="kpi-value" style="font-size: 18px;">${escapeHtml(evalState)}</div>
+              <div class="kpi-value" style="font-size: 18px;">${escapeHtml(evaluationLabel(evalState))}</div>
               <div class="kpi-meta">${observations.length} observation(s) in current window</div>
             </article>
 
@@ -327,25 +380,60 @@ export function createHumidityView({ panel, onWeatherUpdate }) {
             </div>
           </section>
         </div>
+        ${renderReplay(state.data.replay)}
       </div>
     `;
   }
 
+  function evaluationLabel(evalState) {
+    const labels = {
+      high: 'High humidity confirmed',
+      awaitingSecondObservation: 'Waiting for a second observation',
+      belowThreshold: 'Below threshold',
+      stale: 'Observation is stale',
+      missing: 'No valid observations',
+    };
+    return labels[evalState] || evalState || 'Unknown';
+  }
+
+  function renderReplay(replay) {
+    if (!replay?.checkpoints?.length) return '';
+    return `
+      <section class="section-card" aria-label="Synthetic shift replay checkpoints">
+        <h3 class="section-title">Synthetic shift replay</h3>
+        <p class="section-subtitle">${formatNumber(replay.observationCount)} authored hourly observations. These checkpoints preview how the rule responds during the shift. The issue above belongs to the first sustained high.</p>
+        <div class="table-wrap">
+          <table class="data-table data-table-static">
+            <thead><tr><th>Time (${escapeHtml(replay.timezone)})</th><th>Checkpoint</th><th>Last readings</th><th>Decision</th></tr></thead>
+            <tbody>${replay.checkpoints.map(row => `
+              <tr>
+                <td class="mono">${escapeHtml(row.checkpoint)}</td>
+                <td>${escapeHtml(row.label)}</td>
+                <td class="mono">${row.humidity.map(formatNumber).join(' → ')}% RH</td>
+                <td>${renderEvaluationBadge(row.state)}</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </section>`;
+  }
+
   function renderEvaluationBadge(evalState) {
     const s = String(evalState || '');
+    const label = evaluationLabel(s);
     if (/trigger|alert|created|high/i.test(s)) {
-      return renderBadge('warn', '⚠', s);
+      return renderBadge('warn', '⚠', label);
     }
     if (/awaiting|pending/i.test(s)) {
-      return renderBadge('info', '◷', s);
+      return renderBadge('info', '◷', label);
     }
     if (/stale|missing|error/i.test(s)) {
-      return renderBadge('blocked', '!', s);
+      return renderBadge('blocked', '!', label);
     }
     if (/below|normal|ok|clear/i.test(s)) {
-      return renderBadge('ready', '✓', s);
+      return renderBadge('ready', '✓', label);
     }
-    return renderBadge('neutral', '•', s || 'Unknown');
+    return renderBadge('neutral', '•', label);
   }
 
   function renderIssueStateBadge(issueState, issueId) {

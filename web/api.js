@@ -1,9 +1,9 @@
 const channels = new Map();
 
-function getApiBase() {
+export function getApiBase() {
   const configured = typeof window !== 'undefined' && window.__HOLIDAY_RUSH_API_BASE__
     ? String(window.__HOLIDAY_RUSH_API_BASE__)
-    : '/api/holiday-rush';
+    : new URL('./api/holiday-rush', import.meta.url).pathname;
   return configured.replace(/\/+$/, '');
 }
 
@@ -107,8 +107,28 @@ async function requestJson(path, params = {}, channel = 'default') {
   }
 }
 
+export function fetchHealth(channel = 'health') {
+  return requestJson('/health', {}, channel);
+}
+
 export function fetchDispatchOverview({ pickDay }, channel = 'dispatch-overview') {
   return requestJson('/dispatch/overview', { pickDay }, channel);
+}
+
+export function fetchLotHoldDemoCase() {
+  return requestJson('/dispatch/challenge', {}, 'lot-hold-demo-case');
+}
+
+export function fetchDispatchLotHold({ lotId, pickDay, context }, channel = 'fefo-lot-hold') {
+  return requestJson(
+    '/dispatch/lot-hold',
+    {
+      ...requestContext(context),
+      lotId,
+      pickDay,
+    },
+    channel,
+  );
 }
 
 export function fetchDispatchOrder({ orderId, pickDay }, channel = 'dispatch-order') {
@@ -186,6 +206,10 @@ export function fetchSuppliersOtd({ basis, supplierId }, channel = 'suppliers') 
 
 export function fetchWeatherHumidity({ mode }, channel = 'weather') {
   return requestJson('/weather/humidity', { mode }, channel);
+}
+
+export function fetchWeatherProduction() {
+  return requestJson('/weather/production', {}, 'weather-production');
 }
 
 export function fetchWarehouseOverview({ pickDay }, channel = 'warehouse-overview') {

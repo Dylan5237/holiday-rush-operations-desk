@@ -1,0 +1,95 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.7.0/schema.json",
+  "name": "00000000000000000005",
+  "position": {
+    "x": 22,
+    "y": 201,
+    "z": 5,
+    "tabOrder": 5,
+    "width": 1236,
+    "height": 290
+  },
+  "visual": {
+    "visualType": "clusteredBarChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Shipments"
+                    }
+                  },
+                  "Property": "Supplier"
+                }
+              },
+              "queryRef": "Shipments.Supplier",
+              "nativeQueryRef": "Supplier"
+            }
+          ]
+        },
+        "Series": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Shipments"
+                    }
+                  },
+                  "Property": "Date basis"
+                }
+              },
+              "queryRef": "Shipments.Date basis",
+              "nativeQueryRef": "Date basis"
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Shipments"
+                    }
+                  },
+                  "Property": "On-time rate"
+                }
+              },
+              "queryRef": "Shipments.On-time rate",
+              "nativeQueryRef": "On-time rate"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'On-time share of signed deliveries by supplier and date basis'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

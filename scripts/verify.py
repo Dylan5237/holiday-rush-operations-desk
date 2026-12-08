@@ -14,6 +14,7 @@ DISPLACED = "0832d2ad-0f72-459f-932e-6c301bafbc00"
 SECOND_TARGET = "6f057e0e-386e-4098-9322-aa40ac7d57f0"
 LINE = "190f9f52-8de6-4678-932d-a945ba701d12-20"
 DATASET_VERSION = "90f15b90705043aab2cd79092db925acc3604a62"
+CHALLENGE_LOT = "258f96f8-0007-4008-9ec4-00623a2778ea"
 
 
 def run(origin, expected_source, require_issue=False):
@@ -67,23 +68,87 @@ def run(origin, expected_source, require_issue=False):
         response = get("/inventory/fefo", itemId="PART004", pickDay=pick_day)
         assert response["selectedLot"]["lotId"].startswith(lot)
         assert any(row["status"] == "EXCLUDED_DAY_21" for row in response["auditLots"])
+    verify_lot_hold(get, start)
     for basis, on_time, supplier_on_time in (("committed", 994, 165), ("requested", 1381, 186)):
         report = get("/suppliers/otd", basis=basis, supplierId="SUP-0002")
         supplier = next(row for row in report["suppliers"] if row["supplierId"] == "SUP-0002")
         assert (report["overall"]["onTime"], report["overall"]["delivered"], report["overall"]["inTransit"]) == (on_time, 1667, 110)
         assert (supplier["onTime"], supplier["delivered"]) == (supplier_on_time, 292)
+        bulk = get("/suppliers/otd", basis=basis, detail="all")
+        assert bulk["overall"] == report["overall"]
+        assert len(bulk["shipments"]) == len({row["shipmentId"] for row in bulk["shipments"]}) == 1777
+        supplier_rows = [row for row in bulk["shipments"] if row["supplierId"] == "SUP-0002"]
+        assert [{key: value for key, value in row.items() if key != "supplierId"} for row in supplier_rows] == report["shipments"]
+        overdue = next(row for row in bulk["shipments"] if row["shipmentId"] == LINE.rsplit("-", 1)[0])
+        assert (overdue["supplierId"], overdue["status"], overdue["etaPastSnapshot"]) == ("SUP-0006", "inTransit", True)
+    assert get("/suppliers/otd", code=400, detail="all", supplierId="SUP-0002")["error"]["code"] == "INVALID_DETAIL"
     assert get("/weather/humidity", mode="recorded")["state"] == "awaitingSecondObservation"
     demo = get("/weather/humidity", mode="demo")
     assert demo["state"] == "high" and demo["outdoorOnly"]
     if require_issue:
         assert demo["issueId"] and demo["issueState"] == "linked", demo
         assert get("/weather/humidity", mode="demo")["issueId"] == demo["issueId"]
+    production = get("/weather/production")
+    if expected_source == "sco":
+        assert production["source"] == "sco-production"
+        assert production["productionItem"] == "HolidayRushWeatherPoll"
+        assert production["live"]["windowHours"] == 24
+        replay = production["replay"]
+        counts = {row["type"]: row["count"] for row in replay["errors"]}
+        assert counts["missing"] >= 2 and counts["stale"] >= 1, replay
+        assert replay["succeeded"] >= 1 and replay["lastSuccessAt"], replay
+        for series in (production["live"], replay):
+            assert series["polls"] == series["succeeded"] + series["failures"]
+            assert series["failures"] == sum(row["count"] for row in series["errors"])
+        assert get("/weather/production")["replay"] == replay
+    else:
+        assert production == {"source": "official-csv"}
     assert get("/warehouse/overview")["references"] == {"forecastRows": 38, "thresholdRows": 24}
     print(f"PASS: {expected_source}, dispatch, FEFO, supplier OTD, humidity, warehouse overview")
-    return demo.get("issueId")
+    return demo.get("issueId"), production.get("replay")
 
 
-def check_native(issue_id):
+def verify_lot_hold(get, start):
+    case = get("/dispatch/challenge", pickDay="2026-12-18", datasetVersion=DATASET_VERSION)
+    assert (case["caseId"], case["seconds"], case["readOnly"]) == ("gingerbread-lot-hold", 90, True)
+    assert case["context"] == start["context"] and "summary" not in case
+    assert (case["lot"]["lotId"], case["lot"]["itemId"], case["lot"]["quantity"]) == (CHALLENGE_LOT, "PART004", 50)
+    held = get("/dispatch/lot-hold", lotId=CHALLENGE_LOT, **case["context"])
+    assert held["readOnly"] is True and held["lot"] == case["lot"]
+    assert held["summary"] == {
+        "baselineReady": 117, "simulatedReady": 116, "netChange": -1,
+        "baselineEligibleQty": 140, "simulatedEligibleQty": 90, "eligibleQtyRemoved": 50,
+        "blockedCount": 1, "reassignedCount": 41, "newlyReadyCount": 0,
+    }
+    blocked, = held["blockedOrders"]
+    assert blocked["rank"] == 139 and not blocked["ready"] and not blocked["simulatedLots"]
+    assert blocked["shortages"][0]["itemId"] == "PART004"
+    reassigned = next(row for row in held["reassignedOrders"] if row["rank"] == 1)
+    assert [row["lotId"] for row in reassigned["baselineLots"]] == [CHALLENGE_LOT]
+    assert [row["lotId"] for row in reassigned["simulatedLots"]] == ["2ab86b85-ed69-4148-91e5-8062711331f0"]
+    assert all(CHALLENGE_LOT != lot["lotId"] for row in held["reassignedOrders"] for lot in row["simulatedLots"])
+
+    boundary = get("/dispatch/lot-hold", lotId="7c6c1fec-05e8-4c04-864c-c1be8d6d942e")
+    assert boundary["lot"]["eligibility"] == "EXCLUDED_DAY_21"
+    assert (boundary["summary"]["eligibleQtyRemoved"], boundary["summary"]["netChange"]) == (0, 0)
+    unused = get("/dispatch/lot-hold", lotId="dc6f93ce-da61-45e7-badb-731c83143546")
+    assert (unused["summary"]["eligibleQtyRemoved"], unused["summary"]["netChange"]) == (30, 0)
+    for result in (boundary, unused):
+        assert all(not result[group] for group in ("blockedOrders", "reassignedOrders", "newlyReadyOrders"))
+
+    candy = get("/dispatch/lot-hold", lotId="179458b8-4e8d-4c9a-9d5d-e45fe68c8012")
+    assert (candy["summary"]["netChange"], candy["summary"]["blockedCount"], candy["summary"]["newlyReadyCount"]) == (-3, 4, 1)
+    assert [order["orderId"] for order in candy["newlyReadyOrders"]] == [DISPLACED]
+    assert get("/dispatch/lot-hold", code=400)["error"]["code"] == "INVALID_LOT"
+    assert get("/dispatch/lot-hold", code=404, lotId="unknown")["error"]["code"] == "UNKNOWN_LOT"
+    assert get("/dispatch/lot-hold", code=409, lotId=CHALLENGE_LOT, ruleVersion="previous")["error"]["code"] == "CONTEXT_CHANGED"
+    assert get("/dispatch/lot-hold", lotId=CHALLENGE_LOT) == held
+    assert get("/dispatch/overview") == start
+    assert get("/inventory/fefo", itemId="PART004")["selectedLot"]["quantity"] == 50
+    print("PASS: fixed lot-hold demo case, blocked and reassigned orders, FEFO boundary and unchanged baseline")
+
+
+def check_native(issue_id, replay):
     commands = """
 zn "SC"
 set %request=##class(%CSP.Request).%New(),%response=##class(%CSP.Response).%New()
@@ -94,6 +159,8 @@ set rows=##class(%SQL.Statement).%ExecDirect(,"SELECT MAX(RelativeHumidity) AS o
 set result=##class(HolidayRush.WeatherJob).Run("demo") write "RUSH_REPLAY_FIRST ",result,!
 set result=##class(HolidayRush.WeatherJob).Run("demo") write "RUSH_REPLAY_SECOND ",result,!
 set rows=##class(%SQL.Statement).%ExecDirect(,"SELECT COUNT(*) AS issueCount FROM SC_Data.Issue WHERE uid LIKE 'HRH-LOC-WARE-001_demo_%'") if rows.%Next() {write "RUSH_ISSUE_COUNT ",rows.%Get("issueCount"),!}
+set rows=##class(%SQL.Statement).%ExecDirect(,"SELECT COUNT(*) AS errors FROM Ens_Util.Log WHERE ConfigName='HolidayRushWeatherPoll' AND Type=2 AND Text LIKE 'HolidayRushWeather|replay|%'") if rows.%Next() {write "RUSH_NATIVE_REPLAY_ERRORS ",rows.%Get("errors"),!}
+set rows=##class(%SQL.Statement).%ExecDirect(,"SELECT quantity FROM SC_Data.ProductInventory WHERE uid = '258f96f8-0007-4008-9ec4-00623a2778ea'") if rows.%Next() {write "RUSH_NATIVE_LOT_QTY ",rows.%Get("quantity"),!}
 halt
 """.lstrip()
     result = subprocess.run(
@@ -112,7 +179,9 @@ halt
     assert records["RUSH_HUMIDITY"]["values"][0]["value"] == latest_max and replay_value == 88
     assert records["RUSH_REPLAY_FIRST"]["issueId"] == records["RUSH_REPLAY_SECOND"]["issueId"] == issue_id
     assert records["RUSH_ISSUE_COUNT"] == 1
-    print("PASS: native SCO KPI 994/1667 and 88% RH, two replays share one persistent inspection issue")
+    assert records["RUSH_NATIVE_REPLAY_ERRORS"] == replay["failures"]
+    assert records["RUSH_NATIVE_LOT_QTY"] == 50
+    print("PASS: native SCO KPIs, persistent inspection issue and matching IRIS Production error counts")
 
 
 if __name__ == "__main__":
@@ -126,6 +195,6 @@ if __name__ == "__main__":
         parser.error("run verification without Python optimization so the checks execute")
     if args.native and args.source != "sco":
         parser.error("--native requires --source sco")
-    issue = run(args.origin, args.source, args.require_issue or args.native)
+    issue, replay = run(args.origin, args.source, args.require_issue or args.native)
     if args.native:
-        check_native(issue)
+        check_native(issue, replay)

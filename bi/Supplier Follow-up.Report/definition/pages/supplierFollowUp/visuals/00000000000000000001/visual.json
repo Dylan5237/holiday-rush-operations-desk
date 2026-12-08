@@ -1,0 +1,43 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.7.0/schema.json",
+  "name": "00000000000000000001",
+  "position": {
+    "x": 22,
+    "y": 16,
+    "z": 1,
+    "tabOrder": 1,
+    "width": 1236,
+    "height": 84
+  },
+  "visual": {
+    "visualType": "textbox",
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "Supplier follow-up",
+                    "textStyle": {
+                      "fontSize": "25pt",
+                      "fontWeight": "bold"
+                    }
+                  }
+                ]
+              },
+              {
+                "textRuns": [
+                  {
+                    "value": "Filter by supplier, then select Late delivery or Overdue in transit to find the shipment and PO to chase."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

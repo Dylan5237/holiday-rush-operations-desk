@@ -6,24 +6,37 @@ Class HolidayRush.WeatherJob Extends %RegisteredObject
 ClassMethod Run(mode As %String) As %String [ Language = python ]
 {
     import json
+    import iris
     import sys
 
-    root = "/opt/holiday-rush"
+    root = iris.cls("HolidayRush.Install").AssetRoot()
     if root not in sys.path:
         sys.path.insert(0, root)
-    from rush.weather import ScoIssueWriter, Weather, classify, read_observations
-    import iris
+    from rush.data import RequestError
+    from rush.weather import ScoIssueWriter, Weather, classify, read_observations, sco_weather_state, time_at
 
-    poller = Weather("/external/holiday-rush/weather.sqlite3", ScoIssueWriter())
-    clock, observations = read_observations(mode)
-    issue_id = poller.ingest(mode, lambda _: (clock, observations))
+    try:
+        clock, observations = read_observations("demo" if mode in {"demo-missing", "demo-stale"} else mode)
+    except RequestError as error:
+        if error.code != "WEATHER_UNAVAILABLE":
+            raise
+        return json.dumps({"outcome": "unavailable", "issueId": None})
+    if mode == "demo-missing":
+        observations = []
+    if mode == "demo-stale":
+        clock = time_at("2026-12-14T22:01:00Z")
     state, _, recent = classify(clock, observations)
-    if recent and state != "stale":
-        latest = recent[-1]
-        iris.cls("HolidayRush.WeatherJob").SaveMetric(
-            mode, latest.at.isoformat(), latest.humidity, int(state == "high")
-        )
-    return json.dumps({"issueId": issue_id})
+    issue_id = None
+    if mode in {"live", "demo"}:
+        poller = Weather(sco_weather_state(), ScoIssueWriter())
+        issue_id = poller.ingest(mode, lambda _: (clock, observations))
+    if state in {"missing", "stale"}:
+        return json.dumps({"outcome": state, "issueId": None})
+    latest = recent[-1]
+    iris.cls("HolidayRush.WeatherJob").SaveMetric(
+        mode, latest.at.isoformat(), latest.humidity, int(state == "high")
+    )
+    return json.dumps({"outcome": "processed", "issueId": issue_id})
 }
 
 ClassMethod SaveMetric(mode As %String, observedAt As %String, humidity As %Numeric, meets As %Boolean)

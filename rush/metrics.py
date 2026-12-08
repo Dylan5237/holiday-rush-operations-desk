@@ -12,7 +12,7 @@ class SupplierPerformance:
             self.lines[line["ShipmentId"]].append(line)
         self.shipments = tables["supplyShipments"]
 
-    def report(self, basis, supplier_id=None):
+    def report(self, basis, supplier_id=None, *, all_shipments=False):
         if basis not in {"committed", "requested"}:
             raise RequestError("INVALID_BASIS", "Choose committed or requested")
         if supplier_id and supplier_id not in self.suppliers:
@@ -47,13 +47,16 @@ class SupplierPerformance:
             else:
                 status = "unclassified"
             count[status] += 1
-            if supplier == supplier_id:
-                detail.append({
+            if all_shipments or supplier == supplier_id:
+                entry = {
                     "shipmentId": inbound_id, "purchaseOrderIds": purchase_ids, "lineCount": len(lines),
                     "actualDate": actual or None, "committedDate": shipment["CommittedDeliveryDate"][:10] or None,
                     "requestedDate": requested_date or None, "eta": eta or None, "status": status,
                     "daysLate": late_days, "etaPastSnapshot": bool(status == "inTransit" and eta and day(eta) < SNAPSHOT),
-                })
+                }
+                if all_shipments:
+                    entry["supplierId"] = supplier
+                detail.append(entry)
 
         def metric(count):
             return {key: count[key] for key in ("onTime", "delivered", "late", "inTransit", "unclassified", "etaPastSnapshot")}

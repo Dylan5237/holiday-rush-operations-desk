@@ -31,6 +31,7 @@ class Dispatch:
                 self.lots[lot["ProductId"]].append(lot)
         for lots in self.lots.values():
             lots.sort(key=lambda lot: (lot["ExpirationDate"] or "9999", lot["id"]))
+        self.lots_by_id = by_key((lot for lots in self.lots.values() for lot in lots), key="id")
 
         eligible = {
             order["ID"]: order for order in tables["salesOrders"]
@@ -146,19 +147,25 @@ class Dispatch:
     def pick_lots(self, key, ready, receipt=None, extra=0):
         if key not in ready:
             return []
+        return [
+            lot for order, lot in self.assigned_lots(ready, receipt, extra, through_rank=self.rank[key])
+            if order == key
+        ]
+
+    def assigned_lots(self, ready, receipt=None, extra=0, *, through_rank=None, excluded_lot=None):
         batches = defaultdict(list)
         for item, lots in self.lots.items():
             batches[item] = [
                 (lot["ExpirationDate"], lot["id"], units(lot["Quantity"]), False)
-                for lot in lots if self.lot_status(lot) == "ELIGIBLE_BACKUP"
+                for lot in lots
+                if lot["id"] != excluded_lot and self.lot_status(lot) == "ELIGIBLE_BACKUP"
             ]
         if receipt and extra and receipt.available <= self.pick_day and receipt.expiry > self.cutoff:
             assumed = (receipt.expiry.isoformat(), f"assumed:{receipt.line_id}", extra, True)
             batches[receipt.item_id].append(assumed)
             batches[receipt.item_id].sort(key=lambda lot: lot[:2])
         queues = {item: deque(lots) for item, lots in batches.items()}
-        picked = []
-        for order in self.ids[:self.rank[key]]:
+        for order in self.ids[:through_rank]:
             if order not in ready:
                 continue
             for item, need in self.demand[order].items():
@@ -166,15 +173,70 @@ class Dispatch:
                 while need:
                     expiration, lot_id, available, simulated = queue.popleft()
                     taken = min(need, available)
-                    if order == key:
-                        picked.append({
-                            "itemId": item, "lotId": lot_id, "quantity": taken,
-                            "expirationDate": expiration[:10], "simulated": simulated,
-                        })
+                    yield order, {
+                        "itemId": item, "lotId": lot_id, "quantity": taken,
+                        "expirationDate": expiration[:10], "simulated": simulated,
+                    }
                     need -= taken
                     if available > taken:
                         queue.appendleft((expiration, lot_id, available - taken, simulated))
-        return picked
+
+    def lot_details(self, lot_id):
+        if not lot_id:
+            raise RequestError("INVALID_LOT", "Choose a warehouse inventory lot")
+        lot = self.lots_by_id.get(lot_id)
+        if lot is None:
+            raise RequestError("UNKNOWN_LOT", "Lot was not found in the warehouse snapshot", 404)
+        return {
+            "lotId": lot_id, "itemId": lot["ProductId"], "itemName": self.item_name(lot["ProductId"]),
+            "quantity": units(lot["Quantity"]), "expirationDate": lot["ExpirationDate"][:10] or None,
+            "eligibility": self.lot_status(lot),
+        }
+
+    def item_allocations(self, ready, item, excluded_lot=None):
+        allocations = defaultdict(list)
+        for order, lot in self.assigned_lots(ready, excluded_lot=excluded_lot):
+            if lot["itemId"] == item:
+                allocations[order].append(lot)
+        return allocations
+
+    def simulate_lot_hold(self, lot_id):
+        lot = self.lot_details(lot_id)
+        item = lot["itemId"]
+        removed = lot["quantity"] if lot["eligibility"] == "ELIGIBLE_BACKUP" else 0
+        blocked, reassigned, newly_ready = [], [], []
+        stock = self.stock.copy()
+        stock[item] -= removed
+        ready = self.baseline
+        if removed:
+            ready, shortages = self.allocate(stock)
+            before = self.item_allocations(self.baseline, item)
+            after = self.item_allocations(ready, item, excluded_lot=lot_id)
+            for order in self.ids:
+                was_ready, is_ready = order in self.baseline, order in ready
+                if was_ready and not is_ready:
+                    group = blocked
+                elif is_ready and not was_ready:
+                    group = newly_ready
+                elif is_ready and before[order] != after[order]:
+                    group = reassigned
+                else:
+                    continue
+                group.append({
+                    **self.order_row(order, ready, shortages),
+                    "baselineLots": before[order], "simulatedLots": after[order],
+                })
+        return {
+            "context": self.context(), "readOnly": True, "lot": lot,
+            "summary": {
+                "baselineReady": len(self.baseline), "simulatedReady": len(ready),
+                "netChange": len(ready) - len(self.baseline),
+                "baselineEligibleQty": self.stock[item], "simulatedEligibleQty": stock[item],
+                "eligibleQtyRemoved": removed, "blockedCount": len(blocked),
+                "reassignedCount": len(reassigned), "newlyReadyCount": len(newly_ready),
+            },
+            "blockedOrders": blocked, "reassignedOrders": reassigned, "newlyReadyOrders": newly_ready,
+        }
 
     def supply(self, receipt, quantity):
         stock = self.stock.copy()

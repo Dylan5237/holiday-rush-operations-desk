@@ -14,9 +14,12 @@ XData UrlMap
   <Route Url="/dispatch/orders/:orderId/unlock-preview" Method="GET" Call="UnlockPreview"/>
   <Route Url="/dispatch/orders/:orderId" Method="GET" Call="Order"/>
   <Route Url="/dispatch/simulate" Method="GET" Call="Simulate"/>
+  <Route Url="/dispatch/lot-hold" Method="GET" Call="LotHold"/>
+  <Route Url="/dispatch/challenge" Method="GET" Call="Challenge"/>
   <Route Url="/inventory/fefo" Method="GET" Call="Fefo"/>
   <Route Url="/suppliers/otd" Method="GET" Call="Suppliers"/>
   <Route Url="/weather/humidity" Method="GET" Call="Humidity"/>
+  <Route Url="/weather/production" Method="GET" Call="WeatherProduction"/>
   <Route Url="/warehouse/overview" Method="GET" Call="WarehouseOverview"/>
 </Routes>
 }
@@ -46,6 +49,16 @@ ClassMethod Simulate() As %Status
     Return ..Render("/dispatch/simulate")
 }
 
+ClassMethod LotHold() As %Status
+{
+    Return ..Render("/dispatch/lot-hold")
+}
+
+ClassMethod Challenge() As %Status
+{
+    Return ..Render("/dispatch/challenge")
+}
+
 ClassMethod Fefo() As %Status
 {
     Return ..Render("/inventory/fefo")
@@ -59,6 +72,11 @@ ClassMethod Suppliers() As %Status
 ClassMethod Humidity() As %Status
 {
     Return ..Render("/weather/humidity")
+}
+
+ClassMethod WeatherProduction() As %Status
+{
+    Return ..Render("/weather/production")
 }
 
 ClassMethod WarehouseOverview() As %Status
@@ -85,9 +103,10 @@ ClassMethod Render(route As %String) As %Status [ Private ]
 
 ClassMethod PythonResponse(route As %String, query As %String) As %String(MAXLEN = 1048576) [ Language = python, Private ]
 {
+    import iris
     import sys
 
-    root = "/opt/holiday-rush"
+    root = iris.cls("HolidayRush.Install").AssetRoot()
     if root not in sys.path:
         sys.path.insert(0, root)
     from rush.api import iris_response

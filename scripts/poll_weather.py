@@ -11,7 +11,7 @@ from setup import compose
 
 
 POLL = """zn "SC"
-try { set result=##class(HolidayRush.WeatherJob).Run("live") write "RUSH_WEATHER ",result,! } catch ex { write ex.DisplayString(),! }
+try { set result=##class(HolidayRush.WeatherService).Poll("live") write "RUSH_WEATHER ",result,! } catch ex { write ex.DisplayString(),! }
 halt
 """
 
@@ -34,13 +34,14 @@ def main():
     try:
         while True:
             try:
-                print(json.dumps(poll()), flush=True)
+                result = poll()
+                print(json.dumps(result), flush=True)
+                if args.once:
+                    return int(result["outcome"] != "processed")
             except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as error:
                 print(str(error), file=sys.stderr, flush=True)
                 if args.once:
                     return 1
-            if args.once:
-                return 0
             time.sleep(args.interval * 60)
     except KeyboardInterrupt:
         return 0

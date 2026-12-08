@@ -1,0 +1,111 @@
+table Shipments
+
+	measure 'On-time rate' =
+			DIVIDE(
+			    CALCULATE(COUNTROWS(Shipments), REMOVEFILTERS(Shipments[Outcome]), Shipments[On time] = TRUE()),
+			    CALCULATE(COUNTROWS(Shipments), REMOVEFILTERS(Shipments[Outcome]), Shipments[Included in OTD] = TRUE())
+			)
+		formatString: 0.0%
+
+	column Supplier
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Supplier
+
+	column 'Date basis'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Date basis
+
+	column Outcome
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Outcome
+
+	column Shipment
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Shipment
+
+	column 'Purchase orders'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Purchase orders
+
+	column 'Days late'
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Days late
+
+	column ETA
+		dataType: string
+		summarizeBy: none
+		sourceColumn: ETA
+
+	column Delivered
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Delivered
+
+	column 'Compared date'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Compared date
+
+	column 'Included in OTD'
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: Included in OTD
+		isHidden
+
+	column 'On time'
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: On time
+		isHidden
+
+	partition Shipments = m
+		mode: import
+		source =
+				let
+				    Origin = "http://127.0.0.1:58174",
+				    Health = Json.Document(Web.Contents(Origin, [RelativePath = "api/holiday-rush/health"])),
+				    Read = (Basis as text, BasisLabel as text) as list =>
+				        let
+				            Response = Json.Document(Web.Contents(Origin, [
+				                RelativePath = "api/holiday-rush/suppliers/otd", Query = [basis = Basis, detail = "all"]
+				            ])),
+				            SupplierNames = Record.FromList(
+				                List.Transform(Response[suppliers], each [supplierName]),
+				                List.Transform(Response[suppliers], each [supplierId])
+				            )
+				        in
+				            List.Transform(Response[shipments], (SourceRow) => [
+				                Supplier = Record.FieldOrDefault(SupplierNames, SourceRow[supplierId], SourceRow[supplierId]),
+				                #"Date basis" = BasisLabel,
+				                Outcome = if SourceRow[status] = "late" then "Late delivery"
+				                    else if SourceRow[status] = "onTime" then "On time"
+				                    else if SourceRow[etaPastSnapshot] then "Overdue in transit"
+				                    else if SourceRow[status] = "inTransit" then "In transit"
+				                    else "Unclassified",
+				                Shipment = SourceRow[shipmentId],
+				                #"Purchase orders" = Text.Combine(SourceRow[purchaseOrderIds], ", "),
+				                #"Days late" = if SourceRow[status] = "late" then SourceRow[daysLate] else null,
+				                ETA = SourceRow[eta],
+				                Delivered = SourceRow[actualDate],
+				                #"Compared date" = if Basis = "committed" then SourceRow[committedDate] else SourceRow[requestedDate],
+				                #"Included in OTD" = List.Contains({"onTime", "late"}, SourceRow[status]),
+				                #"On time" = SourceRow[status] = "onTime"
+				            ]),
+				    Records = if Health[source] = "sco" then
+				        List.Combine({Read("committed", "Supplier commitment"), Read("requested", "PO request")})
+				        else error "Start the Holiday Rush workbench with SCO before refreshing this report.",
+				    Rows = Table.FromRecords(Records),
+				    Typed = Table.TransformColumnTypes(Rows, {
+				        {"Supplier", type text}, {"Date basis", type text}, {"Outcome", type text},
+				        {"Shipment", type text}, {"Purchase orders", type text}, {"Days late", Int64.Type},
+				        {"ETA", type text}, {"Delivered", type text}, {"Compared date", type text},
+				        {"Included in OTD", type logical}, {"On time", type logical}
+				    })
+				in
+				    Typed

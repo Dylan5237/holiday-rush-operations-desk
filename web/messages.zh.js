@@ -1,0 +1,701 @@
+// English labels are stable keys. Numbered slots preserve order IDs, dates, and values.
+const rows = `
+Holiday Rush — Operations Desk	假日备货工作台
+Skip to main workspace	跳到主工作区
+Global operations context	工作台全局信息
+System controls	系统工具
+System	系统
+Policy & Shortcuts	规则与快捷键
+Warehouse controls	仓库业务控制
+Warehouse actions	仓库业务操作
+Sam's Operations Desk · Harrisburg, PA	Sam 的仓库工作台 · 宾州哈里斯堡
+Live backend status from /api/holiday-rush/health — click for details	查看后端连接详情
+Checking API…	正在检查后端…
+Live SCO	SCO 已连接
+Official CSV	官方 CSV 数据
+API Offline · Retry	后端未连接 · 重试
+Backend {0} · Source: {1} · Dataset: {2} (click for details)	后端状态 {0} · 数据源 {1} · 数据集 {2}（查看详情）
+{0} — click to retry	{0}（点击重试）
+Separated business timelines	业务日期
+Frozen ERP snapshot date (read-only baseline facts)	固定的 ERP 快照日期
+ERP Snapshot	ERP 快照
+Frozen	已冻结
+Pick Day	拣货日期
+Scenario Pick Day	情景拣货日期
+{0} (Sun)	{0}（周日）
+{0} (Mon)	{0}（周一）
+{0} (Tue)	{0}（周二）
+{0} (Wed)	{0}（周三）
+{0} (Thu)	{0}（周四）
+{0} (Fri)	{0}（周五）
+{0} (Sat)	{0}（周六）
+Run Lot Hold Demo	试算批次停用
+Open Humidity and Alerts view	打开湿度与预警
+Weather…	正在加载天气…
+Weather Offline	天气服务未连接
+Weather signal error — click to open Humidity & Alerts	天气信号异常（点击查看湿度与预警）
+Recorded Weather	历史天气
+Live NWS Weather	NWS 实时天气
+Synthetic Replay Weather	模拟天气回放
+{0} Weather · High	{0}天气 · 湿度偏高
+{0} · {1} · Outdoor weather advisory	{0} · {1} · 室外天气参考
+Details & SCO	详情与 SCO
+Policy	业务规则
+Operations views	业务视图
+Primary workbench views	主工作台页签
+Monday Dispatch	周一出库
+FEFO Lot Picker	先到期先拣
+Suppliers & OTD	供应商准时率
+Humidity & Alerts	湿度与预警
+Warehouse Overview	仓库总览
+Read-Only	只读
+Read-only	只读
+Loading…	加载中…
+Loading metrics	正在加载指标
+Loading records	正在加载记录
+Unexpected error occurred.	发生未知错误。
+Unable to load live data	无法加载后端数据
+Unable to reach Holiday Rush REST API	无法连接 Holiday Rush 后端
+Baseline context or dataset version changed. Reload to synchronize snapshot, pick day, and rule version.	基线或数据集版本已变更。请重新加载以同步快照、拣货日期和规则版本。
+No fallback placeholder data is shown. Verify backend service health and retry.	请检查后端连接后重试。
+↻ Retry	↻ 重试
+Retry	重试
+Close	关闭
+Exit	退出
+Copy	复制
+✓ Copied	✓ 已复制
+ID copied to clipboard.	编号已复制。
+Lot ID copied to clipboard.	批次编号已复制。
+Copy ID	复制编号
+Order ID	订单编号
+Customer	客户
+Quantity	数量
+Available Quantity	可用数量
+Shipment ID	运单编号
+Shipment Line ID	运单行编号
+Full Shipment ID	完整运单编号
+Purchase Order	采购单
+Supplier	供应商
+Carrier	承运商
+SKU	SKU
+Gingerbread Cookies (10 ct)	姜饼（10 块装）
+Candy Canes (12 ct)	糖杖糖（12 支装）
+Shipped	已发运
+Delivered	已交付
+In Transit	在途
+Not reported	未上报
+Empty (Unconfirmed)	未确认
+Open	未结
+PartialShip	部分发运
+ok	正常
+sco	SCO
+official-csv	官方 CSV
+recorded	历史记录
+live	实时
+demo	模拟
+linked	已关联
+eligible	符合条件
+notTriggered	未触发
+ELIGIBLE_BACKUP	符合拣货条件
+EXCLUDED_DAY_21	排除：恰好剩余 21 天
+EXCLUDED_SHORT_SHELF_LIFE	排除：保质期不足
+EXCLUDED_EXPIRED	排除：已过期
+SKIPPED_ZERO_QTY	跳过：零库存
+MISSING_EXPIRY	排除：缺少到期日
+
+Ready to Pack	可整单配齐
+Whole-Order	按整单
+Blocked Orders	缺料订单
+Bottleneck · {0}	缺料瓶颈 · {0}
+Eligible / Need	合格库存 / 需求
+{0} · in-transit excluded	{0} · 不含在途
+Plan Status	计划状态
+Baseline (+0)	基线（+0）
+Snapshot {0} · Read-only	快照 {0} · 只读
+{0} due	{0} 单待发
+{0} baskets remaining	剩余 {0} 份礼篮
+Read-only receipt simulator	只读补货试算
+Baseline (+0) · {0} (On-Hand: {1})	基线（+0）· {0}（现货 {1}）
+What-If Sim	试算
+What-If Receipt	假设到货
+Preset receipt quantities	预设到货数量
+Custom receipt quantity	自定义到货数量
+Decrease simulated receipt by 1	假设到货数量减 1
+Custom qualified receipt quantity	自定义合格到货数量
+Increase simulated receipt by 1	假设到货数量加 1
+Reset	重置
+Done	完成
+Baseline · Read-Only (On-Hand: {0})	基线 · 只读（现货 {0}）
+🔒 Sim +{0} · Read-Only (On-Hand: {1})	🔒 假设 +{0} · 只读（现货 {1}）
+🔒 Sim +{0} {1} (On-Hand {2})	🔒 假设 +{0} {1}（现货 {2}）
+🔒 Sim: +{0} {1} (On-Hand: {2})	🔒 假设 +{0} {1}（现货 {2}）
+Options & Dates ▾	选项与日期 ▾
+Options & Dates ▴	选项与日期 ▴
+Compare	对比
+Simulation comparison basis	试算对比基准
+vs. Baseline (+0)	对比基线（+0）
+vs. Previous Step	对比上一步
+Baseline +{0} → Current +{1}	基线 +{0} → 本次 +{1}
+Previous +{0} → Current +{1}	上一步 +{0} → 本次 +{1}
+Available	可用日期
+Expiration	到期日期
+Priority order queue	优先级订单队列
+Filter dispatch orders	筛选出库订单
+All ({0})	全部（{0}）
+Blocked ({0})	受阻（{0}）
+Changed ({0})	有变化（{0}）
+Newly Ready ({0})	新增可配齐（{0}）
+Displaced ({0})	挤出（{0}）
+Search Order ID or Customer (/)	搜索订单号或客户（/）
+Priority rule	优先级规则
+CommittedShipDate ASC → PlacedDate ASC → OrderId ASC (Locked)	按承诺发货日、下单日、订单编号依次升序
+Rank	顺位
+Commit Ship	承诺发货
+Remaining	剩余
+Shortage / Need	缺料 / 需求
+Sim Status	试算状态
+Placed {0}	下单 {0}
+Commit {0}	承诺发货 {0}
+Past Pick Day	拣货日已逾期
+Past Due on Pick Day	拣货日已逾期
+{0} bskt	{0} 份礼篮
+{0} short	缺 {0}
+Need: Covered	所需物料齐备
+Need: {0}	需要 {0}
+READY	可配齐
+BLOCKED	受阻
+NEWLY READY	新增可配齐
+DISPLACED	挤出
+Inspect →	查看 →
+Order evidence and inbound chase drawer	订单证据与到货追踪
+Rank #{0} / {1}	顺位 #{0} / {1}
+Placed: {0} | Commit Ship: {1}	下单：{0} | 承诺发货：{1}
+Close order drawer	关闭订单详情
+Missing components and BOM shortages	缺少的物料
+BOM Shortages	物料缺口
+Need {0}	缺 {0}
+Inspect in FEFO Lot Picker ({0}) →	在批次拣选中查看 {0} →
+Conditional unlock preview	订单配齐条件
+Conditional Unlock Preview (Read-Only)	订单配齐条件（只读）
+Min. Qualified Receipt (Under Stated Conditions):	按所列条件的最小合格到货量
++{0} units of {1}	+{0} 件 {1}
+Assumptions: SKU {0} | Available {1} | Expiration {2} | Line {3}	假设：SKU {0} | 可用 {1} | 到期 {2} | 运单行 {3}
+Order shortage:	订单缺口
+units	件
+{0} units	{0} 件
+Preview +{0} Impact	预览 +{0} 的影响
+Candidate inbound supply verification	候选到货核实
+Candidate Inbound Supply	待核实在途来货
+Pending dock confirmation — not counted in on-hand stock.	等待收货确认，暂未计入现货。
+In-Transit (Not On-Hand)	在途（未入库）
+ETA Past Snapshot · Delivery Unconfirmed	预计到货已过快照日 · 签收未确认
+In-Transit Qty & Status	在途数量与状态
+{0} × {1} (Shipped)	{0} × {1}（已发运）
+ETA / Delivery Date	预计到货 / 实际签收
+{0} / Empty (Unconfirmed)	{0} / 未确认
+Shipment & tracking details	运单与追踪详情
+Requested / Committed	采购要求 / 供应商承诺
+Latest Coordinate	最新坐标
+Copy Chase Brief	复制催货摘要
+Use in Read-Only Sim	用于只读试算
+Inspect Supplier OTD →	查看供应商准时率 →
+Remaining demand lines	剩余需求行
+Order lines ({0} remaining, {1} shipped)	订单行（{0} 行待发，{1} 行已发）
+Line {0} · {1}	行 {0} · {1}
+{0} remaining	剩余 {0}
+{0} (Ordered {1}, Shipped {2})	{0}（已订 {1}，已发 {2}）
+Already shipped by snapshot (0 remaining): {0}	快照前已发完：{0}
+What-If Mode	试算模式
+SCO live stock unchanged ({0})	SCO 现货仍为 {0}
+Simulation Diff	试算差异
+Baseline (+0): {0} → Simulated (+{1}): {2}	基线（+0）：{0} → 试算（+{1}）：{2}
+Net Change: {0}	净变化：{0}
++{0} Newly Ready (Entered)	+{0} 新增可配齐
+-{0} Displaced (Exited)	-{0} 从配齐队列退出
+▼ Expand Entered & Displaced Breakdown ({0} / {1})	▼ 展开新增与挤出明细（{0} / {1}）
+Order Swap Detected	订单换位
+
+FEFO query controls	批次查询
+FEFO Lot Picker (First-Expired, First-Out)	先到期先拣（FEFO）
+Select earliest-expiring eligible lot strictly exceeding Pick Day + 21 calendar days, or test any listed lot on read-only hold.	选取拣货日后超过 21 天到期的批次，优先拣最早到期的合格批次。也可试算停用任一批次。
+Strict Cutoff: > {0}	严格截止：晚于 {0}
+Compare 12-11 vs 12-14	对比 12-11 与 12-14
+Item SKU	物料 SKU
+Quick SKU presets	快捷选料
+Quick pick day toggles	快捷选日
+Run FEFO Query	查询批次
+FEFO rule & sort order	先到期先拣规则
+Pick Rule: Quantity > 0 AND ExpirationDate > Pick Day + 21 Calendar Days (Exact Day 21 Excluded) · Sort: ExpirationDate ASC, InventoryRowUID ASC	只拣数量大于 0 且保质期超过拣货日后 21 天的批次。按到期日、批次编号依次升序。
+Recommended FEFO lot	推荐先拣批次
+Pick First (FEFO)	优先拣选
+Pick Day: {0}	拣货日期：{0}
+Inventory Row UID (Lot ID)	库存记录批次号
+Copy Lot ID	复制批次号
+Expiration Date	到期日期
+Shelf-Life Margin vs Cutoff	剩余保质期与截止差额
+{0}d from Pick Day	拣货日后 {0} 天
+{0}d from Pick Day (+{1}d above cutoff)	拣货日后 {0} 天（超出截止 {1} 天）
+Full lot audit table	完整批次核对表
+Warehouse Lot Audit — {0}	仓库批次核对 · {0}
+Click	点击
+Simulate Hold	试算停用
+on any known lot row to evaluate read-only dispatch impact without mutating stock.	，查看该批次停用后的订单影响。
+{0} lots audited	已核对 {0} 个批次
+Days from Pick Day	距拣货日天数
+Cutoff (> {0})	截止（晚于 {0}）
+Audit Status	批次判定
+Lot-Hold Trial	停用试算
+{0}d (excluded)	{0} 天（排除）
++{0}d eligible	+{0} 天（合格）
+Excluded: Expired	排除：已过期
+Excluded: <= 21d Shelf Life	排除：剩余不超过 21 天
+Excluded: Exact Day-21 Cutoff	排除：恰好剩余 21 天
+Eligible Backup	合格备选
+Simulating Hold · {0}	正在试算停用 · {0}
+Lot hold simulation loading	正在加载批次停用试算
+Calculating read-only dispatch & lot replacement impact…	正在计算订单和换批影响…
+Restore Plan	恢复计划
+Restore Original Plan	恢复原计划
+Restored original dispatch plan.	已恢复原出库计划。
+Showing the previous results for {0} on {1}.	当前显示 {0} 在 {1} 的上次查询结果。
+{0} units on hand	现货 {0} 件
+Lot-Hold Simulation	批次停用试算
+Lot Hold Impact	停用影响
+Ready Orders	可配齐订单
+Eligible Stock	合格库存
+Blocked orders (previously ready, now short)	受阻订单（原可配齐）
+Reassigned ready orders (replacement lot or qty shifted)	可配齐但需换批的订单
+Newly ready orders (unlocked after reallocation)	重分配后新增可配齐的订单
+Reassigned Ready	可配齐但需换批
+Reassigned · Ready	已换批 · 可配齐
+Replacement lots used	使用替换批次
+Previously ready, now short	原可配齐，现缺料
+Read-only dispatch	只读出库试算
+{0} net	净变化 {0}
+{0} orders changed allocation.	{0} 张订单的配货发生变化。
+Ready orders changed by {0}.	可配齐订单净变化 {0} 单。
+Before (Baseline Lots)	调整前批次
+After (Simulated Lots)	试算后批次
+None (Unallocated)	未分配
+None (Shortage)	缺料
+Shortage: {0}	缺料：{0}
+Show all {0} orders ({1} more)	显示全部 {0} 单（还有 {1} 单）
+No previously ready orders became blocked under this lot hold.	没有原本可配齐的订单因此受阻。
+No ready orders changed lot assignments.	可配齐订单均无需换批。
+No previously blocked orders became newly ready after reallocation.	重分配后没有新增可配齐订单。
+Read-only lot-hold trial result	只读批次停用试算结果
+Read-Only Hold (-{0} eligible)	只读停用（合格库存减少 {0} 件）
+Lot {0}	批次 {0}
+Pick Day: {0} · Lot Qty: {1} · Exp: {2} · Eligibility: {3} · Read-Only (SCO inventory untouched)	拣货日：{0} · 批次数量：{1} · 到期：{2} · 判定：{3} · 只读试算
+Lot hold trial metrics	批次停用结果指标
+Reassigned / Newly Ready	换批 / 新增可配齐
+Replacement lot shifts	替换批次变动
+No-Op · Already Expired	无影响 · 批次已过期
+No-Op · Day-21 Boundary	无影响 · 恰好剩余 21 天
+No-Op · <= 21d Shelf Life	无影响 · 剩余保质期不超过 21 天
+No-Op · Zero Stock	无影响 · 零库存
+No-Op · Not in Eligible Pool	无影响 · 不在合格库存内
+No inventory deduction — lot is already expired	批次已过期，合格库存无变化
+No inventory deduction — excluded by Day-21 cutoff	第 21 天边界已排除该批次，合格库存无变化
+No inventory deduction — excluded by shelf-life rule	保质期规则已排除该批次，合格库存无变化
+No inventory deduction — zero quantity on hand	批次现货为零，合格库存无变化
+No inventory deduction — lot not in eligible pick pool	批次不在合格库存内，合格库存无变化
+This lot expires on or before the scenario pick day and is already excluded from eligible FEFO stock. Placing a hold removes 0 eligible units and leaves dispatch allocations unchanged.	该批次在拣货日或更早到期，已排除。试算停用后配货方案不变。
+This lot expires on the exact Pick Day + 21 calendar day cutoff and is already excluded under the strict > 21d shelf-life rule. Placing a hold removes 0 eligible units and causes no change.	该批次恰好在拣货日后第 21 天到期。合格批次须超过 21 天，试算停用无影响。
+This lot falls within the 21-day exclusion window and is already outside eligible pickable stock. Placing a hold removes 0 eligible units.	该批次剩余保质期不足，已排除。试算停用不扣减合格库存。
+This lot currently carries 0 units on hand, so placing it on hold removes 0 eligible units and leaves dispatch allocations unchanged.	该批次现货为零，试算停用不影响库存或配货。
+Holding this lot removes 0 eligible units from the scenario pick pool and leaves ready and blocked orders unchanged.	试算停用不扣减合格库存，也不改变订单配齐状态。
+Eligible Stock: {0} → {1} (0 removed)	合格库存：{0} → {1}（减少 0 件）
+Ready Orders Unchanged: {0} → {1}	可配齐订单不变：{0} → {1}
+Lot-hold trial failed for {0}	批次 {0} 停用试算失败
+Failed to evaluate FEFO lots for {0}	无法查询 {0} 的拣货批次
+No eligible FEFO lot	无合格拣货批次
+Comparing 2026-12-11 (Fri) vs 2026-12-14 (Mon)…	正在对比 2026-12-11（周五）和 2026-12-14（周一）…
+Comparison fetch failed	无法加载日期对比
+
+Lot Hold Demo	批次停用演练
+Close Lot Hold Demo	关闭批次停用演练
+Calculating the impact of holding this lot…	正在试算停用该批次的影响…
+Lot hold simulation failed	无法获取批次停用试算结果
+Fixed Scenario Pick Day:	固定情景拣货日：
+Workbench stays on {0}	工作台仍使用 {0}
+· Workbench stays on {0}	· 工作台仍使用 {0}
+Simulate a quality hold on a lot of {0} units of {1}.	演练假设：质检暂扣一批货，共 {0} 件{1}。
+Lot and snapshot details	批次与快照详情
+Target Lot ID	目标批次号
+ERP Snapshot / Warehouse	ERP 快照 / 仓库
+What the warehouse should do	仓库接下来怎么做
+Previously ready orders to pause and review: {0}.	原本可配齐、现在要暂缓复核的订单：{0} 单。
+Every previously ready order can still be packed.	原本可配齐的订单均可继续拣货。
+Orders that can be packed using other lots: {0}.	换用其他批次后仍可配齐的订单：{0} 单。
+No ready orders need a different lot.	可配齐的订单都可以继续使用原批次。
+Blocked	受阻
+Live lot-hold summary metrics	批次停用结果摘要
+Affected orders and lots	查看受影响的订单和批次
+Try another lot in FEFO →	前往批次拣选，试算其他批次 →
+Hold simulation complete: {0} to {1} ready orders, {2} blocked, {3} reassigned.	批次停用试算完成，可配齐订单从 {0} 单变为 {1} 单，{2} 单需暂缓，{3} 单换批后可照常出库。
+Ready orders changed by	可配齐订单净变化
+Commit {0} · {1} bskt	承诺发货 {0} · {1} 份礼篮
+
+Supplier OTD basis controls	供应商准时率计算口径
+Suppliers & On-Time Delivery (OTD)	供应商与准时交付率
+Unit: Deduplicated Delivered Supply Shipments (In-Transit excluded from OTD).	按已签收运单去重计算，准时率分母不含在途运单。
+Cube alignment & deduplication note	数据立方体口径与去重说明
+Multi-line SupplyShipment.UIDs count once; actualTimeOfArrival aligns to deliveredDateTime for delivered rows.	同一运单的多行只计一次。已签收记录的实际到货时间与签收时间对齐。
+OTD Basis	准时率口径
+Supplier OTD comparison basis	供应商准时率对比口径
+vs. Supplier Committed Date	按供应商承诺日
+vs. PO Requested Date	按采购单要求日
+Delivered OTD Rate	已交付运单准时率
+{0} / {1} delivered shipments	{0} / {1} 张已交付运单
+Late Delivered	逾期交付
+Snapshot {0}	快照 {0}
+Lowest OTD:	最低准时率：
+In-Transit / Pending Verification	在途 / 待核实
+Excluded from Delivered OTD Denominator	不计入已交付准时率分母
+Unclassified / Missing Dates	未归类 / 缺少日期
+Separated from OTD rate for auditability	单独列示，便于核对
+Supplier OTD comparison bar chart	供应商准时率对比图
+OTD Comparison ({0})	准时率对比（{0}）
+Sorted lowest OTD first. Select any supplier to inspect deduplicated shipments.	按准时率从低到高排列。选择供应商可查看去重运单。
+Supplier OTD comparison table	供应商准时率对照表
+Supplier Breakdown Table ({0})	供应商明细（{0}）
+Accessible numeric view with explicit delivered, late, in-transit, and unclassified counts.	按已交付、逾期、在途和未归类列出数量。
+OTD %	准时率
+On-Time / Deliv	准时 / 已交付
+Late	逾期
+In-Transit	在途
+Unclassified	未归类
+Select a supplier row or chart bar above to load deduplicated shipment evidence (including multi-line counts and in-transit exceptions).	选择供应商行或柱条，查看去重运单、多行运单和在途例外。
+
+Outdoor weather disclaimer	室外天气提示
+Outdoor Weather Signal (Advisory Only) — Not an Indoor Warehouse Sensor Reading	室外天气信号，仅供安排仓内巡检参考
+Outdoor Weather Signal (Advisory Only) — Not an Indoor Warehouse Sensor Reading.	室外天气信号，仅供安排仓内巡检参考。
+Use high outdoor humidity strictly as an indoor inspection trigger; confirm conditions with warehouse sensors or floor checks.	室外高湿用于触发仓内检查。请用仓内传感器或现场巡查确认。
+Humidity signal source controls	湿度信号来源
+Humidity Signal & Indoor Inspection Alerts	湿度信号与仓内巡检预警
+Project Rule: 2 consecutive valid hourly observations >= 85% RH within a 2-hour freshness window. Reading status is strictly read-only and never auto-creates an issue.	规则：两小时内连续两条有效小时观测的相对湿度均 ≥ 85%。查看状态是只读操作。
+Weather observation source mode	天气观测来源
+Recorded Observation	历史观测
+Synthetic Demo Replay	模拟回放
+Live NWS Observation	NWS 实时观测
+↻ Refresh Status	↻ 刷新状态
+Weather observation summary	天气观测摘要
+Recorded Demo Fixture	历史演示样本
+Station: {0}	观测站：{0}
+Waiting for a second observation	等待第二条观测
+Weather Observation Timeline: {0} (Separate from ERP Snapshot)	天气观测时间：{0}（独立于 ERP 快照）
+Single historical NWS KCXY observation fixture isolated from the Dec 11 ERP snapshot.	NWS KCXY 的单条历史观测样本，独立于 12 月 11 日的 ERP 快照。
+Latest Outdoor Humidity	最新室外湿度
+Rule Evaluation	规则判定
+{0} observation(s) in current window	当前窗口内有 {0} 条观测
+SCO Inspection Issue	SCO 巡检事项
+None Linked	尚未关联
+None linked	尚未关联
+No Issue Triggered	未触发巡检事项
+Observations log	观测日志
+Hourly Observation Window	小时观测窗口
+Freshness & 85% RH rule readback from	新鲜度和相对湿度 85% 的规则来源
+Observed Timestamp	观测时间
+Outdoor Humidity	室外湿度
+Threshold (>= 85%)	阈值（≥ 85%）
+>= 85% High Humidity	高湿（≥ 85%）
+SCO issue and readback details	SCO 事项核对详情
+SCO Inspection Issue Status	SCO 巡检事项状态
+Backend integration registers indoor inspection tasks idempotently per warehouse, rule, source, and episode start. This UI check is strictly read-only.	后台按仓库、规则、来源和事件开始时间去重登记巡检事项。此处仅供查询。
+Linked SCO Issue ID	关联的 SCO 事项编号
+No issue created for current state	当前状态尚无巡检事项
+Issue State	事项状态
+Source Mode	来源模式
+recorded ({0})	历史记录（{0}）
+demo ({0})	模拟（{0}）
+live ({0})	实时（{0}）
+Station	观测站
+Weather Poll Reliability	天气采集可靠性
+Outcomes reported by	采集结果由
+to the IRIS Production Event Log.	写入 IRIS Production 事件日志。
+Live NWS · last {0} hours	NWS 实时采集 · 最近 {0} 小时
+{0} failed / {1} polls	{0} 次失败 / {1} 次采集
+Last successful poll {0}	上次采集成功：{0}
+Controlled replay · test inputs	受控回放 · 测试输入
+No valid observations	缺少有效观测
+Observation was stale	观测已过期
+Reading IRIS Production events…	正在读取 IRIS Production 事件…
+Start the SCO-backed app to read IRIS Production events.	连接 SCO 后可查询 IRIS Production 事件。
+IRIS Production events could not be loaded. Use Refresh Status to retry.	无法加载 IRIS Production 事件。刷新状态可重试。
+
+Executive warehouse summary KPIs	仓库汇总指标
+Open & PartialShip Due	到期未结与部分发运订单
+{0} Ready / {1} Blocked	{0} 单可配齐 / {1} 单受阻
+Expiring & Expired Stock	临期与过期库存
+Day-21 Rule	21 天规则
+{0} expired · {1} <= 21d excluded	{0} 批已过期 · {1} 批剩余不超过 21 天
+Committed	按供应商承诺日
+{0} / {1} committed · {2} in-transit	{0} / {1} 张按承诺日准时 · {2} 张在途
+Details →	查看详情 →
+Active Warehouse Lots	仓库在库批次
+Eligible > 21d lots	保质期超过 21 天的合格批次
+{0} SCO Issues	{0} 条 SCO 事项
+Inventory shelf-life health breakdown	库存保质期分布
+Inventory Shelf-Life Health Distribution	库存保质期分布
+Evaluated against Pick Day {0} using strict > 21 calendar day shelf-life rule.	以拣货日 {0} 为基准，合格批次剩余保质期须超过 21 天。
+Inspect in FEFO Lot Picker →	前往批次拣选 →
+Inventory shelf-life breakdown	库存保质期明细
+Expired: {0}	已过期：{0}
+Expiring <= 21d (Excluded): {0}	剩余不超过 21 天（已排除）：{0}
+Eligible > 21d: {0}	超过 21 天（合格）：{0}
+Zero Qty: {0}	零库存：{0}
+Expired:	已过期：
+Expiring <= 21d (Excluded):	剩余不超过 21 天（已排除）：
+Eligible > 21d:	超过 21 天（合格）：
+Zero Qty:	零库存：
+Isolated demand forecast and inventory thresholds	独立的需求预测与库存阈值
+Isolated Planning References	独立计划参考
+Demand Forecast and Inventory Reorder Thresholds are displayed for reference only and are	需求预测与库存补货阈值仅供参考，
+NOT	不会
+added to open sales order demand or available on-hand stock.	计入未结订单需求或可用现货。
+Strictly Isolated	独立展示
+Demand Forecast (Separate from Open Orders)	需求预测（独立于未结订单）
+{0} rows	{0} 条
+Backend reported	后台共返回
+isolated reference record(s).	条独立参考记录。
+Inventory Reorder Thresholds (Separate from On-Hand)	库存补货阈值（独立于现货）
+SCO context readback footer	SCO 上下文回读
+Warehouse: {0}	仓库：{0}
+ERP Snapshot: {0}	ERP 快照：{0}
+Dataset: {0}	数据集：{0}
+Rules: {0}	规则版本：{0}
+Verify in SCO ↗	在 SCO 中核对 ↗
+
+Operational Policy, Formulas & Boundaries	业务规则、公式与适用范围
+Whole-order impact diff, read-only lot holds, and displacement attribution — calculated without mutating live stock.	整单配货变化、批次停用和挤出原因均为只读试算。
+Close Policy and Formulas dialog	关闭业务规则弹窗
+Whole-Order Priority & Read-Only Simulation	整单优先级与只读试算
+Orders due on or before the selected	承诺发货日期不晚于所选
+(with	（订单状态为
+or	或
+status and positive remaining quantity after snapshot shipments) are evaluated sequentially in deterministic order:	，且快照发运后仍有剩余数量），按以下顺序配货：
+A whole order consumes inventory only when all remaining BOM components are available. Both receipt simulations and FEFO lot-hold trials compute strictly in memory.	整单物料可配齐时才分配库存。补货和批次停用均在内存中试算。
+FEFO Shelf-Life Rule (Strict Day-21 Cutoff)	先到期先拣的保质期要求（严格排除第 21 天）
+Eligible lots must satisfy	合格批次须满足
+Quantity > 0	库存数量 > 0
+and	且
+ExpirationDate > Pick Day + 21 calendar days	到期日 > 拣货日 + 21 个自然日
+. Any lot expiring on the exact 21st day is excluded.	。恰好在第 21 天到期的批次已排除。
+Eligible lots are sorted by	合格批次排序依据为
+so the earliest-expiring compliant lot is picked first.	，优先拣最早到期的合格批次。
+Dual-Basis Supplier OTD & Deduplication	供应商准时率的两种口径与去重
+Supplier On-Time Delivery is calculated per deduplicated delivered	供应商准时率以已签收运单去重计算，依据
+(multi-line shipments count once). Open in-transit shipments without a confirmed delivery date are excluded from the OTD denominator and tracked separately.	（同一运单只计一次）。未确认签收的在途运单单独记录，不计入准时率分母。
+Toggle explicitly between	可切换
+; delivered Cube timestamps align to	。已签收数据立方体的时间戳以
+Outdoor Weather Signal vs. Indoor Warehouse	室外天气与仓内巡检
+Recorded observations, synthetic replay fixtures, and live NWS station feeds are kept strictly separate from the historical ERP snapshot timeline.	历史观测、模拟回放和 NWS 实时数据均使用独立于 ERP 快照的时间线。
+The inspection rule checks for 2 consecutive valid hourly observations >= 85% RH within a 2-hour freshness window. Reading status never auto-creates an issue.	巡检规则要求两小时内连续两条有效小时观测均达到相对湿度 85%。查看状态是只读操作。
+Isolated Demand Forecast & Thresholds	独立的需求预测与库存阈值
+Demand plan rows and inventory reorder thresholds are displayed exclusively as planning references in Warehouse Overview and are never mixed into open sales order demand or eligible on-hand stock.	仓库总览单独列出需求预测和补货阈值，两者均不计入未结订单需求或合格现货。
+Keyboard Shortcuts	键盘快捷键
+Navigate primary tabs (in tab bar) or simulation presets	在页签栏或试算预设之间移动
+Move active selection across dispatch orders; ±1 in Qty input (	移动出库订单选中项；在数量框中每次增减 1（
+for ±5)	键配合时增减 5）
+Open order inspection drawer / bottom sheet	打开订单详情
+Focus search or SKU query input	聚焦搜索框或 SKU 查询
+Step simulation receipt quantity -1 / +1	假设到货数量减 1 / 加 1
+Reset simulation receipt quantity to +0	将假设到货数量重置为 0
+Close the open dialog or mobile order drawer	关闭当前弹窗或移动端订单详情
+
+System Details & SCO Verification	系统详情与 SCO 核对
+Inspect live backend health, warehouse/dataset/rule versions, read-only state, and native SCO verification commands.	查看后端状态、仓库、数据集和规则版本，以及 SCO 只读核对命令。
+Close System Details and SCO Verification dialog	关闭系统详情与 SCO 核对弹窗
+Live Backend Health:	后端健康状态：
+Backend health probe failed	后端健康检查失败
+Status	状态
+· Source	· 来源
+· Dataset	· 数据集
+Read-Only Proof:	只读核对：
+All dispatch receipt simulations and FEFO lot-hold trials compute in memory and never mutate	补货与批次停用试算均在内存中计算，保持
+or trigger shipments.	原值，发运动作须人工操作。
+UI Sim: +{0} {1} | Live On-Hand: {2} Unchanged	界面试算：+{0} {1} | 现货仍为 {2}
+Warehouse & Context Versions	仓库与上下文版本
+Warehouse	仓库
+ERP Snapshot (Read-Only)	ERP 快照（只读）
+Workbench Pick Day	工作台拣货日
+Dataset Version	数据集版本
+Rule Version	规则版本
+Humidity & SCO Issue Status	湿度与 SCO 事项状态
+Weather Source	天气来源
+Latest Observation	最近观测
+SCO Issue ID	SCO 事项编号
+SCO Workbench & Verification Commands	SCO 工作台与核对命令
+↻ Refresh Readback	↻ 刷新状态
+Copy curl Commands	复制 curl 命令
+Open SCO Management Portal ↗	打开 SCO 管理门户 ↗
+Retrying backend health check.	正在重试后端健康检查。
+Verification curl commands copied.	已复制核对用 curl 命令。
+Scenario Pick Day switched to {0}.	情景拣货日已切换至 {0}。
+
+Failed to load Monday Dispatch baseline	无法加载周一出库基线
+Read-only simulation request failed	只读试算请求失败
+Failed to load order evidence	无法加载订单详情
+Unlock preview unavailable	无法计算订单配齐条件
+Failed to load Supplier OTD metrics	无法加载供应商准时率
+Failed to load Warehouse Overview	无法加载仓库总览
+Unable to load {0}	无法加载{0}
+Failed to fetch	网络请求失败
+Network request failed	网络请求失败
+NWS observations could not be loaded	无法加载 NWS 观测数据
+Each input parameter may occur once	每个输入参数只能出现一次
+Reload the warehouse context before comparing results	请先重新加载仓库上下文，再比较结果
+Pick day must be within the planning horizon	拣货日须在计划周期内
+Choose a warehouse inventory lot	请选择一个仓库库存批次
+Lot was not found in the warehouse snapshot	仓库快照中找不到该批次
+Order is outside the current dispatch queue	订单不在当前出库队列中
+Endpoint was not found	找不到请求的接口
+Clipboard write unavailable in this browser.	当前浏览器无法写入剪贴板。
+Clear pinned shipment line	清除固定的运单行
+Line: {0}	运单行：{0}
+Loading Order {0}…	正在加载订单 {0}…
+Order {0}	订单 {0}
+Selected candidate line {0} for read-only simulation.	已为只读试算选择运单行 {0}。
+Lot hold trial ready: {0} to {1} ready orders ({2} net).	批次停用试算已完成：可配齐订单从 {0} 单变为 {1} 单（净变化 {2}）。
+Shipment ID copied to clipboard.	运单编号已复制。
+Selected supplier shipment drilldown	所选供应商的运单明细
+Search Shipment or PO (/)	搜索运单号或采购单号（/）
+Pick Day FEFO comparison	两天的批次拣选对比
+Synthetic shift replay checkpoints	模拟班次回放检查点
+Deduplicated Shipments —	去重运单 ·
+Multi-line shipments display their line count and count exactly once in OTD.	多行运单显示行数，计算准时率时只计一次。
+Delivered OTD: {0} / {1} ({2})	已交付准时率：{0} / {1}（{2}）
+All Returned	全部运单
+On-Time	准时
+Shipment UID	运单编号
+Lines	行数
+Delivered Date	签收日
+Committed Date	承诺日
+Requested Date	要求日
+ETA	预计到货
+Late (+{0}d)	逾期 {0} 天
+In-Transit (Excluded from OTD)	在途（不计入准时率）
+ETA Past Snapshot	预计到货早于快照
+High humidity confirmed	已确认持续高湿
+Explicitly labeled synthetic replay input used for two-hour threshold & idempotent issue verification.	用于验证双观测阈值和巡检事项去重的模拟数据。
+SCO Inspection Issue Linked	已关联 SCO 巡检事项
+Synthetic shift replay	模拟班次回放
+{0} authored hourly observations. These checkpoints preview how the rule responds during the shift. The issue above belongs to the first sustained high.	回放含 {0} 条小时观测。检查点展示规则在班次中的判定，上方事项对应第一次持续高湿。
+Time (UTC)	时间（UTC）
+Checkpoint	检查点
+Last readings	最近读数
+Decision	判定
+Isolated spike	单次高湿
+First sustained high	首次持续高湿
+Two lower readings	两次较低读数
+Below threshold	低于阈值
+Second episode	第二次高湿
+Source falls stale	观测过期
+Observation is stale	观测已过期
+No observations returned for this weather source.	当前天气来源没有观测记录。
+No weather observation data loaded for the selected source mode.	所选来源没有可用的天气观测数据。
+Live upstream NWS observation for the Harrisburg station.	哈里斯堡观测站的 NWS 实时观测。
+No successful poll in this window.	当前窗口内无成功采集。
+No polls recorded in this window.	当前窗口内无采集记录。
+NWS request failed	NWS 请求失败
+IRIS processing failed	IRIS 处理失败
+Missing observation	缺少观测
+No observations	无观测
+Nothing to copy	没有可复制的内容
+On Hand	现货
+No bottleneck SKU reported	没有报告缺料瓶颈
+No orders match the current filters.	没有符合当前筛选条件的订单。
+No orders match this filter.	没有符合筛选条件的订单。
+No selected order	未选择订单
+Line {0} {1}	第 {0} 行 {1}
+Gingerbread Cookies	姜饼
+Classic Holiday Cookie Basket	经典节日饼干礼篮
+Peppermint Lovers Basket	薄荷爱好者礼篮
+Chocolate Deluxe Basket	精选巧克力礼篮
+Gingerbread House Kit Basket	姜饼屋套件礼篮
+Nutcracker Nut Sampler	胡桃夹子坚果礼盒
+Fireside Snack Box	炉边零食礼盒
+Winter Wonderland Grand Basket	冬日仙境大礼篮
+Office Party Sharing Tray	办公室派对分享盘
+Peppermint Bark (8 oz)	薄荷巧克力脆片（8 盎司）
+Butter Sugar Cookies (12 ct)	黄油糖饼干（12 块装）
+Gingerbread House Kit	姜饼屋套件
+Shortbread Tin	罐装黄油酥饼
+Milk Chocolate Truffles (12 ct)	牛奶巧克力松露（12 颗装）
+Dark Chocolate Santas	圣诞老人造型黑巧克力
+Hot Cocoa Mix (6 pk)	热可可冲饮（6 包装）
+Roasted Cinnamon Almonds (8 oz)	烘烤肉桂杏仁（8 盎司）
+Honey Roasted Cashews (8 oz)	蜂蜜烤腰果（8 盎司）
+Mixed Holiday Nuts (16 oz)	节日混合坚果（16 盎司）
+Caramel Popcorn Tin	罐装焦糖爆米花
+Cranberry Granola Bars (6 ct)	蔓越莓燕麦棒（6 根装）
+Chocolate Covered Pretzels (8 oz)	巧克力裹椒盐脆饼（8 盎司）
+Gift Basket & Wrap Set	礼篮与包装套装
+Prev (+{0}): {1} → Current (+{2}): {3}	上一步（+{0}）：{1} → 本次（+{2}）：{3}
+Net 0 — Order Swap Detected (+{0} Entered, -{1} Displaced)	净变化为 0，订单换位（+{0} 新增，−{1} 挤出）
+Queue Displacement Warning (-{0} Displaced)	订单挤出提醒（−{0} 单）
+▲ Newly Ready / Entered ({0})	▲ 新增可配齐（{0}）
+▼ Displaced / Exited ({0})	▼ 挤出订单（{0}）
+▲ Hide Entered & Displaced Breakdown	▲ 收起新增与挤出明细
+No orders entered in this comparison.	本次对比无新增可配齐订单。
+No orders displaced in this comparison.	本次对比无订单挤出。
+Displaced by earlier-promised order:	因更早承诺的订单优先配货而被挤出：
+Earlier orders absorbed the available inventory for {0}.	更早的订单用掉了 {0} 的可用库存。
+Exited ready set in this comparison.	本次对比中已退出可配齐队列。
+Exited ready set in this comparison. Shortage: {0}	已退出可配齐队列。缺料：{0}
+Baseline shortage resolved: {0}	基线缺口已补齐：{0}
+Item was not found	找不到该物料
+{0} must be YYYY-MM-DD	{0} 必须为 YYYY-MM-DD 格式
+{0} must be a non-negative whole number	{0} 必须为非负整数
+Choose recorded, demo, or live	请选择历史观测、模拟回放或实时观测
+Use detail=all or filter by supplierId	请使用 detail=all，或按供应商编号筛选
+Receipt item is not part of the target order	目标订单不需要该到货物料
+Choose an unreceived shipment line for this item and warehouse	请为该仓库和物料选择一条未签收的运单行
+Receipt quantity exceeds the selected inbound line	到货数量超出所选在途运单行
+Switch to Recorded Observation	切换到历史观测
+Switch to Synthetic Demo Replay	切换到模拟回放
+Scenario Pick Day switched to	情景拣货日已切换至
+. Cutoff dates and due orders recalculated from the frozen ERP snapshot.	。已依据固定 ERP 快照重新计算保质期截止与到期订单。
+Dismiss	关闭提示
+No orders match the current filter or search.	没有符合当前筛选或搜索条件的订单。
+Try switching back to All Orders or clearing the search box.	请切回全部订单或清空搜索框。
+Side-by-Side Cutoff Comparison — {0}	保质期截止日期对比 · {0}
+Hide	收起
+Cutoff > {0}	截止：晚于 {0}
+Qty: {0} | Exp: {1}	数量：{0} | 到期：{1}
+No Eligible Lot Available	没有合格批次
+Baseline · Read-Only	基线 · 只读
+Search order ID or customer	搜索订单编号或客户
+Calculating read-only whole-order impact…	正在计算整单配货影响…
+Unable to display order queue until baseline data loads.	基线加载后才能显示订单队列。
+Order Evidence & Chase	订单详情与催货
+Select an order from the queue to inspect remaining lines, BOM shortages, conditional unlock qty, and inbound candidate shipments.	从队列选一张订单，查看剩余订单行、缺料、配齐条件和在途候选。
+None — all BOM components are covered at baseline.	基线下所需物料均可配齐。
+No open in-transit shipment found for missing SKU(s). Contact purchasing to place or expedite PO.	缺料暂无在途运单。请联系采购部门下单或催货。
+No active remaining lines.	没有仍需发货的订单行。
+Custom pick day	自定义拣货日期
+Check Inbound & Dispatch →	查看在途与出库 →
+No lot has	没有批次满足：
+No reference rows returned.	未返回参考记录。
+No supplier OTD rows returned for the selected basis.	当前口径下没有供应商准时率记录。
+Filter shipments by ID or PO	按运单号或采购单号筛选
+Baseline Active | Live On-Hand ({0}): {1}	基线生效 | {0} 现货：{1}
+Assumptions: SKU {0} | Available {1} | Expiration {2}	假设：SKU {0} | 可用 {1} | 到期 {2}
+Minimum qualified receipt unavailable under stated conditions	按所列条件无法求出最小合格到货量
+Unknown	未知
+· Queue position (	· 队列顺位（
+) requires at least	）要求至少
+qualified units before this order unlocks.	件合格到货才能配齐本单。
+Prev +{0} → Current +{1}	上一步 +{0} → 本次 +{1}
+Earlier ready orders changed the available allocation of {0}.	更早配齐的订单改变了 {0} 的可用分配量。
+⚠ Assumed Available Date ({0}) is after Pick Day ({1}); simulated receipt will not count on Pick Day.	⚠ 假设到货日（{0}）晚于拣货日（{1}），这批货无法用于当天配货。
+⚠ Assumed Expiration Date ({0}) fails the strict > {1} (> Pick Day + 21d) shelf-life rule.	⚠ 假设到期日（{0}）须晚于 {1}，即拣货日后超过 21 天。
+⚠ Assumed Available Date ({0}) is after Pick Day ({1}); simulated receipt will not count on Pick Day. Assumed Expiration Date ({2}) fails the strict > {3} (> Pick Day + 21d) shelf-life rule.	⚠ 假设到货日（{0}）晚于拣货日（{1}）。假设到期日（{2}）也须晚于 {3}，即拣货日后超过 21 天。
+Assumed Available Date	假设可用日期
+Assumed Expiration Date	假设到期日期
+2 × >= 85% RH	连续两次相对湿度 ≥ 85%
+{0}% RH	相对湿度 {0}%
+`;
+
+export const chineseMessages = rows.trim().split('\n').filter(Boolean).map((row) => row.split('\t'));

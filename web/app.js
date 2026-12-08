@@ -1,4 +1,5 @@
-import { fetchWeatherHumidity, isAbortError } from './api.js';
+import { fetchHealth, fetchWeatherHumidity, getApiBase, isAbortError } from './api.js';
+import { initializeLanguage } from './i18n.js';
 import {
   copyText,
   escapeHtml,
@@ -8,7 +9,9 @@ import {
   formatTimestamp,
   normalizeStation,
   renderBadge,
+  renderErrorBanner,
 } from './format.js';
+import { createLotHoldDemoModal } from './views/lot-hold-demo.js';
 import { createDispatchView } from './views/dispatch.js';
 import { createFefoView } from './views/fefo.js';
 import { createHumidityView } from './views/humidity.js';
@@ -21,6 +24,9 @@ const state = {
   activeTab: 'dispatch',
   pickDay: '2026-12-14',
   context: null,
+  health: null,
+  healthError: null,
+  healthLoading: false,
   simSummary: {
     sku: 'PART001',
     eligibleOnHand: null,
@@ -36,14 +42,17 @@ const state = {
 };
 
 const dom = {
-  warehouseBadge: document.getElementById('ctx-warehouse'),
-  versionsBadge: document.getElementById('ctx-versions'),
+  healthPill: document.getElementById('health-pill'),
+  healthPillText: document.getElementById('health-pill-text'),
   snapshotValue: document.getElementById('ctx-snapshot'),
   pickDaySelect: document.getElementById('ctx-pick-day'),
   topSimIndicator: document.getElementById('top-sim-indicator'),
   weatherPill: document.getElementById('weather-pill'),
   weatherPillText: document.getElementById('weather-pill-text'),
   contextBanner: document.getElementById('global-context-banner'),
+  btnOpenLotHoldDemo: document.getElementById('btn-open-lot-hold-demo'),
+  systemMenu: document.getElementById('system-menu'),
+  systemMenuTrigger: document.getElementById('system-menu-trigger'),
   btnOpenPolicy: document.getElementById('btn-open-policy'),
   btnOpenSco: document.getElementById('btn-open-sco'),
   tabList: document.querySelector('[role="tablist"]'),
@@ -51,6 +60,7 @@ const dom = {
   tabPanels: Array.from(document.querySelectorAll('[role="tabpanel"]')),
   livePolite: document.getElementById('live-polite'),
   liveAssertive: document.getElementById('live-assertive'),
+  modalLotHoldDemo: document.getElementById('modal-lot-hold-demo'),
   modalPolicy: document.getElementById('modal-policy'),
   modalSco: document.getElementById('modal-sco'),
   modalScoBody: document.getElementById('modal-sco-body'),
@@ -75,7 +85,7 @@ function announceAssertive(message) {
 function getFocusableElements(container) {
   return Array.from(
     container.querySelectorAll(
-      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])',
     ),
   ).filter((el) => !el.hasAttribute('hidden') && el.offsetParent !== null);
 }
@@ -153,6 +163,7 @@ const views = {
   fefo: createFefoView({
     panel: document.getElementById('panel-fefo'),
     announcePolite,
+    getContext: () => state.context,
     onJumpToDispatch: () => {
       activateTab('dispatch');
     },
@@ -191,25 +202,82 @@ const views = {
   }),
 };
 
+const lotHoldDemo = createLotHoldDemoModal({
+  modalEl: dom.modalLotHoldDemo,
+  getWorkbenchPickDay: () => state.pickDay,
+  announcePolite,
+  trapFocus,
+  onJumpToFefo: ({ itemId, pickDay }) => {
+    state.dirtyTabs.delete('fefo');
+    activateTab('fefo', { skipAutoLoad: true, focusPanel: true });
+    views.fefo.load({ itemId, pickDay });
+  },
+});
+
+function formatBackendSourceLabel(health) {
+  if (!health) return 'Unknown';
+  if (health.source === 'sco') return 'Live SCO';
+  if (health.source === 'official-csv') return 'Official CSV';
+  return health.source ? `Live (${health.source})` : 'Live';
+}
+
+function renderHealthPill() {
+  const pill = dom.healthPill;
+  const textEl = dom.healthPillText;
+  if (!pill || !textEl) return;
+
+  if (state.healthLoading && !state.health) {
+    pill.className = 'status-pill is-checking';
+    textEl.textContent = 'Checking API…';
+    return;
+  }
+
+  if (state.healthError) {
+    pill.className = 'status-pill is-down';
+    textEl.textContent = 'API Offline · Retry';
+    pill.title = `${state.healthError.message || 'Health check failed'} — click to retry`;
+    return;
+  }
+
+  if (state.health && state.health.status === 'ok') {
+    const source = state.health.source;
+    pill.className = source === 'sco' ? 'status-pill is-live' : 'status-pill is-csv';
+    textEl.textContent = formatBackendSourceLabel(state.health);
+    pill.title = `Backend ${state.health.status} · Source: ${source} · Dataset: ${state.health.datasetVersion || '—'} (click for details)`;
+    return;
+  }
+
+  pill.className = 'status-pill is-checking';
+  textEl.textContent = 'Checking API…';
+}
+
+async function loadHealth() {
+  state.healthLoading = true;
+  renderHealthPill();
+
+  try {
+    const data = await fetchHealth('top-health');
+    state.health = data;
+    state.healthError = null;
+    state.healthLoading = false;
+    renderHealthPill();
+    if (state.activeModalId === 'modal-sco') {
+      renderScoModalBody();
+    }
+  } catch (error) {
+    if (isAbortError(error)) return;
+    state.healthError = error;
+    state.healthLoading = false;
+    renderHealthPill();
+    if (state.activeModalId === 'modal-sco') {
+      renderScoModalBody();
+    }
+  }
+}
+
 function updateGlobalContext(ctx) {
   if (!ctx) return;
   state.context = ctx;
-
-  if (ctx.warehouseId === 'LOC-WARE-001') {
-    dom.warehouseBadge.textContent = 'LOC-WARE-001 · CrunchCo Distribution Center (Harrisburg, PA)';
-  } else if (ctx.warehouseId) {
-    dom.warehouseBadge.textContent = `Warehouse: ${ctx.warehouseId}`;
-  }
-
-  if (ctx.datasetVersion || ctx.ruleVersion) {
-    dom.versionsBadge.hidden = false;
-    dom.versionsBadge.textContent = [
-      ctx.datasetVersion ? `Dataset ${ctx.datasetVersion}` : '',
-      ctx.ruleVersion ? `Rules ${ctx.ruleVersion}` : '',
-    ]
-      .filter(Boolean)
-      .join(' · ');
-  }
 
   if (ctx.snapshotDate) {
     dom.snapshotValue.textContent = formatDateLabel(ctx.snapshotDate);
@@ -225,7 +293,7 @@ function renderTopSimIndicator() {
   }
   const onHand = eligibleOnHand !== null && eligibleOnHand !== undefined ? formatInt(eligibleOnHand) : '—';
   dom.topSimIndicator.hidden = false;
-  dom.topSimIndicator.textContent = `🔒 Simulation Only (+${extraQty} ${sku}) — SCO On-Hand: ${onHand}`;
+  dom.topSimIndicator.textContent = `🔒 Sim +${extraQty} ${sku} (On-Hand ${onHand})`;
 }
 
 function renderWeatherPill() {
@@ -233,12 +301,13 @@ function renderWeatherPill() {
   const textEl = dom.weatherPillText;
   if (state.latestWeatherError) {
     pill.className = 'weather-pill is-error';
-    textEl.textContent = 'Weather Signal Error · Check Tab 4';
+    textEl.textContent = 'Weather Offline';
+    pill.title = 'Weather signal error — click to open Humidity & Alerts';
     return;
   }
   if (!state.latestWeather) {
     pill.className = 'weather-pill is-normal';
-    textEl.textContent = 'Weather Signal: Checking…';
+    textEl.textContent = 'Weather…';
     return;
   }
   const station = normalizeStation(state.latestWeather.station);
@@ -250,9 +319,10 @@ function renderWeatherPill() {
       : state.latestWeather.mode === 'live'
         ? 'Live NWS'
         : 'Recorded';
-  const isHigh = obs && Number(obs.humidity) >= 85;
+  const isHigh = state.latestWeather.state === 'high';
   pill.className = `weather-pill ${isHigh ? '' : 'is-normal'}`;
-  textEl.textContent = `${station.id} ${rh} (${modeLabel} · Advisory)`;
+  textEl.textContent = isHigh ? `${modeLabel} Weather · High` : `${modeLabel} Weather`;
+  pill.title = `${station.id} · ${rh} · Outdoor weather advisory`;
 }
 
 function activateTab(tabId, { skipAutoLoad = false, focusPanel = false } = {}) {
@@ -303,6 +373,9 @@ function loadTab(tabId) {
 function openModal(modalId, triggerEl = null) {
   const modal = document.getElementById(modalId);
   if (!modal) return;
+  if (lotHoldDemo.isOpen()) {
+    lotHoldDemo.close();
+  }
   if (state.activeModalId && state.activeModalId !== modalId) {
     closeModal();
   }
@@ -346,7 +419,9 @@ function closeModal() {
 function renderScoModalBody() {
   const summary = views.dispatch.getContextSummary();
   const ctx = summary.context || state.context || {};
-  const scoUrl = (window.__HOLIDAY_RUSH_SCO_URL__ || 'http://127.0.0.1:58173').replace(/\/+$/, '');
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+  const scoUrl = (window.__HOLIDAY_RUSH_SCO_URL__ || (local ? 'http://127.0.0.1:58173' : '')).replace(/\/+$/, '');
+  const apiUrl = new URL(getApiBase(), window.location.origin).href;
   const onHand = summary.eligibleOnHand !== null && summary.eligibleOnHand !== undefined
     ? formatInt(summary.eligibleOnHand)
     : '—';
@@ -354,39 +429,76 @@ function renderScoModalBody() {
   const station = normalizeStation(weather?.station);
   const latestObs = weather?.observations?.at(-1);
 
+  const warehouseDisplay = ctx.warehouseId === 'LOC-WARE-001'
+    ? 'LOC-WARE-001 · CrunchCo Distribution Center (Harrisburg, PA)'
+    : (ctx.warehouseId || '—');
+
+  const healthBlockHtml = state.healthError
+    ? renderErrorBanner({
+        title: 'Backend health probe failed',
+        error: state.healthError,
+        retryAction: 'sco-health',
+      })
+    : `
+      <div class="alert-box alert-info">
+        <div>
+          <strong>Live Backend Health:</strong>
+          Status <code class="mono">${escapeHtml(state.health?.status || 'checking')}</code> ·
+          Source <code class="mono">${escapeHtml(state.health?.source || 'unknown')}</code> ·
+          Dataset <code class="mono">${escapeHtml(state.health?.datasetVersion || ctx.datasetVersion || '—')}</code>
+        </div>
+        ${
+          state.health?.status === 'ok'
+            ? renderBadge(state.health.source === 'sco' ? 'ready' : 'info', '●', formatBackendSourceLabel(state.health))
+            : renderBadge('neutral', '…', 'Checking')
+        }
+      </div>
+    `;
+
   const curlCommands = [
     `# Read-only Dispatch baseline (${state.pickDay})`,
-    `curl -s "${window.location.origin}/api/holiday-rush/dispatch/overview?pickDay=${state.pickDay}"`,
+    `curl -s "${apiUrl}/dispatch/overview?pickDay=${state.pickDay}"`,
     ``,
-    `# Native SCO BI KPI definition & values readback`,
-    `curl --user "<SCO_USER>" -s "${scoUrl}/api/SC/scbi/v1/kpi/definitions/HolidayRushSupplierOTD"`,
-    `curl --user "<SCO_USER>" -s "${scoUrl}/api/SC/scbi/v1/kpi/values/HolidayRushSupplierOTD"`,
+    `# Live backend health status`,
+    `curl -s "${apiUrl}/health"`,
     ``,
-    `# Native SCO Issues readback (Humidity & ProductInventoryCube expired issues)`,
-    `curl --user "<SCO_USER>" -s "${scoUrl}/api/SC/scdata/v1/issues"`,
+    `# IRIS Production weather poll totals`,
+    `curl -s "${apiUrl}/weather/production"`,
+    ...(scoUrl ? [
+      ``,
+      `# Native SCO BI KPI definition & values readback`,
+      `curl --user "<SCO_USER>" -s "${scoUrl}/api/SC/scbi/v1/kpi/definitions/HolidayRushSupplierOTD"`,
+      `curl --user "<SCO_USER>" -s "${scoUrl}/api/SC/scbi/v1/kpi/values/HolidayRushSupplierOTD"`,
+      ``,
+      `# Native SCO Issues readback (Humidity & ProductInventoryCube expired issues)`,
+      `curl --user "<SCO_USER>" -s "${scoUrl}/api/SC/scdata/v1/issues"`,
+    ] : []),
   ].join('\n');
 
   dom.modalScoBody.innerHTML = `
-    <div class="alert-box alert-info">
+    ${healthBlockHtml}
+
+    <div class="alert-box alert-ready">
       <div>
         <strong>Read-Only Proof:</strong>
-        All dispatch what-if trials compute in memory and never mutate <code>SC_Data.ProductInventory</code> or trigger shipments.
+        All dispatch receipt simulations and FEFO lot-hold trials compute in memory and never mutate <code>SC_Data.ProductInventory</code> or trigger shipments.
       </div>
       ${
         summary.simulating
-          ? renderBadge('sim', '🔒', `UI Sim: +${summary.extraQty} ${summary.sku} | SCO Live DB: ${onHand} Unchanged`)
-          : renderBadge('ready', '✓', `Baseline Active | SCO Live On-Hand (${summary.sku}): ${onHand}`)
+          ? renderBadge('sim', '🔒', `UI Sim: +${summary.extraQty} ${summary.sku} | Live On-Hand: ${onHand} Unchanged`)
+          : renderBadge('ready', '✓', `Baseline Active | Live On-Hand (${summary.sku}): ${onHand}`)
       }
     </div>
 
     <div class="two-col-grid">
       <div class="diff-list-box">
-        <h4>Active Context Readback</h4>
+        <h4>Warehouse &amp; Context Versions</h4>
         <div class="kv-grid">
-          <div class="kv-item"><span class="kv-label">Warehouse</span><span class="kv-value mono">${escapeHtml(ctx.warehouseId || '—')}</span></div>
-          <div class="kv-item"><span class="kv-label">ERP Snapshot</span><span class="kv-value mono">${escapeHtml(ctx.snapshotDate || '—')}</span></div>
-          <div class="kv-item"><span class="kv-label">Scenario Pick Day</span><span class="kv-value mono">${escapeHtml(ctx.pickDay || state.pickDay)}</span></div>
-          <div class="kv-item"><span class="kv-label">Dataset / Rules</span><span class="kv-value mono">${escapeHtml(ctx.datasetVersion || '—')} / ${escapeHtml(ctx.ruleVersion || '—')}</span></div>
+          <div class="kv-item" style="grid-column: 1 / -1;"><span class="kv-label">Warehouse</span><span class="kv-value mono">${escapeHtml(warehouseDisplay)}</span></div>
+          <div class="kv-item"><span class="kv-label">ERP Snapshot (Read-Only)</span><span class="kv-value mono">${escapeHtml(ctx.snapshotDate || '—')}</span></div>
+          <div class="kv-item"><span class="kv-label">Workbench Pick Day</span><span class="kv-value mono">${escapeHtml(ctx.pickDay || state.pickDay)}</span></div>
+          <div class="kv-item"><span class="kv-label">Dataset Version</span><span class="kv-value mono">${escapeHtml(ctx.datasetVersion || state.health?.datasetVersion || '—')}</span></div>
+          <div class="kv-item"><span class="kv-label">Rule Version</span><span class="kv-value mono">${escapeHtml(ctx.ruleVersion || '—')}</span></div>
         </div>
       </div>
 
@@ -407,7 +519,7 @@ function renderScoModalBody() {
         <div class="sim-group">
           <button type="button" class="btn btn-secondary btn-sm" id="btn-sco-refresh">↻ Refresh Readback</button>
           <button type="button" class="btn btn-secondary btn-sm" data-copy-sco-curl="1">Copy curl Commands</button>
-          <a class="btn btn-primary btn-sm" href="${escapeHtml(scoUrl)}/csp/sys/UtilHome.csp" target="_blank" rel="noopener noreferrer">Open SCO Management Portal ↗</a>
+          ${scoUrl ? `<a class="btn btn-primary btn-sm" href="${escapeHtml(scoUrl)}/csp/sys/UtilHome.csp" target="_blank" rel="noopener noreferrer">Open SCO Management Portal ↗</a>` : ''}
         </div>
       </div>
       <pre class="code-block" id="sco-curl-pre">${escapeHtml(curlCommands)}</pre>
@@ -453,16 +565,45 @@ function bindGlobalEvents() {
     }
   });
 
+  dom.healthPill.addEventListener('click', () => {
+    if (state.healthError) {
+      loadHealth();
+      announcePolite('Retrying backend health check.');
+      return;
+    }
+    openModal('modal-sco', dom.healthPill);
+  });
+
+  dom.btnOpenLotHoldDemo.addEventListener('click', () => {
+    closeModal();
+    lotHoldDemo.open(dom.btnOpenLotHoldDemo);
+  });
+
   dom.weatherPill.addEventListener('click', () => {
     activateTab('humidity');
   });
 
   dom.btnOpenPolicy.addEventListener('click', () => {
-    openModal('modal-policy', dom.btnOpenPolicy);
+    dom.systemMenu.open = false;
+    openModal('modal-policy', dom.systemMenuTrigger);
   });
 
   dom.btnOpenSco.addEventListener('click', () => {
-    openModal('modal-sco', dom.btnOpenSco);
+    dom.systemMenu.open = false;
+    openModal('modal-sco', dom.systemMenuTrigger);
+  });
+
+  document.addEventListener('click', (event) => {
+    if (dom.systemMenu.open && !dom.systemMenu.contains(event.target)) dom.systemMenu.open = false;
+  });
+
+  dom.systemMenu.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && dom.systemMenu.open) {
+      event.preventDefault();
+      event.stopPropagation();
+      dom.systemMenu.open = false;
+      dom.systemMenuTrigger.focus();
+    }
   });
 
   dom.tabList.addEventListener('click', (event) => {
@@ -507,8 +648,14 @@ function bindGlobalEvents() {
   }
 
   dom.modalScoBody.addEventListener('click', async (event) => {
+    if (event.target.closest('[data-retry-action="sco-health"]')) {
+      await loadHealth();
+      renderScoModalBody();
+      return;
+    }
     if (event.target.closest('#btn-sco-refresh')) {
       await Promise.all([
+        loadHealth(),
         loadTab(state.activeTab),
         loadTopWeatherSignal(),
       ]);
@@ -532,6 +679,14 @@ function bindGlobalEvents() {
   });
 
   document.addEventListener('keydown', (event) => {
+    if (lotHoldDemo.isOpen()) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        lotHoldDemo.close();
+      }
+      return;
+    }
+
     if (state.activeModalId) {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -581,8 +736,10 @@ function bindGlobalEvents() {
 }
 
 function init() {
+  initializeLanguage(document.querySelector('[data-language-toggle]'));
   bindGlobalEvents();
   state.dirtyTabs.delete('dispatch');
+  loadHealth();
   views.dispatch.load(state.pickDay);
   loadTopWeatherSignal();
 }

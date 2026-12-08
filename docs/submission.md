@@ -7,6 +7,7 @@ Verified on December 8, 2026:
 | Surface | Evidence and next action |
 | --- | --- |
 | Public listing | Version 0.2.0 is public. A documentation and icon release, version 0.2.1, was sent for approval on December 8. The new icon, screenshots and README take effect after Open Exchange approves it. |
+| Community articles | English article published December 8 at `community.intersystems.com/post/what-quality-hold-does-mondays-ready-queue-sco` (node 591492, public). Chinese translation published at `cn.community.intersystems.com/node/591493`; the Chinese site is reviewing it. |
 | Contest 50 | The public contest page lists the application among 13 registered applications. Confirm the Apply record in the Open Exchange account before the code deadline. |
 | Public source and video | The `v0.2.0` tag is the released application code. `main` at `c21c09c` carries the documentation, icon and screenshot update. The GitHub release contains `Holiday-Rush-Judge-Walkthrough.mp4`, its English SRT and `holiday-rush-sco-0.2.0.tgz`. The README links to the tag-pinned video. |
 | Local candidate | The README install path passed in an isolated Compose project with a new SCO data volume. Native verification checked the KPIs, the persisted inspection issue and the unchanged lot quantity. |
@@ -47,11 +48,11 @@ The code and application deadline is December 20, 2026 at 11:59 p.m. Eastern, or
 
 - **Documentation:** the README now carries the icon, screenshots, the contest-task map, the pinned evidence links and rendering-safe commands. The Open Exchange 0.2.1 release was sent for approval; after approval, verify the rendered commands, links and images anonymously. The public demo already serves the updated icon and favicon.
 - **IPM:** verify the registry installation on a clean SCO container, retain the output, then mark the IPM row in the Bonus Table.
-- **Articles and survey:** publish the English article and the Chinese translation; complete the contest survey. Add the public links to the Bonus Table only after publication.
+- **Articles and survey:** the English article and the Chinese translation were published on December 8, 2026. The English article is public; the Chinese post is under moderation. The Bonus Table links both. The contest survey still needs the account owner. Add the survey proof only after it is complete.
 - **Bug report:** decide whether to file the SCO readback candidate in `intersystems-community/sco-bug-reports` after deduplicating against existing reports; mark the claim only after the report is public.
 - **Power BI:** complete the Desktop open, refresh and filter checks before marking the BI claim. If the checks are incomplete, leave the claim unmarked.
 - **Demo:** recheck the certificate on December 10-11 and during the voting period; keep the public demo and verifier healthy through December 27.
 
 ## Bonus claims
 
-The [Bonus Table](../README.md#bonus-table) currently marks six claims: Build Your Own Dataset, Embedded Python, Docker, Online Demo, Community Idea and Video. The IPM, BI, bug, survey and article rows remain open until their evidence is complete. [Official bonus requirements](https://community.intersystems.com/post/technology-bonuses-intersystems-programming-contest-holiday-rush-supply-chain)
+The [Bonus Table](../README.md#bonus-table) currently marks eight claims: Build Your Own Dataset, Embedded Python, Docker, Online Demo, Community Idea, Video, First Article and Second Article. The IPM, BI, bug and survey rows remain open until their evidence is complete. [Official bonus requirements](https://community.intersystems.com/post/technology-bonuses-intersystems-programming-contest-holiday-rush-supply-chain)

@@ -116,8 +116,8 @@ Offline development runs the same allocation, KPI calculation, selection and API
 | Implement an InterSystems Community Idea | [DPI-I-772](https://ideas.intersystems.com/ideas/DPI-I-772). Open Humidity & Alerts → Weather Poll Reliability to see error types and counts from the [IRIS Production business service](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.2.0/iris/HolidayRush/WeatherService.cls). | + |
 | Find a Bug in Supply Chain Orchestrator | | |
 | Complete the Survey | | |
-| First Article on Developer Community | | |
-| Second Article on Developer Community | | |
+| First Article on Developer Community | [What a quality hold does to Monday's ready queue in SCO](https://community.intersystems.com/post/what-quality-hold-does-mondays-ready-queue-sco). Published December 8, 2026. | + |
+| Second Article on Developer Community | [Chinese translation: 质检扣下一批姜饼后，41 张订单改配](https://cn.community.intersystems.com/node/591493). Published December 8, 2026; the Chinese site is reviewing it. | + |
 | Video | [Application walkthrough](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/download/v0.2.0/Holiday-Rush-Judge-Walkthrough.mp4). Follow Sam from the blocked order to the overdue receipt and see which orders trade places. | + |
 
 ## License

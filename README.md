@@ -102,7 +102,7 @@ The same path works at 390px; the tab bar scrolls horizontally. <img src="https:
 
 [Evaluation](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.3.0/docs/evaluation.md) compares promise-date and smaller-orders-first allocation on equal inputs and provides replay cases with expected outcomes.
 
-[Power BI supplier follow-up](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.3.0/bi/README.md) connects a Desktop report to the same SCO shipment data, with filters for supplier, date basis and exceptions. [IPM component installation](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.3.0/docs/ipm.md) covers the public registry package and the SCO `SC` namespace.
+[Power BI supplier follow-up](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.3.0/bi/README.md) connects a Desktop report to the same SCO shipment data, with filters for supplier, date basis and exceptions. [IPM component installation](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/docs/ipm.md) covers the public registry package and the SCO `SC` namespace.
 
 ## Live weather
 
@@ -132,7 +132,7 @@ Offline development runs the same allocation, KPI calculation, selection and API
 | Business Intelligence Visualization | [Power BI project and refresh instructions](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.3.0/bi/README.md) | |
 | Embedded Python | [IRIS REST bridge](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.3.0/iris/HolidayRush/Dispatch.cls) and [allocation logic](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.3.0/rush/dispatch.py). Run the two-minute dispatch scenario against SCO. | + |
 | Docker Container Usage | [Compose configuration](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.3.0/compose.yaml) and [reviewer setup](#run-locally-with-sco). Verify that the API reports source `sco`. | + |
-| IPM Package Deployment | Registry install verified in a clean SCO container: `zpm "install holiday-rush-sco"` → 0.3.0, Compile/Activate SUCCESS, `--agent` verifier PASS. The same [0.3.0 archive](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/download/v0.3.0/holiday-rush-sco-0.3.0.tgz) is attached to the release. See [IPM instructions](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.3.0/docs/ipm.md). | + |
+| IPM Package Deployment | Registry install verified in a clean SCO container: `zpm "install holiday-rush-sco"` → 0.3.0, Compile/Activate SUCCESS, `--agent` verifier PASS. The same [0.3.0 archive](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/download/v0.3.0/holiday-rush-sco-0.3.0.tgz) is attached to the release. See [IPM instructions](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/docs/ipm.md). | + |
 | Online Demo | [SCO-backed online demo](https://43.139.159.100/holiday-rush/). Open the AI Briefing, ask the desk a question, then follow the two-minute review path. Demo access requires no sign-in. | + |
 | Implement an InterSystems Community Idea | [DPI-I-772](https://ideas.intersystems.com/ideas/DPI-I-772). Open Humidity & Alerts → Weather Poll Reliability to see error types and counts from the [IRIS Production business service](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.3.0/iris/HolidayRush/WeatherService.cls). | + |
 | Find a Bug in Supply Chain Orchestrator | | |

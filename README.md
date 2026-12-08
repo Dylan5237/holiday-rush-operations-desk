@@ -51,7 +51,9 @@ Setup prints `HOLIDAY_RUSH_INSTALL_OK`. Open [http://127.0.0.1:58174](http://127
 python -m scripts.verify http://127.0.0.1:58174 --source sco --native --agent
 ```
 
-The script verifies dispatch, batch holds, FEFO, supplier delivery, humidity, warehouse overview and weather poll statistics through HTTP. With `--agent` it also checks weather-labelled briefs, a live tool-calling answer, a bounded two-turn follow-up, cross-session isolation, grounding and input validation. The native checks read SCO KPIs, the dashboard definition, both cube queries, the original lot quantity and IRIS Production errors, replay the synthetic humidity event twice, and check that SCO still holds one inspection issue for the fixture. Deterministic regression tests are also available:
+The script verifies dispatch, batch holds, FEFO, supplier delivery, humidity, warehouse overview and weather poll statistics through HTTP. With `--agent` it also checks weather-labelled briefs, a live tool-calling answer, a bounded two-turn follow-up, cross-session isolation, grounding and input validation. The native checks read SCO KPIs, the dashboard definition, both cube queries, the original lot quantity and IRIS Production errors, replay the synthetic humidity event twice, and check that SCO still holds one inspection issue for the fixture. The [0.4.0 acceptance evidence](docs/acceptance-0.4.0.md) maps each frozen-contract item to its test, verifier or runtime artifact.
+
+Deterministic regression tests are also available:
 
 ```shell
 python -m unittest discover -s tests -v

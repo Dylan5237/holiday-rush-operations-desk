@@ -6,13 +6,13 @@ Verified on December 8, 2026:
 
 | Surface | Evidence and next action |
 | --- | --- |
-| Public listing | Version 0.2.0 is public. A documentation and icon release, version 0.2.1, was sent for approval on December 8. The new icon, screenshots and README take effect after Open Exchange approves it. |
+| Public listing | Version 0.2.0 is public. A documentation and icon release, version 0.2.1, was sent for approval on December 8. The AI-native 0.3.0 source is prepared on `main`; publish it after the final browser and video checks. |
 | Community articles | English article published December 8 at `community.intersystems.com/post/what-quality-hold-does-mondays-ready-queue-sco` (node 591492, public). Chinese translation published at `cn.community.intersystems.com/node/591493`; the Chinese site is reviewing it. |
 | Contest 50 | The public contest page lists the application among 13 registered applications. Confirm the Apply record in the Open Exchange account before the code deadline. |
-| Public source and video | The `v0.2.0` tag is the released application code. `main` at `c21c09c` carries the documentation, icon and screenshot update. The GitHub release contains `Holiday-Rush-Judge-Walkthrough.mp4`, its English SRT and `holiday-rush-sco-0.2.0.tgz`. The README links to the tag-pinned video. |
-| Local candidate | The README install path passed in an isolated Compose project with a new SCO data volume. Native verification checked the KPIs, the persisted inspection issue and the unchanged lot quantity. |
-| Public demo | The batch-hold update from local deployment snapshot `e6705cf` is live. Public HTTP checks cover both receipt and lot-hold scenarios. The December 8 deployment also serves the new icon, favicon and manifest. Desktop and mobile browser checks cover the English and Chinese lot-hold flow. The hold changes ready orders from 117 to 116, reassigns 41 and blocks order rank 139. |
-| IPM registry | `holiday-rush-sco` 0.2.0 is in the public registry. Before marking the IPM bonus, run `zpm "install holiday-rush-sco"` in a clean SCO container and retain the verification output. |
+| Public source and video | The `v0.2.0` tag is the previous released application code. `main` now carries the AI decision desk. The GitHub release contains `Holiday-Rush-Judge-Walkthrough.mp4`, its English SRT and `holiday-rush-sco-0.2.0.tgz`. Re-record the walkthrough for 0.3.0 before tagging. |
+| Local candidate | The README install path passed in an isolated Compose project with a new SCO data volume. Native verification checked the KPIs, the persisted inspection issue and the unchanged lot quantity. The `--agent` verifier also passed against local SCO and the official CSVs. |
+| Public demo | Live at `https://43.139.159.100/holiday-rush/`. The AI Briefing and Ask the desk run against the public SCO snapshot with a server-side key, per-client rate limits and a 60-second proxy timeout. `GET` remains the only method outside `/agent/`. |
+| IPM registry | `holiday-rush-sco` 0.2.0 is in the public registry. The 0.3.0 module adds the agent runtime, policy plans and replay data. Before marking the IPM bonus, install the new package in a clean SCO container and retain the verification output. |
 | Demo HTTPS | The certificate served on December 8 expires on December 12, 2026 at 07:03 UTC. The certbot renewal timer is active. Recheck the certificate on December 10-11 and during the voting period. |
 
 ## Listing fields
@@ -46,9 +46,10 @@ The code and application deadline is December 20, 2026 at 11:59 p.m. Eastern, or
 
 ## Remaining actions
 
-- **Documentation:** the README now carries the icon, screenshots, the contest-task map, the pinned evidence links and rendering-safe commands. The Open Exchange 0.2.1 release was sent for approval; after approval, verify the rendered commands, links and images anonymously. The public demo already serves the updated icon and favicon.
-- **IPM:** verify the registry installation on a clean SCO container, retain the output, then mark the IPM row in the Bonus Table.
-- **Articles and survey:** the English article and the Chinese translation were published on December 8, 2026. The English article is public; the Chinese post is under moderation. The Bonus Table links both. The contest survey still needs the account owner. Add the survey proof only after it is complete.
+- **AI release:** verify the public AI Briefing and Ask the desk anonymously after the 0.3.0 deploy, confirm that `/agent/` is the only POST surface, and keep the model key only in the server volume. Re-record the walkthrough so it shows the brief, a tool-calling answer and the deterministic workbench.
+- **Documentation:** the README now carries the AI architecture, the brief and ask screenshots, the contest-task map, the pinned evidence links and rendering-safe commands. The Open Exchange 0.2.1 release was sent for approval; publish 0.3.0 after the AI checks and update the long description and logo at the same time.
+- **IPM:** install `holiday-rush-sco` 0.3.0 in a clean SCO container, retain the output, then mark the IPM row in the Bonus Table.
+- **Articles and survey:** the English article and the Chinese translation were published on December 8, 2026. The English article is public; the Chinese post is under moderation. The contest survey still needs the account owner. Add the survey proof only after it is complete.
 - **Bug report:** decide whether to file the SCO readback candidate in `intersystems-community/sco-bug-reports` after deduplicating against existing reports; mark the claim only after the report is public.
 - **Power BI:** complete the Desktop open, refresh and filter checks before marking the BI claim. If the checks are incomplete, leave the claim unmarked.
 - **Demo:** recheck the certificate on December 10-11 and during the voting period; keep the public demo and verifier healthy through December 27.

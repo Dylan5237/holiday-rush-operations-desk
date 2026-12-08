@@ -4,6 +4,16 @@ Same-origin JSON under `/api/holiday-rush`. Default warehouse `LOC-WARE-001`, sn
 
 `GET /health` returns `status`, `source` (`sco` or `official-csv`) and `datasetVersion`.
 
+## AI agent
+
+- `GET /agent/status`: returns `mode` (`live`, `replay` or `disabled`), `model`, `replayAvailable`, `replayGeneratedAt`, and `limits` (`questionChars`, `toolCalls`, `rounds`).
+- `POST /agent/brief` with `{"pickDay":"2026-12-14"}`: returns the Monday brief. `headline`, `summary`, `actions`, `metrics`, `assumptions`, `caveats`, `confidence`, `mode`, `toolTrace` and `grounding` come from the model when live AI is configured; `plans`, `context` and `humidity` are deterministic facts attached by the server. Without a key the same shape is returned with `mode: deterministic`.
+- `POST /agent/ask` with `{"question":"...","pickDay":"2026-12-14"}`: returns the same answer shape plus `toolTrace`, `usage` and `elapsedMs` in live mode. Questions are limited to 500 characters. Without a key, a matching recorded question returns `mode: replay`; otherwise the response explains that live AI is not configured.
+
+The model can call 14 read-only tools: dispatch overview, order detail, receipt simulation, minimum receipt, lot-hold simulation, FEFO, supplier OTD, weather, warehouse overview, policy comparison, chase ranking, humidity impact, order search and item search. It cannot run SQL or write to SCO. Each action's `evidence[]` item carries `verified: true` only when the record ID matches a tool result; unverified citations are shown as plain text, not navigation links.
+
+Limits are enforced server-side: 2 seconds between requests and 30 requests per hour per client IP, plus a 2,000,000-token daily budget. Errors include `400 INVALID_QUESTION` / `QUESTION_TOO_LONG`, `429 RATE_LIMITED` / `BUDGET_EXHAUSTED`, and `502 AI_INVALID_ANSWER`. The model key is read from `HOLIDAY_RUSH_LLM_KEY` or `/external/holiday-rush/agent-config.json`; it is never returned to the browser.
+
 ## Dispatch
 
 - `GET /dispatch/overview?pickDay=2026-12-14`: returns `context`, `summary`, `bottlenecks`, and `orders`.
@@ -17,7 +27,7 @@ Lot hold fields include `lotId`, `itemId`, `itemName`, `quantity`, `expirationDa
 
 Blocked orders previously had all their parts. Reassigned orders still have all their parts, with a change to the lots or quantities allocated for the affected item. Newly ready orders receive parts freed by changes earlier in the queue. Each row uses the dispatch order fields and adds `baselineLots` and `simulatedLots` for the affected item. The simulation leaves warehouse inventory intact.
 
-`context` holds `warehouseId`, `snapshotDate`, `pickDay`, `datasetVersion`, and `ruleVersion`. `summary` holds `dueOrders`, `totalBaskets`, `baselineReady`, `simulatedReady`, `blocked`, `comparisonReady`, `netChange`, `enteredCount`, and `displacedCount`. Each `order` contains `orderId`, `rank`, `customerId`, `customerName`, `placedDate`, `committedShipDate`, `remainingBaskets`, `ready`, and `shortages`. Shortage rows contain `itemId`, `itemName`, `quantity`. Bottlenecks contain `itemId`, `itemName`, `demand`, `eligibleOnHand`.
+`context` holds `warehouseId`, `snapshotDate`, `pickDay`, `datasetVersion`, and `ruleVersion`. `summary` holds `dueOrders`, `totalBaskets`, `baselineReady`, `simulatedReady`, `blocked`, `comparisonReady`, `netChange`, `enteredCount`, and `displacedCount`. Each `order` contains `orderId`, `rank`, `customerId`, `customerName`, `placedDate`, `committedShipDate`, `remainingBaskets`, `ready`, and `shortages`. Shortage rows contain `itemId`, `itemName`, `quantity`. Bottlenecks contain `itemId`, `itemName`, `demand`, `eligibleOnHand`, and `shortfall`.
 
 Line rows contain `lineId`, `lineNumber`, `productId`, `productName`, `ordered`, `shipped`, `remaining`. Inbound candidate rows contain `shipmentLineId`, `shipmentId`, `purchaseOrderId`, `supplierId`, `supplierName`, `carrierId`, `carrierName`, `itemId`, `quantity`, `status`, `eta`, `deliveredDate`, `requestedDate`, `committedDate`, `coordinate`, `etaPastSnapshot`. The sample candidate is shipment `190f9f52-8de6-4678-932d-a945ba701d12`, line `190f9f52-8de6-4678-932d-a945ba701d12-20`. The sample order is `de9a5575-66ce-4c5f-ba9e-02d317e45ac9`.
 

@@ -2,7 +2,20 @@
 
 The `holiday-rush-sco` package contains the IRIS REST application classes, Embedded Python rules, supplier and humidity analytics, weather Production service, and synthetic humidity replay. Use the pinned SCO Community Edition `2026.1-1.7.3` and its `SC` namespace. The official CrunchCo CSVs are provided separately by the pinned contest setup repository. The browser workbench is served from the source repository.
 
+## Install from the public registry
+
+The package is published in the InterSystems community registry. In the SCO `SC` namespace, install the released version:
+
+```objectscript
+zpm "install holiday-rush-sco"
+zpm "list holiday-rush-sco"
+```
+
+`zpm "list"` should report `holiday-rush-sco 0.2.0`. The package installs the IRIS REST classes, Embedded Python rules, supplier and humidity analytics, the weather Production service and the synthetic replay. It does not load the CrunchCo dataset; continue with the native initialization below.
+
 ## Load the source or archive locally
+
+Use this path only when reviewing an unreleased source tree or archive.
 
 In the IRIS terminal, use `zpm "version"` to check whether IPM is available. If the instance has no IPM installation, load the installer included with IRIS:
 
@@ -46,8 +59,10 @@ do $system.Status.DisplayError(##class(HolidayRush.WeatherService).SeedReplay())
 The import reports 30,938 rows with no mismatches. With the local SCO web gateway exposed on port `58173`, verify the REST application, demo issue, and Production error totals:
 
 ```shell
-python scripts/verify.py http://127.0.0.1:58173 --source sco --require-issue
+python -m scripts.verify http://127.0.0.1:58173 --source sco --require-issue
 ```
+
+A complete registry check is: `zpm "install holiday-rush-sco"`, `zpm "list holiday-rush-sco"` reports 0.2.0, the initialization methods above return OK, and the verifier prints its PASS lines.
 
 ## Build the archive
 
@@ -57,4 +72,4 @@ After loading the source package, write the archive to a directory writable by I
 zpm "package -p /writable/path/holiday-rush-sco-0.2.0/ holiday-rush-sco"
 ```
 
-The generated file is `/writable/path/holiday-rush-sco-0.2.0.tgz`. Open Exchange publishes packages to the community IPM registry. The registry command `zpm "install holiday-rush-sco"` can be verified after the package has been published there. [Official IPM publishing guide](https://docs.openexchange.intersystems.com/apps/ipm/)
+The generated file is `/writable/path/holiday-rush-sco-0.2.0.tgz`. Open Exchange publishes packages to the community IPM registry; the released `holiday-rush-sco` 0.2.0 is already available there. [Official IPM publishing guide](https://docs.openexchange.intersystems.com/apps/ipm/)

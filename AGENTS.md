@@ -5,7 +5,7 @@ A warehouse decision workbench for the InterSystems Holiday Rush contest. It use
 ## Run and verify
 
 - Follow the [README](README.md) to start SCO with `python scripts/setup.py --serve` from this repository.
-- Run `python scripts/verify.py http://127.0.0.1:58174 --source sco --native` against an isolated local SCO instance. The native verifier replays the synthetic inspection fixture.
+- Run `python -m scripts.verify http://127.0.0.1:58174 --source sco --native` against an isolated local SCO instance. The native verifier replays the synthetic inspection fixture.
 - For a public read-only check, use the deployed URL with `--source sco --require-issue` and omit `--native`.
 
 ## Project boundaries

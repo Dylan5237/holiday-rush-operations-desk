@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 from urllib.error import HTTPError
 from urllib.parse import urlencode
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 
 TARGET = "de9a5575-66ce-4c5f-ba9e-02d317e45ac9"
@@ -184,17 +184,57 @@ halt
     print("PASS: native SCO KPIs, persistent inspection issue and matching IRIS Production error counts")
 
 
+def post_json(origin, route, body, code=200, timeout=120):
+    url = origin.rstrip("/") + "/api/holiday-rush" + route
+    request = Request(
+        url, data=json.dumps(body).encode("utf-8"), method="POST",
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
+    )
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            assert response.status == code, (route, response.status, code)
+            return json.load(response)
+    except HTTPError as error:
+        if error.code != code:
+            raise AssertionError((error.code, error.read().decode())) from error
+        return json.load(error)
+
+
+def verify_agent(origin):
+    with urlopen(origin.rstrip("/") + "/api/holiday-rush/agent/status", timeout=30) as response:
+        status = json.load(response)
+    assert status["mode"] in {"live", "replay", "disabled"}, status
+    assert status["limits"] == {"questionChars": 500, "toolCalls": 6, "rounds": 4}, status
+    brief = post_json(origin, "/agent/brief", {"pickDay": "2026-12-14"})
+    assert brief["mode"] in {"live", "deterministic"}, brief
+    assert brief["headline"] and brief["summary"] and isinstance(brief["actions"], list), brief
+    plans = brief.get("plans") or {}
+    assert {"promise", "smaller", "maximum"} <= set(plans.get("plans") or {}), plans
+    assert brief.get("toolTrace"), brief
+    answer = post_json(origin, "/agent/ask", {"question": "Which supplier should we chase first?", "pickDay": "2026-12-14"})
+    assert answer["mode"] in {"live", "replay", "disabled"}, answer
+    assert answer["headline"] and answer["summary"], answer
+    if answer["mode"] == "live":
+        assert answer.get("toolTrace"), answer
+        assert answer.get("grounding") in {"full", "partial"}, answer
+    assert post_json(origin, "/agent/ask", {"question": ""}, code=400)["error"]["code"] == "INVALID_QUESTION"
+    print("PASS: AI agent status, brief, tool-calling answer and input validation")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("origin", help="HTTP origin of Holiday Rush")
     parser.add_argument("--source", choices=("sco", "official-csv"), required=True)
     parser.add_argument("--require-issue", action="store_true")
     parser.add_argument("--native", action="store_true", help="also verify native KPIs and replay in this Compose project")
+    parser.add_argument("--agent", action="store_true", help="also verify the AI agent endpoints")
     args = parser.parse_args()
     if not __debug__:
         parser.error("run verification without Python optimization so the checks execute")
     if args.native and args.source != "sco":
         parser.error("--native requires --source sco")
     issue, replay = run(args.origin, args.source, args.require_issue or args.native)
+    if args.agent:
+        verify_agent(args.origin)
     if args.native:
         check_native(issue, replay)

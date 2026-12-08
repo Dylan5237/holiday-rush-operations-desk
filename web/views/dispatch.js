@@ -1916,6 +1916,21 @@ export function createDispatchView({
     }
   }
 
+  async function focusOrder(orderId, pickDay) {
+    mount();
+    if (!state.overview || (pickDay && state.pickDay !== pickDay)) {
+      await load(pickDay || state.pickDay);
+    }
+    state.filter = 'all';
+    if (els.searchInput) {
+      els.searchInput.value = orderId;
+      state.searchQuery = orderId;
+    }
+    renderQueue();
+    await selectOrder(orderId, { openMobileDrawer: false });
+    els.searchInput?.focus();
+  }
+
   function stepQty(delta) {
     setSimulationQty(Math.max(0, state.extraQty + delta));
   }
@@ -1949,6 +1964,7 @@ export function createDispatchView({
     mount,
     load,
     focusSearch,
+    focusOrder,
     stepQty,
     resetQty,
     closeDrawerIfOpen,

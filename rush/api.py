@@ -44,6 +44,16 @@ class Api:
         self.count_issues = count_issues
         self.suppliers = SupplierPerformance(tables)
         self.dispatch = lru_cache(maxsize=12)(lambda day: Dispatch(tables, day))
+        self._agent = None
+
+    def agent_service(self):
+        from .agent import AgentService
+        if self._agent is None:
+            from pathlib import Path
+            from .agent import SqliteRateLimiter
+            path = Path("/external/holiday-rush/agent-rate.sqlite3") if self.source == "sco" else Path(__file__).resolve().parent.parent / ".local" / "agent-rate.sqlite3"
+            self._agent = AgentService(self, SqliteRateLimiter(path))
+        return self._agent
 
     def dispatch_for(self, query):
         for key, expected in (
@@ -66,6 +76,8 @@ class Api:
     def get(self, route, query):
         if route == "/health":
             return {"status": "ok", "source": self.source, "datasetVersion": DATASET_VERSION}
+        if route == "/agent/status":
+            return self.agent_service().status()
         if route == "/weather/humidity":
             return self.weather.view(query.get("mode", "demo"))
         if route == "/weather/production":
@@ -112,6 +124,13 @@ class Api:
             )}
         raise RequestError("NOT_FOUND", "Endpoint was not found", 404)
 
+    def post(self, route, body, client=None):
+        if route == "/agent/ask":
+            return self.agent_service().ask(body.get("question"), body.get("pickDay"), client)
+        if route == "/agent/brief":
+            return self.agent_service().brief(body.get("pickDay"), client)
+        raise RequestError("NOT_FOUND", "Endpoint was not found", 404)
+
     def response(self, route, raw_query):
         if route.startswith(PREFIX + "/"):
             route = route[len(PREFIX):]
@@ -125,6 +144,24 @@ class Api:
             return error.status, {"error": {"code": error.code, "message": str(error)}}
         except ValueError:
             return 500, {"error": {"code": "INVALID_DATA", "message": "Snapshot data could not be processed"}}
+
+    def response_post(self, route, raw_body, client=None):
+        if route.startswith(PREFIX + "/"):
+            route = route[len(PREFIX):]
+        try:
+            if isinstance(raw_body, (bytes, bytearray)):
+                raw_body = raw_body.decode("utf-8")
+            if isinstance(raw_body, str):
+                body = json.loads(raw_body or "{}")
+            else:
+                body = raw_body or {}
+            if not isinstance(body, dict):
+                raise RequestError("INVALID_BODY", "Request body must be a JSON object")
+            return 200, self.post(route, body, client)
+        except RequestError as error:
+            return error.status, {"error": {"code": error.code, "message": str(error)}}
+        except (ValueError, UnicodeDecodeError):
+            return 400, {"error": {"code": "INVALID_JSON", "message": "Request body must be valid JSON"}}
 
 
 def csv_api(folder, state):
@@ -154,3 +191,12 @@ def active_sco_issues():
 def iris_response(route, query):
     status, body = sco_api().response(route, query)
     return f"{status} {HTTPStatus(status).phrase}\n" + json.dumps(body, ensure_ascii=True, separators=(",", ":"))
+
+def iris_agent_response(route, raw_body, client):
+    try:
+        status, body = sco_api().response_post(route, raw_body, client)
+    except Exception:
+        status, body = 500, {
+            "error": {"code": "AGENT_BACKEND_ERROR", "message": "The agent backend did not return a structured answer"}
+        }
+    return f"{status} {HTTPStatus(status).phrase}" + chr(10) + json.dumps(body, ensure_ascii=True, separators=(",", ":"))

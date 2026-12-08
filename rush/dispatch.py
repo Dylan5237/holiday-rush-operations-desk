@@ -280,7 +280,8 @@ class Dispatch:
             "context": self.context(), "summary": self.summary(self.baseline, self.baseline),
             "bottlenecks": [
                 {"itemId": key, "itemName": self.item_name(key), "demand": combined[key],
-                 "eligibleOnHand": self.stock[key]} for key in sorted(combined)
+                 "eligibleOnHand": self.stock[key], "shortfall": combined[key] - self.stock[key]}
+                for key in sorted(combined)
                 if combined[key] > self.stock[key]
             ],
             "orders": [self.order_row(key, self.baseline, self.baseline_shortages) for key in self.ids],

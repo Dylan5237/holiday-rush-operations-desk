@@ -12,16 +12,17 @@ import {
   renderErrorBanner,
 } from './format.js';
 import { createLotHoldDemoModal } from './views/lot-hold-demo.js';
+import { createBriefView } from './views/brief.js';
 import { createDispatchView } from './views/dispatch.js';
 import { createFefoView } from './views/fefo.js';
 import { createHumidityView } from './views/humidity.js';
 import { createOverviewView } from './views/overview.js';
 import { createSuppliersView } from './views/suppliers.js';
 
-const TAB_ORDER = ['dispatch', 'fefo', 'suppliers', 'humidity', 'overview'];
+const TAB_ORDER = ['brief', 'dispatch', 'fefo', 'suppliers', 'humidity', 'overview'];
 
 const state = {
-  activeTab: 'dispatch',
+  activeTab: 'brief',
   pickDay: '2026-12-14',
   context: null,
   health: null,
@@ -35,7 +36,7 @@ const state = {
   },
   latestWeather: null,
   latestWeatherError: null,
-  dirtyTabs: new Set(['fefo', 'suppliers', 'humidity', 'overview']),
+  dirtyTabs: new Set(['dispatch', 'fefo', 'suppliers', 'humidity', 'overview']),
   activeModalId: '',
   modalTriggerEl: null,
   releaseModalTrap: null,
@@ -127,7 +128,47 @@ function trapFocus(container, onEscape) {
   };
 }
 
+function handleEvidenceNavigation({ type, id }) {
+  if (type === 'order') {
+    state.dirtyTabs.delete('dispatch');
+    activateTab('dispatch', { skipAutoLoad: true });
+    views.dispatch.focusOrder(id, state.pickDay);
+    return;
+  }
+  if (type === 'item') {
+    state.dirtyTabs.delete('fefo');
+    activateTab('fefo', { skipAutoLoad: true });
+    views.fefo.load({ itemId: id, pickDay: state.pickDay });
+    return;
+  }
+  if (type === 'supplier') {
+    state.dirtyTabs.delete('suppliers');
+    activateTab('suppliers', { skipAutoLoad: true });
+    views.suppliers.load({ basis: 'committed', supplierId: id });
+    return;
+  }
+  if (type === 'shipment') {
+    state.dirtyTabs.delete('suppliers');
+    activateTab('suppliers', { skipAutoLoad: true });
+    views.suppliers.load({ basis: 'committed' });
+    return;
+  }
+  if (type === 'issue') {
+    state.dirtyTabs.delete('humidity');
+    activateTab('humidity', { skipAutoLoad: true });
+    views.humidity.load();
+  }
+}
+
 const views = {
+  brief: createBriefView({
+    panel: document.getElementById('panel-brief'),
+    getPickDay: () => state.pickDay,
+    onContextUpdate: updateGlobalContext,
+    onNavigate: handleEvidenceNavigation,
+    trapFocus,
+  }),
+
   dispatch: createDispatchView({
     panel: document.getElementById('panel-dispatch'),
     announcePolite,
@@ -357,7 +398,9 @@ function activateTab(tabId, { skipAutoLoad = false, focusPanel = false } = {}) {
 }
 
 function loadTab(tabId) {
-  if (tabId === 'dispatch') {
+  if (tabId === 'brief') {
+    views.brief.load(state.pickDay);
+  } else if (tabId === 'dispatch') {
     views.dispatch.load(state.pickDay);
   } else if (tabId === 'fefo') {
     views.fefo.load({ pickDay: state.pickDay });
@@ -545,6 +588,7 @@ function bindGlobalEvents() {
     const nextDay = dom.pickDaySelect.value;
     state.pickDay = nextDay;
     state.dirtyTabs.add('dispatch');
+    state.dirtyTabs.add('brief');
     state.dirtyTabs.add('fefo');
     state.dirtyTabs.add('overview');
 
@@ -715,7 +759,9 @@ function bindGlobalEvents() {
 
     if (event.key === '/') {
       event.preventDefault();
-      if (state.activeTab === 'dispatch') {
+      if (state.activeTab === 'brief') {
+        views.brief.focusAsk();
+      } else if (state.activeTab === 'dispatch') {
         views.dispatch.focusSearch();
       } else if (state.activeTab === 'fefo') {
         views.fefo.focusSearch();
@@ -738,9 +784,9 @@ function bindGlobalEvents() {
 function init() {
   initializeLanguage(document.querySelector('[data-language-toggle]'));
   bindGlobalEvents();
-  state.dirtyTabs.delete('dispatch');
+  state.dirtyTabs.delete('brief');
   loadHealth();
-  views.dispatch.load(state.pickDay);
+  views.brief.load(state.pickDay);
   loadTopWeatherSignal();
 }
 

@@ -99,11 +99,23 @@
           <button
             type="button"
             role="tab"
-            id="tab-dispatch"
+            id="tab-brief"
             class="tab-btn"
             aria-selected="true"
-            aria-controls="panel-dispatch"
+            aria-controls="panel-brief"
             tabindex="0"
+            data-tab="brief"
+          >
+            <span>AI Briefing</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-dispatch"
+            class="tab-btn"
+            aria-selected="false"
+            aria-controls="panel-dispatch"
+            tabindex="-1"
             data-tab="dispatch"
           >
             <span>Monday Dispatch</span>
@@ -162,11 +174,20 @@
 
     <main id="main-workspace" class="workspace" tabindex="-1">
       <section
+        id="panel-brief"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-brief"
+        data-tab-panel="brief"
+      ></section>
+
+      <section
         id="panel-dispatch"
         class="tab-panel"
         role="tabpanel"
         aria-labelledby="tab-dispatch"
         data-tab-panel="dispatch"
+        hidden
       ></section>
 
       <section

@@ -1,0 +1,828 @@
+{
+  "generatedAt": "2026-12-08T13:13:16+00:00",
+  "model": "deepseek-chat",
+  "pickDay": "2026-12-14",
+  "entries": [
+    {
+      "key": "which supplier should we chase first and which orders does it unlock",
+      "question": "Which supplier should we chase first, and which orders does it unlock?",
+      "answer": {
+        "headline": "Chase Harvest Hollow Nut Co. (SUP-0004) first — its overdue Candy Canes line unlocks all 23 blocked orders",
+        "summary": "All 23 blocked orders are short on one item, Candy Canes (12 ct) PART001 (70 eligible on hand vs 120 demand), and every in-transit PART001 line ties at 23 unlockable orders with earliest blocked rank 92. The tiebreaker is timing and reliability: Harvest Hollow Nut Co. line 5b2b1e26-...-20 (280 units) has an ETA of 2026-12-08, already past the snapshot, and SUP-0004 delivers 61.8% on time (160/259) versus Cocoa Ridge's 67.0% but with 4 lines and 92 affected orders spread across later ETAs. A qualified receipt of just 2 units is enough to make the top blocked order, de9a5575 (Main Street Market, committed 2026-12-11), ready. Sam makes the final call; nothing has been reserved or received.",
+        "actions": [
+          {
+            "title": "Expedite Harvest Hollow Nut Co. shipment line 5b2b1e26-e10d-48fc-90d2-22e30e4f4551-20 (280 units PART001)",
+            "detail": "Highest-ranked chase line: 23 unlockable orders, earliest blocked rank 92, 0 displaced orders, and its ETA of 2026-12-08 is already past the snapshot date, so it is the most overdue of the tied candidates. Confirming its arrival clears the entire blocked backlog.",
+            "priority": "now",
+            "evidence": [
+              {
+                "type": "shipment",
+                "id": "5b2b1e26-e10d-48fc-90d2-22e30e4f4551-20",
+                "label": "Harvest Hollow Nut Co. inbound line, 280 x PART001",
+                "verified": true
+              },
+              {
+                "type": "supplier",
+                "id": "SUP-0004",
+                "label": "Harvest Hollow Nut Co.",
+                "verified": true
+              },
+              {
+                "type": "item",
+                "id": "PART001",
+                "label": "Candy Canes (12 ct)",
+                "verified": true
+              }
+            ]
+          },
+          {
+            "title": "Confirm the 2-unit minimum receipt against order de9a5575 before committing to the full 280",
+            "detail": "The minimum qualified receipt for the rank-92 order is 2 units of PART001, so even a partial or split arrival restores the earliest committed promise (2026-12-11). Use this as the fallback if the full line slips.",
+            "priority": "now",
+            "evidence": [
+              {
+                "type": "order",
+                "id": "de9a5575-66ce-4c5f-ba9e-02d317e45ac9",
+                "label": "Main Street Market, rank 92, committed 2026-12-11",
+                "verified": true
+              }
+            ]
+          },
+          {
+            "title": "Keep Cocoa Ridge Chocolatiers (SUP-0003) as the backup chase",
+            "detail": "SUP-0003 has the best committed OTD of the group at 67.0% (185/276) and 4 in-transit PART001 lines (440, 160, 151, 250 units), so it is the strongest second call if Harvest Hollow cannot confirm. Its lines also unlock 23 orders at earliest rank 92.",
+            "priority": "next",
+            "evidence": [
+              {
+                "type": "supplier",
+                "id": "SUP-0003",
+                "label": "Cocoa Ridge Chocolatiers",
+                "verified": true
+              },
+              {
+                "type": "shipment",
+                "id": "d9882c88-e199-4d8b-a7c6-42243814230c-30",
+                "label": "Cocoa Ridge inbound line, 440 x PART001",
+                "verified": true
+              }
+            ]
+          },
+          {
+            "title": "Watch the other rank-92 blocked orders while the receipt is in transit",
+            "detail": "Lakeview Supermarket (rank 93, 4 units short) and Riverbend Pharmacy (rank 95, 2 units short) are the next commitments after de9a5575 and are all committed for 2026-12-11, so they carry the same day-one exposure.",
+            "priority": "watch",
+            "evidence": [
+              {
+                "type": "order",
+                "id": "ee05a91c-f442-4a86-847b-0d0cd7c277d9",
+                "label": "Lakeview Supermarket, rank 93",
+                "verified": true
+              },
+              {
+                "type": "order",
+                "id": "f294c2d5-434b-457e-93dc-c4f3388fcf41",
+                "label": "Riverbend Pharmacy, rank 95",
+                "verified": true
+              }
+            ]
+          }
+        ],
+        "metrics": [
+          {
+            "label": "Blocked orders",
+            "value": "23 of 140",
+            "detail": "117 ready, 186 baskets remaining on pick day 2026-12-14"
+          },
+          {
+            "label": "PART001 coverage",
+            "value": "70 eligible on hand vs 120 demand",
+            "detail": "Single bottleneck item; Candy Canes (12 ct)"
+          },
+          {
+            "label": "Harvest Hollow unlock",
+            "value": "23 orders",
+            "detail": "Earliest blocked rank 92, 0 displaced orders"
+          },
+          {
+            "label": "Minimum qualified receipt",
+            "value": "2 units",
+            "detail": "Makes order de9a5575 ready"
+          },
+          {
+            "label": "Supplier OTD (committed)",
+            "value": "SUP-0004 61.8% (160/259); SUP-0003 67.0% (185/276); overall 59.6%",
+            "detail": "Delivered-only on-time rate"
+          }
+        ],
+        "assumptions": [
+          "Pick day is the default Monday 2026-12-14; snapshot date 2026-12-11.",
+          "The inbound line is assumed receivable on the pick day and its shelf life is assumed to clear the 21-day cutoff (pick day + 31 days); expiration used in the minimum-receipt check was 2027-01-14.",
+          "Chase ranking is read-only and does not reserve or receive stock; native inventory is unchanged.",
+          "Supplier OTD is measured on committed dates, delivered shipments only."
+        ],
+        "caveats": [
+          "All ten in-transit PART001 lines tie at 23 unlockable orders and earliest rank 92, so supplier choice rests on ETA and OTD, not on unlock count.",
+          "Harvest Hollow's ETA of 2026-12-08 is past the snapshot but the tool does not confirm the shipment is physically at the dock or that it will pass inspection.",
+          "Outdoor humidity was not assessed; it is only an advisory signal for soft goods and was not needed for this question.",
+          "No promotion policy was supplied, so no promotional demand uplift is reflected."
+        ],
+        "confidence": "medium",
+        "grounding": "full",
+        "mode": "live",
+        "model": "deepseek-chat",
+        "toolTrace": [
+          {
+            "name": "get_dispatch_overview",
+            "arguments": {},
+            "ok": true,
+            "summary": "140 orders due, 117 ready, 23 blocked, 186 baskets remaining. Bottlenecks: Candy Canes (12 ct) 70/120",
+            "ms": 13
+          },
+          {
+            "name": "rank_chase_priorities",
+            "arguments": {
+              "limit": 10
+            },
+            "ok": true,
+            "summary": "Chase priorities: Harvest Hollow Nut Co. line 5b2b1e26 unlocks 23 orders, earliest rank 92; Harvest Hollow Nut Co. line cbe56f78 unlocks 23 orders, earliest rank 92; Cocoa Ridge Chocolatiers line d9882c88 unlocks 23 orders, earliest rank 92",
+            "ms": 35
+          },
+          {
+            "name": "get_supplier_otd",
+            "arguments": {
+              "basis": "committed"
+            },
+            "ok": true,
+            "summary": "Supplier OTD (committed): 994/1667 delivered shipments on time (59.6%), 673 late, 110 in transit, 0 unclassified; lowest North Pole Confections 169/304.",
+            "ms": 4
+          },
+          {
+            "name": "minimum_receipt",
+            "arguments": {
+              "orderId": "de9a5575-66ce-4c5f-ba9e-02d317e45ac9",
+              "shipmentLineId": "5b2b1e26-e10d-48fc-90d2-22e30e4f4551-20",
+              "sku": "PART001",
+              "availableDate": "2026-12-14",
+              "expirationDate": "2027-01-14"
+            },
+            "ok": true,
+            "summary": "Minimum qualified receipt for order de9a5575-66ce-4c5f-ba9e-02d317e45ac9: 2 (found by increasing the receipt quantity).",
+            "ms": 2
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 23318,
+          "completion_tokens": 3423,
+          "total_tokens": 26741,
+          "prompt_cache_hit_tokens": 17664,
+          "prompt_cache_miss_tokens": 5654
+        },
+        "elapsedMs": 14712
+      },
+      "recordedAt": "2026-12-08T13:12:37+00:00",
+      "model": "deepseek-chat"
+    },
+    {
+      "key": "can a 25 unit receipt clear our earliest blocked order",
+      "question": "Can a 25-unit receipt clear our earliest blocked order?",
+      "answer": {
+        "headline": "Yes — a 25-unit PART001 receipt clears the earliest blocked order and 12 more",
+        "summary": "The earliest blocked order is rank 92, Main Street Market (de9a5575-66ce-4c5f-ba9e-02d317e45ac9), committed 2026-12-11 and short just 2 units of Candy Canes (12 ct), PART001. Simulating a 25-unit qualified receipt on Harvest Hollow Nut Co. line 5b2b1e26-e10d-48fc-90d2-22e30e4f4551-20 makes that order ready and lifts ready orders from 117 to 130 (13 entered, 0 displaced, blocked 23 to 10). The minimum needed is only 2 units, so 25 is more than sufficient and also clears the next 12 blocked orders in rank order.",
+        "actions": [
+          {
+            "title": "Chase the 25-unit PART001 receipt on shipment line 5b2b1e26 (Harvest Hollow Nut Co., SUP-0004)",
+            "detail": "This line is the top-ranked chase priority: it unlocks 23 blocked orders with earliest blocked rank 92 and 0 displaced. A 25-unit qualified receipt takes ready orders from 117 to 130 and clears rank 92 (Main Street Market), rank 93 (Lakeview Supermarket), rank 95 (Riverbend Pharmacy) and 10 more. Its ETA of 2026-12-08 09:00 is already past the 2026-12-11 snapshot, so it is overdue in transit — confirm physical…",
+            "priority": "now",
+            "evidence": [
+              {
+                "type": "shipment",
+                "id": "5b2b1e26-e10d-48fc-90d2-22e30e4f4551-20",
+                "label": "Harvest Hollow Nut Co. inbound line, 280 units PART001",
+                "verified": true
+              },
+              {
+                "type": "order",
+                "id": "de9a5575-66ce-4c5f-ba9e-02d317e45ac9",
+                "label": "Main Street Market, rank 92, short 2 PART001",
+                "verified": true
+              },
+              {
+                "type": "supplier",
+                "id": "SUP-0004",
+                "label": "Harvest Hollow Nut Co.",
+                "verified": true
+              }
+            ]
+          },
+          {
+            "title": "Do not over-commit the 25 units to rank 92 alone",
+            "detail": "Rank 92 needs only 2 units (minimum qualified receipt = 2). The remaining 23 units are what pull ranks 93 through 107 into ready status. Allocate FEFO across the blocked list rather than reserving the whole receipt for one order.",
+            "priority": "next",
+            "evidence": [
+              {
+                "type": "order",
+                "id": "de9a5575-66ce-4c5f-ba9e-02d317e45ac9",
+                "label": "Minimum qualified qty 2",
+                "verified": true
+              },
+              {
+                "type": "item",
+                "id": "PART001",
+                "label": "Candy Canes (12 ct), 70 eligible on hand vs 120 demand",
+                "verified": true
+              }
+            ]
+          },
+          {
+            "title": "Keep the other PART001 in-transit lines as backup",
+            "detail": "Cocoa Ridge Chocolatiers line d9882c88 (440 units) and Harvest Hollow line cbe56f78 (210 units) each also unlock 23 orders at earliest rank 92. If 5b2b1e26 does not physically land, either is an equivalent substitute.",
+            "priority": "watch",
+            "evidence": [
+              {
+                "type": "shipment",
+                "id": "d9882c88-e199-4d8b-a7c6-42243814230c-30",
+                "label": "Cocoa Ridge Chocolatiers line, 440 units",
+                "verified": true
+              },
+              {
+                "type": "shipment",
+                "id": "cbe56f78-404e-4c9c-9dae-1df0fc329629-20",
+                "label": "Harvest Hollow Nut Co. line, 210 units",
+                "verified": true
+              }
+            ]
+          }
+        ],
+        "metrics": [
+          {
+            "label": "Earliest blocked order",
+            "value": "Rank 92, Main Street Market",
+            "detail": "Committed 2026-12-11; short 2 units of PART001"
+          },
+          {
+            "label": "Minimum qualified receipt",
+            "value": "2 units",
+            "detail": "Smallest receipt that makes rank 92 ready"
+          },
+          {
+            "label": "Ready orders at 25-unit receipt",
+            "value": "130 (from 117)",
+            "detail": "13 entered, 0 displaced, blocked 23 to 10"
+          },
+          {
+            "label": "PART001 bottleneck",
+            "value": "70 eligible on hand vs 120 demand",
+            "detail": "Single constraint behind all 23 blocked orders"
+          }
+        ],
+        "assumptions": [
+          "Pick day is the default Monday 2026-12-14; snapshot date 2026-12-11.",
+          "The receipt is assumed available on the pick day (2026-12-14) and its expiration (2027-06-30) clears the 21-day shelf-life cutoff.",
+          "The inbound line is assumed receivable and qualified; native stock is unchanged — this is a read-only simulation.",
+          "Promotion policy and outdoor humidity were not evaluated for this question; humidity is an advisory signal only and was not needed here."
+        ],
+        "caveats": [
+          "The 5b2b1e26 ETA (2026-12-08) is already past the snapshot, so physical arrival is unconfirmed — the simulation assumes the line can be received.",
+          "Simulation results are model output under rule version promise-fefo-v1, not a reservation; no inventory was written or held.",
+          "Only 8 of the 13 entered orders are listed in the tool output; the remaining 5 are counted but not individually named."
+        ],
+        "confidence": "high",
+        "grounding": "full",
+        "mode": "live",
+        "model": "deepseek-chat",
+        "toolTrace": [
+          {
+            "name": "get_dispatch_overview",
+            "arguments": {},
+            "ok": true,
+            "summary": "140 orders due, 117 ready, 23 blocked, 186 baskets remaining. Bottlenecks: Candy Canes (12 ct) 70/120",
+            "ms": 1
+          },
+          {
+            "name": "rank_chase_priorities",
+            "arguments": {
+              "limit": 5
+            },
+            "ok": true,
+            "summary": "Chase priorities: Harvest Hollow Nut Co. line 5b2b1e26 unlocks 23 orders, earliest rank 92; Harvest Hollow Nut Co. line cbe56f78 unlocks 23 orders, earliest rank 92; Cocoa Ridge Chocolatiers line d9882c88 unlocks 23 orders, earliest rank 92",
+            "ms": 61
+          },
+          {
+            "name": "minimum_receipt",
+            "arguments": {
+              "orderId": "de9a5575-66ce-4c5f-ba9e-02d317e45ac9",
+              "shipmentLineId": "5b2b1e26-e10d-48fc-90d2-22e30e4f4551-20",
+              "sku": "PART001",
+              "availableDate": "2026-12-14",
+              "expirationDate": "2027-06-30"
+            },
+            "ok": true,
+            "summary": "Minimum qualified receipt for order de9a5575-66ce-4c5f-ba9e-02d317e45ac9: 2 (found by increasing the receipt quantity).",
+            "ms": 1
+          },
+          {
+            "name": "simulate_receipt",
+            "arguments": {
+              "orderId": "de9a5575-66ce-4c5f-ba9e-02d317e45ac9",
+              "shipmentLineId": "5b2b1e26-e10d-48fc-90d2-22e30e4f4551-20",
+              "sku": "PART001",
+              "extraQty": 25,
+              "compareToExtra": 0,
+              "availableDate": "2026-12-14",
+              "expirationDate": "2027-06-30"
+            },
+            "ok": true,
+            "summary": "Receipt 25 vs 0 of PART001: ready 117 -> 130; entered 13, displaced 0; target ready=True, minimum qualified=2.",
+            "ms": 5
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 15341,
+          "completion_tokens": 1736,
+          "total_tokens": 17077,
+          "prompt_cache_hit_tokens": 10112,
+          "prompt_cache_miss_tokens": 5229
+        },
+        "elapsedMs": 8473
+      },
+      "recordedAt": "2026-12-08T13:12:48+00:00",
+      "model": "deepseek-chat"
+    },
+    {
+      "key": "would smaller orders first improve fulfillment without hurting overdue promises",
+      "question": "Would smaller-orders-first improve fulfillment without hurting overdue promises?",
+      "answer": {
+        "headline": "Smaller-orders-first adds 4 ready orders but breaks 4 overdue promises — not worth it",
+        "summary": "On equal stock (70 eligible Candy Canes on hand, no receipt), smaller-orders-first raises ready orders from 117 to 121 (+12 entered, -8 displaced), but it displaces 4 orders whose committed ship date has already passed, including order 22fdf518-4b08-479d-884b-5add9831c9b0 (rank 51, committed 2026-12-09). The maximum-count plan reaches the same 121 ready with only 1 overdue promise lost. The engine's recommendation is to keep the promise-date policy, because the count gain is bought with already-late customer commitments.",
+        "actions": [
+          {
+            "title": "Keep the promise-date policy for the 2026-12-14 pick day",
+            "detail": "Promise-date gives 117 ready with 0 overdue promises displaced. Smaller-first's +4 net ready orders costs 4 overdue promises, so the trade is not favorable.",
+            "priority": "now",
+            "evidence": [
+              {
+                "type": "order",
+                "id": "22fdf518-4b08-479d-884b-5add9831c9b0",
+                "label": "Earliest displaced by smaller policy, rank 51, committed 2026-12-09",
+                "verified": true
+              },
+              {
+                "type": "item",
+                "id": "PART001",
+                "label": "Candy Canes (12 ct), 70 eligible on hand vs 120 demand",
+                "verified": true
+              }
+            ]
+          },
+          {
+            "title": "If count matters, use the maximum-count plan instead of smaller-first",
+            "detail": "Maximum reaches the same 121 ready with 7 entered and only 3 displaced, 1 overdue (earliest displaced rank 74, committed 2026-12-10) — strictly better than smaller-first on promise protection.",
+            "priority": "next",
+            "evidence": [
+              {
+                "type": "order",
+                "id": "d2713230-03fa-4f9d-a65d-225f15eae2aa",
+                "label": "Earliest displaced by maximum plan, rank 74, committed 2026-12-10",
+                "verified": true
+              }
+            ]
+          },
+          {
+            "title": "Attack the real constraint: Candy Canes (12 ct) supply",
+            "detail": "All 23 blocked orders trace to PART001 (70 eligible vs 120 demand). Ranking in-transit lines and simulating a receipt is the lever that lifts fulfillment without displacing anyone.",
+            "priority": "next",
+            "evidence": [
+              {
+                "type": "item",
+                "id": "PART001",
+                "label": "Candy Canes (12 ct) bottleneck",
+                "verified": true
+              },
+              {
+                "type": "order",
+                "id": "ee05a91c-f442-4a86-847b-0d0cd7c277d9",
+                "label": "Lakeview Supermarket, rank 93, short 4",
+                "verified": true
+              }
+            ]
+          }
+        ],
+        "metrics": [
+          {
+            "label": "Ready orders (promise-date)",
+            "value": "117",
+            "detail": "0 entered, 0 displaced, 82 overdue ready"
+          },
+          {
+            "label": "Ready orders (smaller-first)",
+            "value": "121",
+            "detail": "+12 entered, -8 displaced, 78 overdue ready, 4 overdue displaced"
+          },
+          {
+            "label": "Ready orders (maximum-count)",
+            "value": "121",
+            "detail": "+7 entered, -3 displaced, 81 overdue ready, 1 overdue displaced"
+          },
+          {
+            "label": "Blocked orders",
+            "value": "23",
+            "detail": "of 140 due; 186 baskets remaining"
+          },
+          {
+            "label": "PART001 eligible on hand",
+            "value": "70",
+            "detail": "against 120 demand; receiptQty 0 in this comparison"
+          }
+        ],
+        "assumptions": [
+          "Pick day 2026-12-14 on the pinned 2026-12-11 snapshot; no inbound receipt added (receiptQty 0).",
+          "Promise-date policy = promise-fefo-v1; 'overdue' means committed ship date already passed as of the pick day.",
+          "Plans compared on identical eligible stock, so differences are purely sequencing.",
+          "No lot holds or expiration changes applied; outdoor humidity not evaluated in this comparison."
+        ],
+        "caveats": [
+          "The maximum-count plan is precomputed by the engine; its internal ordering logic is not exposed, so treat its 121 as a ceiling rather than a directly configurable policy.",
+          "Counts are snapshot-based and will shift if a receipt lands or a lot is held.",
+          "Displaced order IDs are listed but their individual line-level impact was not inspected."
+        ],
+        "confidence": "high",
+        "grounding": "full",
+        "mode": "live",
+        "model": "deepseek-chat",
+        "toolTrace": [
+          {
+            "name": "compare_plans",
+            "arguments": {
+              "pickDay": "2026-12-14"
+            },
+            "ok": true,
+            "summary": "Promise-date 117 ready; smaller-first 121 (+12/-8); maximum 121. Earliest displaced rank 51, committed 2026-12-09; overdue promises displaced 4.",
+            "ms": 0
+          },
+          {
+            "name": "get_dispatch_overview",
+            "arguments": {
+              "pickDay": "2026-12-14"
+            },
+            "ok": true,
+            "summary": "140 orders due, 117 ready, 23 blocked, 186 baskets remaining. Bottlenecks: Candy Canes (12 ct) 70/120",
+            "ms": 0
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 7417,
+          "completion_tokens": 1131,
+          "total_tokens": 8548,
+          "prompt_cache_hit_tokens": 3968,
+          "prompt_cache_miss_tokens": 3449
+        },
+        "elapsedMs": 5783
+      },
+      "recordedAt": "2026-12-08T13:12:56+00:00",
+      "model": "deepseek-chat"
+    },
+    {
+      "key": "which soft goods lots are exposed if humidity stays high",
+      "question": "Which soft-goods lots are exposed if humidity stays high?",
+      "answer": {
+        "headline": "Humidity is high but unconfirmed — 15 soft-goods lots and 140 orders are in the candidate exposure scope",
+        "summary": "The recorded KCXY reading is 93.45% RH, but the signal is in state awaitingSecondObservation, so no inspection issue has been triggered (issueId none, confirmed high signal = false). The exposure scope is 15 soft-goods items covering 140 dependent orders; the largest blocked-order counts sit with Candy Canes (23), Hot Cocoa Mix (17) and Peppermint Bark (16). Treat this as a watch item and re-check after the second observation rather than acting on the lots now.",
+        "actions": [
+          {
+            "title": "Hold off on lot holds until the second humidity observation lands",
+            "detail": "The signal is awaitingSecondObservation with no issue raised, so a hold now would be premature. Re-run the humidity assessment once the second reading is recorded; if it confirms high, the 15 candidate lots become the inspection list.",
+            "priority": "now",
+            "evidence": [
+              {
+                "type": "issue",
+                "id": "none",
+                "label": "No inspection issue triggered; state awaitingSecondObservation",
+                "verified": false
+              },
+              {
+                "type": "item",
+                "id": "PART001",
+                "label": "Candy Canes (12 ct) — 23 blocked orders, 7 lots / 70 units",
+                "verified": false
+              }
+            ]
+          },
+          {
+            "title": "Pre-stage inspection for the highest-blocked soft-goods items",
+            "detail": "If the second observation confirms high humidity, inspect in this order: Candy Canes (23 blocked), Hot Cocoa Mix (17), Peppermint Bark (16), Gingerbread House Kit (12), Gingerbread Cookies (10). These five account for the bulk of the 140 dependent orders.",
+            "priority": "next",
+            "evidence": [
+              {
+                "type": "item",
+                "id": "PART009",
+                "label": "Hot Cocoa Mix (6 pk) — 17 blocked orders",
+                "verified": false
+              },
+              {
+                "type": "item",
+                "id": "PART002",
+                "label": "Peppermint Bark (8 oz) — 16 blocked orders",
+                "verified": false
+              },
+              {
+                "type": "item",
+                "id": "PART005",
+                "label": "Gingerbread House Kit — 12 blocked orders",
+                "verified": false
+              },
+              {
+                "type": "item",
+                "id": "PART004",
+                "label": "Gingerbread Cookies (10 ct) — 10 blocked orders",
+                "verified": false
+              }
+            ]
+          },
+          {
+            "title": "Watch the short-shelf-life lots first if a hold is ever needed",
+            "detail": "Earliest expiries in the candidate scope are Mixed Holiday Nuts (2027-01-05), Honey Roasted Cashews (2027-01-06) and Peppermint Bark / Gingerbread House Kit (2027-01-09). These would be the least recoverable if quality is questioned.",
+            "priority": "watch",
+            "evidence": [
+              {
+                "type": "item",
+                "id": "PART012",
+                "label": "Mixed Holiday Nuts (16 oz) — earliest expiry 2027-01-05",
+                "verified": false
+              },
+              {
+                "type": "item",
+                "id": "PART011",
+                "label": "Honey Roasted Cashews (8 oz) — earliest expiry 2027-01-06",
+                "verified": false
+              }
+            ]
+          }
+        ],
+        "metrics": [
+          {
+            "label": "Latest outdoor humidity",
+            "value": "93.45% RH",
+            "detail": "KCXY, observed 2026-11-30T07:50Z; single observation only"
+          },
+          {
+            "label": "Humidity signal state",
+            "value": "awaitingSecondObservation",
+            "detail": "Confirmed high signal = false; no inspection issue raised"
+          },
+          {
+            "label": "Soft-goods items in scope",
+            "value": "15",
+            "detail": "Candidate lots and the orders that consume them"
+          },
+          {
+            "label": "Dependent orders",
+            "value": "140",
+            "detail": "Orders consuming the candidate soft-goods lots"
+          },
+          {
+            "label": "Largest blocked-order exposure",
+            "value": "PART001 — 23",
+            "detail": "Candy Canes (12 ct); 7 eligible lots, 70 units, earliest expiry 2028-01-14"
+          }
+        ],
+        "assumptions": [
+          "Pick day is the default Monday 2026-12-14.",
+          "Humidity is an outdoor advisory only and is treated as an inspection trigger, not measured indoor exposure.",
+          "The candidate scope lists soft-goods lots and the orders that consume them; no lot is held or modified by this assessment.",
+          "Recorded weather mode was used, not live or demo."
+        ],
+        "caveats": [
+          "Only one humidity observation exists; the signal is unconfirmed, so the lot list is a candidate scope, not a confirmed exposure set.",
+          "Individual lot IDs and per-lot quantities are not returned by this tool — only item-level lot counts and eligible quantities.",
+          "No promotion policy or receipt availability was evaluated here; those would matter if lots are later held."
+        ],
+        "confidence": "medium",
+        "grounding": "full",
+        "mode": "live",
+        "model": "deepseek-chat",
+        "toolTrace": [
+          {
+            "name": "assess_humidity_impact",
+            "arguments": {
+              "mode": "recorded"
+            },
+            "ok": true,
+            "summary": "Humidity awaitingSecondObservation: 15 soft-goods lots and 140 orders depend on them; confirmed high signal=False, issue=none.",
+            "ms": 0
+          },
+          {
+            "name": "get_weather",
+            "arguments": {
+              "mode": "recorded"
+            },
+            "ok": true,
+            "summary": "Weather recorded: state=awaitingSecondObservation, latest 93.45% RH, issue=none, production={'source': 'official-csv'}.",
+            "ms": 0
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 5823,
+          "completion_tokens": 1181,
+          "total_tokens": 7004,
+          "prompt_cache_hit_tokens": 3968,
+          "prompt_cache_miss_tokens": 1855
+        },
+        "elapsedMs": 6056
+      },
+      "recordedAt": "2026-12-08T13:13:04+00:00",
+      "model": "deepseek-chat"
+    },
+    {
+      "key": "what is the single most important action for monday",
+      "question": "What is the single most important action for Monday?",
+      "answer": {
+        "headline": "Chase the overdue Harvest Hollow Candy Canes line — it is the one lever that clears all 23 blocked orders",
+        "summary": "Monday's entire blocked book (23 of 140 due orders) is a single-item problem: Candy Canes (12 ct), PART001, with 120 units demanded against 70 eligible on hand. Five in-transit PART001 lines each unlock all 23 blocked orders with zero displacement, so the decision is which one to chase first. The best pick is Harvest Hollow Nut Co. line 5b2b1e26-e10d-48fc-90d2-22e30e4f4551: 280 units, ETA 2026-12-08, already past the snapshot date, and only 2 qualified units are needed to make the earliest blocked order (rank 92) ready. Do not switch allocation policy — the promise-date plan is the one that protects already-overdue promises.",
+        "actions": [
+          {
+            "title": "Escalate Harvest Hollow Nut Co. shipment line 5b2b1e26-e10d-48fc-90d2-22e30e4f4551 for Monday receipt",
+            "detail": "280 units of PART001 with an ETA of 2026-12-08 that is already past the 2026-12-11 snapshot — it is sitting late, not in doubt. Receiving it unlocks all 23 blocked orders (earliest blocked rank 92) with 0 displaced orders, and a minimum qualified receipt of just 2 units makes order de9a5575 ready. This is the largest single line on the board and the highest-leverage call of the day.",
+            "priority": "now",
+            "evidence": [
+              {
+                "type": "shipment",
+                "id": "5b2b1e26-e10d-48fc-90d2-22e30e4f4551-20",
+                "label": "Harvest Hollow Nut Co. line, 280 units PART001, ETA 2026-12-08",
+                "verified": true
+              },
+              {
+                "type": "supplier",
+                "id": "SUP-0004",
+                "label": "Harvest Hollow Nut Co.",
+                "verified": true
+              },
+              {
+                "type": "item",
+                "id": "PART001",
+                "label": "Candy Canes (12 ct), 70 eligible on hand vs 120 demand",
+                "verified": true
+              },
+              {
+                "type": "order",
+                "id": "de9a5575-66ce-4c5f-ba9e-02d317e45ac9",
+                "label": "Main Street Market, rank 92, committed 2026-12-11",
+                "verified": true
+              }
+            ]
+          },
+          {
+            "title": "Hold the promise-date allocation policy for Monday's pick",
+            "detail": "Smaller-orders-first and maximum-count plans both reach 121 ready versus 117, but they displace 8 and 3 orders respectively, including 4 and 1 already-overdue promises (earliest displaced rank 51, committed 2026-12-09). The engine recommends keeping promise-date; the extra 4 ready orders are not worth breaking overdue commitments.",
+            "priority": "next",
+            "evidence": [
+              {
+                "type": "order",
+                "id": "22fdf518-4b08-479d-884b-5add9831c9b0",
+                "label": "Rank 51, committed 2026-12-09, displaced by smaller-first",
+                "verified": true
+              },
+              {
+                "type": "order",
+                "id": "d2713230-03fa-4f9d-a65d-225f15eae2aa",
+                "label": "Rank 74, committed 2026-12-10, displaced by both alternate plans",
+                "verified": true
+              }
+            ]
+          },
+          {
+            "title": "Keep Cocoa Ridge Chocolatiers line d9882c88-e199-4d8b-a7c6-42243814230c-30 as the backup chase",
+            "detail": "440 units of PART001, also ETA 2026-12-08 and past snapshot, unlocking the same 23 orders. If Harvest Hollow cannot confirm a Monday dock slot, this is the equivalent fallback with the largest quantity on the board.",
+            "priority": "watch",
+            "evidence": [
+              {
+                "type": "shipment",
+                "id": "d9882c88-e199-4d8b-a7c6-42243814230c-30",
+                "label": "Cocoa Ridge Chocolatiers line, 440 units PART001",
+                "verified": true
+              },
+              {
+                "type": "supplier",
+                "id": "SUP-0003",
+                "label": "Cocoa Ridge Chocolatiers",
+                "verified": true
+              }
+            ]
+          }
+        ],
+        "metrics": [
+          {
+            "label": "Orders due Monday",
+            "value": "140",
+            "detail": "186 baskets remaining across the due book"
+          },
+          {
+            "label": "Ready vs blocked",
+            "value": "117 ready / 23 blocked",
+            "detail": "All 23 blocked orders are short on PART001 only"
+          },
+          {
+            "label": "PART001 coverage",
+            "value": "70 eligible on hand vs 120 demand",
+            "detail": "The sole bottleneck on the snapshot"
+          },
+          {
+            "label": "Minimum receipt to unlock rank 92",
+            "value": "2 units",
+            "detail": "Smallest qualified receipt for order de9a5575"
+          },
+          {
+            "label": "Supplier OTD",
+            "value": "994 on-time of 1,667 delivered",
+            "detail": "673 late, 110 in transit, 48 in-transit ETAs already past snapshot"
+          },
+          {
+            "label": "FEFO selection",
+            "value": "Lot 179458b8, 10 units, expires 2028-01-14",
+            "detail": "8 lots audited; 54 units in eligible backup, 50 excluded for short shelf life, 14 expired"
+          }
+        ],
+        "assumptions": [
+          "Pick day is Monday 2026-12-14 (default snapshot pick day).",
+          "The Harvest Hollow line is assumed receivable on the pick day and its shelf life is assumed to clear the 21-day cutoff (pick day + 31 days = 2027-01-04).",
+          "Receipt simulation used expiration 2028-01-14, matching the currently selected FEFO lot.",
+          "Promise-date allocation policy is retained; no promotion or substitution policy was applied.",
+          "Outdoor humidity was not assessed — it is an advisory signal only and no soft-goods dependency was raised for this question."
+        ],
+        "caveats": [
+          "All figures are read-only simulations from the pinned 2026-12-11 snapshot; no stock, receipt or allocation was changed.",
+          "Five in-transit lines tie at 23 unlockable orders, so the ranking does not by itself prove Harvest Hollow is the only option — it is chosen on quantity and already-past ETA.",
+          "The 48 in-transit lines with ETAs past snapshot suggest broad lateness; supplier OTD is delivered-only and does not predict which line actually arrives Monday.",
+          "Actual dock availability and carrier status for the Harvest Hollow line are not in the tool data and are unknown."
+        ],
+        "confidence": "high",
+        "grounding": "full",
+        "mode": "live",
+        "model": "deepseek-chat",
+        "toolTrace": [
+          {
+            "name": "get_dispatch_overview",
+            "arguments": {},
+            "ok": true,
+            "summary": "140 orders due, 117 ready, 23 blocked, 186 baskets remaining. Bottlenecks: Candy Canes (12 ct) 70/120",
+            "ms": 1
+          },
+          {
+            "name": "get_warehouse_overview",
+            "arguments": {},
+            "ok": true,
+            "summary": "Warehouse: 140 due, 117 ready, 23 blocked; stock {'ELIGIBLE_BACKUP': 54, 'SKIPPED_ZERO_QTY': 1, 'EXCLUDED_SHORT_SHELF_LIFE': 50, 'EXCLUDED_EXPIRED': 14, 'EXCLUDED_DAY_21': 1}; OTD {'onTime': 994, 'delivered': 1667, 'late': 673, 'inTransit': 110, 'unclassified': 0, 'etaPastSnapshot': 48}.",
+            "ms": 10
+          },
+          {
+            "name": "rank_chase_priorities",
+            "arguments": {
+              "limit": 5
+            },
+            "ok": true,
+            "summary": "Chase priorities: Harvest Hollow Nut Co. line 5b2b1e26 unlocks 23 orders, earliest rank 92; Harvest Hollow Nut Co. line cbe56f78 unlocks 23 orders, earliest rank 92; Cocoa Ridge Chocolatiers line d9882c88 unlocks 23 orders, earliest rank 92",
+            "ms": 65
+          },
+          {
+            "name": "get_fefo",
+            "arguments": {
+              "itemId": "PART001"
+            },
+            "ok": true,
+            "summary": "FEFO Candy Canes (12 ct): selected 10 units from 179458b8-4e8d-4c9a-9d5d-e45fe68c8012, expires 2028-01-14; 8 lots audited.",
+            "ms": 0
+          },
+          {
+            "name": "minimum_receipt",
+            "arguments": {
+              "orderId": "de9a5575-66ce-4c5f-ba9e-02d317e45ac9",
+              "shipmentLineId": "5b2b1e26-e10d-48fc-90d2-22e30e4f4551-20",
+              "sku": "PART001",
+              "availableDate": "2026-12-14",
+              "expirationDate": "2028-01-14"
+            },
+            "ok": true,
+            "summary": "Minimum qualified receipt for order de9a5575-66ce-4c5f-ba9e-02d317e45ac9: 2 (found by increasing the receipt quantity).",
+            "ms": 2
+          },
+          {
+            "name": "compare_plans",
+            "arguments": {},
+            "ok": true,
+            "summary": "Promise-date 117 ready; smaller-first 121 (+12/-8); maximum 121. Earliest displaced rank 51, committed 2026-12-09; overdue promises displaced 4.",
+            "ms": 3
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 22387,
+          "completion_tokens": 1892,
+          "total_tokens": 24279,
+          "prompt_cache_hit_tokens": 15232,
+          "prompt_cache_miss_tokens": 7155
+        },
+        "elapsedMs": 10300
+      },
+      "recordedAt": "2026-12-08T13:13:16+00:00",
+      "model": "deepseek-chat"
+    }
+  ]
+}

@@ -3,13 +3,15 @@
   <Document name="holiday-rush-sco.ZPM">
     <Module>
       <Name>holiday-rush-sco</Name>
-      <Version>0.2.0</Version>
-      <Description>Holiday Rush REST, supplier and humidity analytics for the SCO Community Edition SC namespace</Description>
+      <Version>0.3.0</Version>
+      <Description>Holiday Rush REST, AI decision desk, supplier and humidity analytics for the SCO Community Edition SC namespace</Description>
       <Packaging>module</Packaging>
       <SourcesRoot>iris</SourcesRoot>
       <Resource Name="HolidayRush.PKG" Directory="."/>
       <FileCopy Name="rush/" Target="${mgrDir}holiday-rush/rush/"/>
       <FileCopy Name="data/humidity-replay.csv" Target="${mgrDir}holiday-rush/data/humidity-replay.csv"/>
+      <FileCopy Name="data/agent-replay.json" Target="${mgrDir}holiday-rush/data/agent-replay.json"/>
+      <FileCopy Name="data/policy-plans.json" Target="${mgrDir}holiday-rush/data/policy-plans.json"/>
       <FileCopy Name="iris/kpi/" Target="${mgrDir}holiday-rush/iris/kpi/"/>
     </Module>
   </Document>

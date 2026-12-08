@@ -37,6 +37,34 @@ def handler_for(api, upstream):
             except (OSError, URLError):
                 self.send_json(502, b'{"error":{"code":"SCO_UNAVAILABLE","message":"SCO could not be reached"}}')
 
+        def do_POST(self):
+            selected = urlsplit(self.path)
+            if not selected.path.startswith(PREFIX + "/"):
+                return self.send_error(404)
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = 0
+            if length > 20_000:
+                return self.send_json(413, b'{"error":{"code":"BODY_TOO_LARGE","message":"Request body is too large"}}')
+            raw = self.rfile.read(length) if length else b""
+            if api is not None:
+                status, payload = api.response_post(selected.path, raw, self.client_address[0])
+                return self.send_json(status, json.dumps(payload).encode())
+            request = Request(
+                upstream + self.path, data=raw, method="POST",
+                headers={"Accept": "application/json", "Content-Type": "application/json"},
+            )
+            try:
+                with urlopen(request, timeout=60) as response:
+                    self.send_json(response.status, response.read())
+            except HTTPError as error:
+                if "application/json" in error.headers.get("Content-Type", ""):
+                    return self.send_json(error.code, error.read())
+                self.send_json(502, b'{"error":{"code":"SCO_GATEWAY_ERROR","message":"SCO did not return JSON"}}')
+            except (OSError, URLError):
+                self.send_json(502, b'{"error":{"code":"SCO_UNAVAILABLE","message":"SCO could not be reached"}}')
+
         def send_json(self, status, raw):
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")

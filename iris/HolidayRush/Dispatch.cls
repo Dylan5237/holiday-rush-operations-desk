@@ -21,6 +21,9 @@ XData UrlMap
   <Route Url="/weather/humidity" Method="GET" Call="Humidity"/>
   <Route Url="/weather/production" Method="GET" Call="WeatherProduction"/>
   <Route Url="/warehouse/overview" Method="GET" Call="WarehouseOverview"/>
+  <Route Url="/agent/status" Method="GET" Call="AgentStatus"/>
+  <Route Url="/agent/brief" Method="POST" Call="AgentBrief"/>
+  <Route Url="/agent/ask" Method="POST" Call="AgentAsk"/>
 </Routes>
 }
 
@@ -84,6 +87,47 @@ ClassMethod WarehouseOverview() As %Status
     Return ..Render("/warehouse/overview")
 }
 
+ClassMethod AgentStatus() As %Status
+{
+    Return ..Render("/agent/status")
+}
+
+ClassMethod AgentBrief() As %Status
+{
+    Return ..RenderAgent("/agent/brief")
+}
+
+ClassMethod AgentAsk() As %Status
+{
+    Return ..RenderAgent("/agent/ask")
+}
+
+ClassMethod RenderAgent(route As %String) As %Status [ Private ]
+{
+    Set %response.ContentType = "application/json"
+    Set %response.CharSet = "utf-8"
+    Do %response.SetHeader("Cache-Control", "no-store")
+    Try {
+        Set body = ""
+        If $IsObject(%request.Content) {
+            Do %request.Content.Rewind()
+            Set body = %request.Content.Read()
+        } Else {
+            Set body = %request.Content
+        }
+        Set client = $Get(%request.CgiEnvs("HTTP_X_REAL_IP"))
+        If client = "" { Set client = $Get(%request.CgiEnvs("REMOTE_ADDR")) }
+        Set result = ..PythonAgent(route, body, client)
+        Set separator = $Find(result, $Char(10))
+        Set %response.Status = $Extract(result, 1, separator-2)
+        Write $Extract(result, separator, *)
+    } Catch exception {
+        Set %response.Status = "502 Bad Gateway"
+        Write "{""error"":{""code"":""AGENT_BACKEND_ERROR"",""message"":""The agent backend did not return a structured answer""}}"
+    }
+    Return $$$OK
+}
+
 ClassMethod Render(route As %String) As %Status [ Private ]
 {
     Set %response.ContentType = "application/json"
@@ -111,6 +155,18 @@ ClassMethod PythonResponse(route As %String, query As %String) As %String(MAXLEN
         sys.path.insert(0, root)
     from rush.api import iris_response
     return iris_response(route, query)
+}
+
+ClassMethod PythonAgent(route As %String, body As %String, client As %String) As %String(MAXLEN = 1048576) [ Language = python, Private ]
+{
+    import iris
+    import sys
+
+    root = iris.cls("HolidayRush.Install").AssetRoot()
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from rush.api import iris_agent_response
+    return iris_agent_response(route, body, client)
 }
 
 }

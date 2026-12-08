@@ -45,6 +45,34 @@ function abortAndCreateSignal(channel) {
   };
 }
 
+async function readPayload(response) {
+  const rawText = await response.text();
+  let payload = null;
+  if (rawText) {
+    try {
+      payload = JSON.parse(rawText);
+    } catch {
+      payload = null;
+    }
+  }
+
+  if (!response.ok) {
+    const code = payload?.error?.code || `HTTP_${response.status}`;
+    const message = payload?.error?.message || response.statusText || `HTTP ${response.status} error`;
+    throw new ApiError({ status: response.status, code, message });
+  }
+
+  if (!payload || typeof payload !== 'object') {
+    throw new ApiError({
+      status: response.status,
+      code: 'INVALID_JSON',
+      message: 'Server returned an empty or non-JSON response.',
+    });
+  }
+
+  return payload;
+}
+
 async function requestJson(path, params = {}, channel = 'default') {
   const base = getApiBase();
   const query = new URLSearchParams();
@@ -66,32 +94,38 @@ async function requestJson(path, params = {}, channel = 'default') {
       headers: { Accept: 'application/json' },
       signal,
     });
-
-    const rawText = await response.text();
-    let payload = null;
-    if (rawText) {
-      try {
-        payload = JSON.parse(rawText);
-      } catch {
-        payload = null;
-      }
+    return await readPayload(response);
+  } catch (error) {
+    if (isAbortError(error) || error instanceof ApiError) {
+      throw error;
     }
+    throw new ApiError({
+      status: 0,
+      code: 'NETWORK_ERROR',
+      message: error?.message || 'Unable to reach Holiday Rush REST API.',
+      isNetworkError: true,
+    });
+  } finally {
+    cleanup();
+  }
+}
 
-    if (!response.ok) {
-      const code = payload?.error?.code || `HTTP_${response.status}`;
-      const message = payload?.error?.message || response.statusText || `HTTP ${response.status} error`;
-      throw new ApiError({ status: response.status, code, message });
-    }
+async function postJson(path, body = {}, channel = 'post') {
+  const base = getApiBase();
+  const url = `${base}${path}`;
+  const { signal, cleanup } = abortAndCreateSignal(channel);
 
-    if (!payload || typeof payload !== 'object') {
-      throw new ApiError({
-        status: response.status,
-        code: 'INVALID_JSON',
-        message: 'Server returned an empty or non-JSON response.',
-      });
-    }
-
-    return payload;
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+      signal,
+    });
+    return await readPayload(response);
   } catch (error) {
     if (isAbortError(error) || error instanceof ApiError) {
       throw error;
@@ -214,4 +248,16 @@ export function fetchWeatherProduction() {
 
 export function fetchWarehouseOverview({ pickDay }, channel = 'warehouse-overview') {
   return requestJson('/warehouse/overview', { pickDay }, channel);
+}
+
+export function fetchAgentStatus(channel = 'agent-status') {
+  return requestJson('/agent/status', {}, channel);
+}
+
+export function fetchAgentBrief({ pickDay } = {}, channel = 'agent-brief') {
+  return postJson('/agent/brief', { pickDay }, channel);
+}
+
+export function askAgent({ question, pickDay } = {}, channel = 'agent-ask') {
+  return postJson('/agent/ask', { question, pickDay }, channel);
 }

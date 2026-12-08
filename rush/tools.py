@@ -1,0 +1,456 @@
+"""Read-only business tools exposed to the desk agent.
+
+Every tool is deterministic and wraps the existing dispatch, supplier, weather
+and policy engines. The agent never sees SQL or a writable operation.
+"""
+
+from collections import Counter, defaultdict
+from datetime import date, timedelta
+
+from .data import SNAPSHOT, RequestError, units
+from .metrics import warehouse_overview
+from .policies import RECEIPT_ITEM, compare as compare_policies, load_maximum_plans
+from .weather_production import production_stats
+
+
+SOFT_PARTS = {
+    "PART001", "PART002", "PART003", "PART004", "PART005", "PART006", "PART007",
+    "PART008", "PART009", "PART010", "PART011", "PART012", "PART013", "PART014", "PART015",
+}
+
+
+def _date(value, name):
+    if value in (None, ""):
+        return None
+    try:
+        return date.fromisoformat(str(value))
+    except ValueError as error:
+        raise RequestError("INVALID_DATE", f"{name} must be YYYY-MM-DD") from error
+
+
+def _int(value, name, default=None):
+    if value in (None, ""):
+        if default is not None:
+            return default
+        raise RequestError("INVALID_QUANTITY", f"{name} is required")
+    try:
+        number = int(value)
+    except (TypeError, ValueError) as error:
+        raise RequestError("INVALID_QUANTITY", f"{name} must be a whole number") from error
+    if number < 0:
+        raise RequestError("INVALID_QUANTITY", f"{name} must not be negative")
+    return number
+
+
+def _order_stub(row):
+    return {
+        "orderId": row["orderId"], "rank": row["rank"], "customerName": row["customerName"],
+        "committedShipDate": row["committedShipDate"], "remainingBaskets": row["remainingBaskets"],
+        "ready": row["ready"], "shortages": row.get("shortages", []),
+    }
+
+
+def _evidence(kind, identifier, label):
+    return {"type": kind, "id": identifier, "label": label}
+
+
+class DeskTools:
+    def __init__(self, api):
+        self.api = api
+        self.max_plans = load_maximum_plans()
+        self._dispatch = {}
+
+    def dispatch(self, pick_day=None):
+        key = pick_day or None
+        if key not in self._dispatch:
+            query = {"pickDay": pick_day.isoformat()} if pick_day else {}
+            self._dispatch[key] = self.api.dispatch_for(query)
+        return self._dispatch[key]
+
+    def execute(self, name, args):
+        method = getattr(self, "tool_" + name, None)
+        if method is None:
+            return {"ok": False, "error": {"code": "UNKNOWN_TOOL", "message": f"Unknown tool {name}"}}
+        if args is None:
+            args = {}
+        if not isinstance(args, dict):
+            return {"ok": False, "error": {"code": "INVALID_ARGUMENTS", "message": "Tool arguments must be an object"}}
+        try:
+            return method(**args)
+        except RequestError as error:
+            return {"ok": False, "error": {"code": error.code, "message": str(error)}}
+        except (TypeError, ValueError, KeyError) as error:
+            return {"ok": False, "error": {"code": "INVALID_ARGUMENTS", "message": str(error)}}
+
+    # ── Existing business capabilities ─────────────────────────
+    def tool_get_dispatch_overview(self, pickDay=None):
+        d = self.dispatch(_date(pickDay, "pickDay"))
+        report = d.overview()
+        blocked = [row for row in report["orders"] if not row["ready"]][:10]
+        summary = report["summary"]
+        text = (
+            f"{summary['dueOrders']} orders due, {summary['baselineReady']} ready, "
+            f"{summary['blocked']} blocked, {summary['totalBaskets']} baskets remaining. "
+            f"Bottlenecks: " + "; ".join(
+                f"{row['itemName']} {row['eligibleOnHand']}/{row['demand']}" for row in report["bottlenecks"]
+            )
+        )
+        return {
+            "ok": True, "context": report["context"], "summary": summary,
+            "bottlenecks": report["bottlenecks"], "blockedOrders": [_order_stub(row) for row in blocked],
+            "_summary": text,
+            "evidence": [
+                _evidence("item", row["itemId"], row["itemName"])
+                for row in report["bottlenecks"][:5]
+            ] + [
+                _evidence("order", row["orderId"], f"Order rank {row['rank']}")
+                for row in blocked[:5]
+            ],
+        }
+
+    def tool_get_order(self, orderId, pickDay=None):
+        d = self.dispatch(_date(pickDay, "pickDay"))
+        report = d.order(orderId)
+        return {
+            "ok": True, "context": report["context"], "order": _order_stub(report["order"]),
+            "lines": report["lines"], "shortages": report["shortages"],
+            "inTransitLinks": report["inTransitLinks"][:5],
+            "allocations": report["allocations"],
+            "_summary": (
+                f"Order {orderId} rank {report['order']['rank']}, "
+                f"{report['order']['remainingBaskets']} baskets, "
+                f"{'ready' if report['order']['ready'] else 'blocked'}; shortages: "
+                + "; ".join(f"{row['itemName']} {row['quantity']}" for row in report["shortages"])
+            ),
+            "evidence": [_evidence("order", orderId, f"Order rank {report['order']['rank']}")],
+        }
+
+    def tool_simulate_receipt(self, orderId, shipmentLineId, sku, extraQty, availableDate, expirationDate,
+                              compareToExtra=0, pickDay=None):
+        d = self.dispatch(_date(pickDay, "pickDay"))
+        receipt = d.receipt(orderId, shipmentLineId, sku, _date(availableDate, "availableDate"),
+                            _date(expirationDate, "expirationDate"))
+        result = d.simulate(orderId, receipt, _int(extraQty, "extraQty"), _int(compareToExtra, "compareToExtra", 0))
+        summary = result["summary"]
+        target = result["target"]
+        return {
+            "ok": True, "context": result["context"], "summary": summary,
+            "enteredOrders": [_order_stub(row) for row in result["enteredOrders"][:8]],
+            "displacedOrders": [
+                {**_order_stub(row), "displacedByOrderIds": row.get("displacedByOrderIds", []),
+                 "reasonText": row.get("reasonText")}
+                for row in result["displacedOrders"][:8]
+            ],
+            "target": {
+                "orderId": target["orderId"], "ready": target["ready"],
+                "minimumQualifiedQty": target["minimumQualifiedQty"],
+                "shortages": target["shortages"], "reason": target["reason"],
+            },
+            "_summary": (
+                f"Receipt {extraQty} vs {compareToExtra} of {sku}: ready {summary['comparisonReady']} -> "
+                f"{summary['simulatedReady']}; entered {summary['enteredCount']}, displaced "
+                f"{summary['displacedCount']}; target ready={target['ready']}, "
+                f"minimum qualified={target['minimumQualifiedQty']}."
+            ),
+            "evidence": [
+                _evidence("order", orderId, f"Target order {orderId[:8]}"),
+                _evidence("shipment", shipmentLineId, "Inbound shipment line"),
+            ],
+        }
+
+    def tool_minimum_receipt(self, orderId, shipmentLineId, sku, availableDate, expirationDate, pickDay=None):
+        d = self.dispatch(_date(pickDay, "pickDay"))
+        receipt = d.receipt(orderId, shipmentLineId, sku, _date(availableDate, "availableDate"),
+                            _date(expirationDate, "expirationDate"))
+        target = d.target(orderId, receipt, d.baseline, d.baseline_shortages)
+        return {
+            "ok": True, "context": d.context(), "target": {
+                "orderId": target["orderId"], "ready": target["ready"],
+                "minimumQualifiedQty": target["minimumQualifiedQty"],
+                "shortages": target["shortages"], "reason": target["reason"],
+            },
+            "_summary": (
+                f"Minimum qualified receipt for order {orderId}: {target['minimumQualifiedQty']} "
+                f"({target['reason'] or 'found by increasing the receipt quantity'})."
+            ),
+            "evidence": [_evidence("order", orderId, f"Target order {orderId[:8]}")],
+        }
+
+    def tool_simulate_lot_hold(self, lotId, pickDay=None):
+        d = self.dispatch(_date(pickDay, "pickDay"))
+        result = d.simulate_lot_hold(lotId)
+        summary = result["summary"]
+        return {
+            "ok": True, "context": result["context"], "readOnly": True, "lot": result["lot"],
+            "summary": summary,
+            "blockedOrders": [_order_stub(row) for row in result["blockedOrders"][:8]],
+            "reassignedOrders": [
+                {**_order_stub(row), "baselineLots": row["baselineLots"], "simulatedLots": row["simulatedLots"]}
+                for row in result["reassignedOrders"][:8]
+            ],
+            "newlyReadyOrders": [_order_stub(row) for row in result["newlyReadyOrders"][:8]],
+            "_summary": (
+                f"Hold {result['lot']['quantity']} of {result['lot']['itemName']}: ready "
+                f"{summary['baselineReady']} -> {summary['simulatedReady']}; blocked "
+                f"{summary['blockedCount']}, reassigned {summary['reassignedCount']}, newly ready "
+                f"{summary['newlyReadyCount']}; native stock unchanged."
+            ),
+            "evidence": [
+                _evidence("lot", lotId, result["lot"]["itemName"]),
+                *[_evidence("order", row["orderId"], f"Blocked rank {row['rank']}")
+                   for row in result["blockedOrders"][:3]],
+            ],
+        }
+
+    def tool_get_fefo(self, itemId, pickDay=None):
+        d = self.dispatch(_date(pickDay, "pickDay"))
+        report = d.fefo(itemId)
+        return {
+            "ok": True, "context": report["context"], "itemId": report["itemId"],
+            "itemName": report["itemName"], "cutoffDate": report["cutoffDate"],
+            "selectedLot": report["selectedLot"], "auditLots": report["auditLots"],
+            "_summary": (
+                f"FEFO {report['itemName']}: selected "
+                + (f"{report['selectedLot']['quantity']} units from {report['selectedLot']['lotId']}, "
+                   f"expires {report['selectedLot']['expirationDate']}" if report["selectedLot"] else "no eligible lot")
+                + f"; {len(report['auditLots'])} lots audited."
+            ),
+            "evidence": [_evidence("item", itemId, report["itemName"])],
+        }
+
+    def tool_get_supplier_otd(self, basis="committed", supplierId=None):
+        report = self.api.suppliers.report(basis, supplierId)
+        overall = dict(report["overall"])
+        total = overall["onTime"] + overall["late"]
+        overall["rate"] = round(100 * overall["onTime"] / total, 1) if total else 0
+        suppliers = [
+            {**row, "rate": round(100 * row["onTime"] / max(row["onTime"] + row["late"], 1), 1)}
+            for row in report["suppliers"]
+        ]
+        lowest = min(suppliers, key=lambda row: row["rate"])
+        return {
+            "ok": True, "basis": report["basis"], "snapshotDate": report["snapshotDate"],
+            "overall": overall, "suppliers": suppliers,
+            "shipments": report["shipments"][:8],
+            "_summary": (
+                f"Supplier OTD ({basis}): {overall['onTime']}/{total} delivered shipments on time "
+                f"({overall['rate']}%), {overall['late']} late, {overall['inTransit']} in transit, "
+                f"{overall['unclassified']} unclassified; lowest {lowest['supplierName']} "
+                f"{lowest['onTime']}/{lowest['onTime'] + lowest['late']}."
+            ),
+            "evidence": [_evidence("supplier", row["supplierId"], row["supplierName"])
+                         for row in suppliers[:5]],
+        }
+
+    def tool_get_weather(self, mode="demo"):
+        view = self.api.weather.view(mode)
+        production = production_stats() if self.api.source == "sco" else {"source": self.api.source}
+        return {
+            "ok": True, "mode": view["mode"], "station": view["station"], "state": view["state"],
+            "observations": view["observations"][-3:], "issueId": view["issueId"],
+            "issueState": view["issueState"], "outdoorOnly": view["outdoorOnly"],
+            "production": production,
+            "_summary": (
+                f"Weather {mode}: state={view['state']}, latest "
+                + (f"{view['observations'][-1]['humidity']}% RH" if view["observations"] else "no reading")
+                + f", issue={view['issueId'] or 'none'}, production={production}."
+            ),
+            "evidence": [_evidence("issue", view["issueId"], "SCO inspection issue")]
+            if view["issueId"] else [],
+        }
+
+    def tool_get_warehouse_overview(self, pickDay=None):
+        d = self.dispatch(_date(pickDay, "pickDay"))
+        report = warehouse_overview(d, self.api.suppliers, self.api.tables)
+        if self.api.count_issues:
+            report["stock"]["activeIssues"] = self.api.count_issues()
+        return {
+            "ok": True, "context": report["context"], "dispatch": report["dispatch"],
+            "supplierOtd": report["supplierOtd"], "stock": report["stock"],
+            "references": report["references"],
+            "_summary": (
+                f"Warehouse: {report['dispatch']['dueOrders']} due, "
+                f"{report['dispatch']['baselineReady']} ready, {report['dispatch']['blocked']} blocked; "
+                f"stock {report['stock']}; OTD {report['supplierOtd']}."
+            ),
+            "evidence": [],
+        }
+
+    # ── Decision tools ─────────────────────────────────────────
+    def tool_compare_plans(self, pickDay=None, receiptQty=0):
+        d = self.dispatch(_date(pickDay, "pickDay"))
+        report = compare_policies(d, _int(receiptQty, "receiptQty", 0), self.max_plans)
+        plans = report["plans"]
+        smaller = plans["smaller"]
+        maximum = plans.get("maximum")
+        text = (
+            f"Promise-date {plans['promise']['ready']} ready; smaller-first {smaller['ready']} "
+            f"(+{smaller['entered']}/-{smaller['displaced']}); "
+            f"maximum {maximum['ready'] if maximum else 'n/a'}."
+        )
+        if smaller["earliestDisplaced"]:
+            text += (
+                f" Earliest displaced rank {smaller['earliestDisplaced']['rank']}, "
+                f"committed {smaller['earliestDisplaced']['committedShipDate']}; "
+                f"overdue promises displaced {smaller['overdueDisplaced']}."
+            )
+        evidence = []
+        for plan_key, plan in plans.items():
+            for order_id in ([plan["earliestDisplaced"]["orderId"]] if plan.get("earliestDisplaced") else []) + list(plan.get("displacedOrderIds") or []):
+                if not any(item["id"] == order_id for item in evidence):
+                    evidence.append(_evidence("order", order_id, f"Displaced by {plan_key} policy"))
+        return {
+            "ok": True, **report,
+            "_summary": text,
+            "evidence": evidence,
+        }
+
+    def tool_rank_chase_priorities(self, pickDay=None, limit=6):
+        d = self.dispatch(_date(pickDay, "pickDay"))
+        pick = d.pick_day
+        expiry = pick + timedelta(days=31)
+        lines = {}
+        for order_id in d.ids:
+            for shortage in d.baseline_shortages.get(order_id, {}):
+                for inbound in d.matching_inbound(order_id, shortage):
+                    line_id = inbound["shipmentLineId"]
+                    entry = lines.setdefault(line_id, {**inbound, "affected": []})
+                    if order_id not in [row["orderId"] for row in entry["affected"]]:
+                        entry["affected"].append({"orderId": order_id, "rank": d.rank[order_id]})
+        priorities = []
+        for line_id, row in lines.items():
+            affected = sorted(row["affected"], key=lambda item: item["rank"])
+            target = affected[0]["orderId"]
+            receipt = d.receipt(target, line_id, row["itemId"], pick, expiry)
+            simulation = d.simulate(target, receipt, row["quantity"], 0)
+            priorities.append({
+                "shipmentLineId": line_id, "shipmentId": row["shipmentId"],
+                "supplierId": row["supplierId"], "supplierName": row["supplierName"],
+                "itemId": row["itemId"], "quantity": row["quantity"], "eta": row["eta"],
+                "etaPastSnapshot": row["etaPastSnapshot"], "affectedOrders": len(affected),
+                "earliestRank": affected[0]["rank"], "targetOrderId": target,
+                "unlockableOrders": len(simulation["enteredOrders"]),
+                "displacedOrders": len(simulation["displacedOrders"]),
+                "minimumQualifiedQty": simulation["target"]["minimumQualifiedQty"],
+                "targetReady": simulation["target"]["ready"],
+            })
+        priorities.sort(key=lambda row: (-row["unlockableOrders"], row["earliestRank"], row["eta"] or "9999"))
+        suppliers = {}
+        for row in priorities:
+            supplier = suppliers.setdefault(row["supplierId"], {
+                "supplierId": row["supplierId"], "supplierName": row["supplierName"],
+                "shipmentLines": 0, "affectedOrders": 0, "unlockableOrders": 0,
+                "earliestRank": row["earliestRank"],
+            })
+            supplier["shipmentLines"] += 1
+            supplier["affectedOrders"] += row["affectedOrders"]
+            supplier["unlockableOrders"] += row["unlockableOrders"]
+            supplier["earliestRank"] = min(supplier["earliestRank"], row["earliestRank"])
+        supplier_rows = sorted(suppliers.values(), key=lambda row: (-row["unlockableOrders"], row["earliestRank"]))
+        assumptions = [
+            "Read-only simulation. The inbound line is assumed receivable on the pick day; "
+            "its shelf life is assumed to clear the 21-day cutoff (pick day + 31 days).",
+        ]
+        return {
+            "ok": True, "context": d.context(),
+            "priorities": priorities[:max(1, min(int(limit), 10))],
+            "suppliers": supplier_rows[:5], "assumptions": assumptions,
+            "_summary": (
+                "Chase priorities: "
+                + "; ".join(
+                    f"{row['supplierName']} line {row['shipmentLineId'][:8]} unlocks "
+                    f"{row['unlockableOrders']} orders, earliest rank {row['earliestRank']}"
+                    for row in priorities[:3]
+                )
+                if priorities else "No in-transit line maps to a blocked order."
+            ),
+            "evidence": [
+                _evidence("shipment", row["shipmentLineId"], f"{row['supplierName']} line")
+                for row in priorities[:5]
+            ] + [
+                _evidence("supplier", row["supplierId"], row["supplierName"])
+                for row in priorities[:5]
+            ] + [
+                _evidence("order", row["targetOrderId"], f"Target rank {row['earliestRank']}")
+                for row in priorities[:3]
+            ],
+        }
+
+    def tool_assess_humidity_impact(self, mode="demo", pickDay=None):
+        d = self.dispatch(_date(pickDay, "pickDay"))
+        view = self.api.weather.view(mode)
+        state = view["state"]
+        items = []
+        affected_orders = set()
+        lots = []
+        for item in sorted(SOFT_PARTS):
+            if item not in d.lots:
+                continue
+            eligible = [lot for lot in d.lots[item] if d.lot_status(lot) == "ELIGIBLE_BACKUP"]
+            if not eligible:
+                continue
+            name = d.item_name(item)
+            orders = [order for order in d.ids if d.demand[order].get(item)]
+            ready = sum(1 for order in orders if order in d.baseline)
+            blocked = sum(1 for order in orders if order not in d.baseline)
+            lots.append({
+                "itemId": item, "itemName": name, "eligibleLots": len(eligible),
+                "eligibleQty": sum(units(lot["Quantity"]) for lot in eligible),
+                "earliestExpiry": min(lot["ExpirationDate"][:10] for lot in eligible),
+            })
+            items.append({"itemId": item, "itemName": name, "readyOrders": ready, "blockedOrders": blocked})
+            affected_orders.update(orders)
+        confirmed = state == "high"
+        return {
+            "ok": True, "mode": view["mode"], "state": state, "outdoorOnly": view["outdoorOnly"],
+            "issueId": view["issueId"], "items": items, "lots": lots,
+            "affectedOrders": len(affected_orders),
+            "assumptions": [
+                "Outdoor humidity is only an inspection trigger; it is not measured indoor exposure.",
+                "The candidate scope lists soft-goods lots and the orders that consume them.",
+            ],
+            "_summary": (
+                f"Humidity {state}: {len(lots)} soft-goods lots and {len(affected_orders)} orders "
+                f"depend on them; confirmed high signal={confirmed}, issue={view['issueId'] or 'none'}."
+            ),
+            "evidence": [_evidence("issue", view["issueId"], "SCO inspection issue")] if view["issueId"] else [],
+        }
+
+    # ── Search helpers ─────────────────────────────────────────
+    def tool_search_orders(self, query):
+        query = str(query or "").strip().casefold()
+        if not query:
+            raise RequestError("INVALID_QUERY", "Search text is required")
+        d = self.dispatch(None)
+        matches = []
+        for order_id in d.ids:
+            row = d.order_by_id[order_id]
+            customer = d.customers.get(row["CustomerId"], {})
+            haystack = " ".join([
+                order_id, row["CustomerId"], customer.get("Name", ""), customer.get("DisplayName", ""),
+            ]).casefold()
+            if query in haystack:
+                matches.append(d.order_row(order_id, d.baseline, d.baseline_shortages))
+        matches = sorted(matches, key=lambda row: row["rank"])[:8]
+        return {
+            "ok": True, "matches": [_order_stub(row) for row in matches],
+            "_summary": f"Found {len(matches)} matching orders for {query}.",
+            "evidence": [_evidence("order", row["orderId"], f"Rank {row['rank']}") for row in matches[:5]],
+        }
+
+    def tool_search_items(self, query):
+        query = str(query or "").strip().casefold()
+        if not query:
+            raise RequestError("INVALID_QUERY", "Search text is required")
+        d = self.dispatch(None)
+        matches = [
+            {"itemId": key, "itemName": d.item_name(key), "type": row.get("Type", "Part")}
+            for key, row in d.products.items()
+            if query in f"{key} {row.get('Name', '')} {row.get('DisplayName', '')}".casefold()
+        ]
+        matches = sorted(matches, key=lambda row: row["itemId"])[:10]
+        return {
+            "ok": True, "matches": matches,
+            "_summary": f"Found {len(matches)} matching items for {query}.",
+            "evidence": [_evidence("item", row["itemId"], row["itemName"]) for row in matches[:5]],
+        }

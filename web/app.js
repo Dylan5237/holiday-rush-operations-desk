@@ -24,6 +24,7 @@ const TAB_ORDER = ['brief', 'dispatch', 'fefo', 'suppliers', 'humidity', 'overvi
 const state = {
   activeTab: 'brief',
   pickDay: '2026-12-14',
+  weatherMode: 'demo',
   context: null,
   health: null,
   healthError: null,
@@ -164,6 +165,7 @@ const views = {
   brief: createBriefView({
     panel: document.getElementById('panel-brief'),
     getPickDay: () => state.pickDay,
+    getWeatherMode: () => state.weatherMode,
     onContextUpdate: updateGlobalContext,
     onNavigate: handleEvidenceNavigation,
     trapFocus,
@@ -217,6 +219,14 @@ const views = {
 
   humidity: createHumidityView({
     panel: document.getElementById('panel-humidity'),
+    getWeatherMode: () => state.weatherMode,
+    onWeatherModeChange: (mode) => {
+      state.weatherMode = mode;
+      views.brief.resetSession();
+      state.dirtyTabs.add('brief');
+      loadTopWeatherSignal();
+      if (state.activeTab === 'brief') views.brief.load(state.pickDay, state.weatherMode);
+    },
     onWeatherUpdate: (data, err) => {
       state.latestWeather = data;
       state.latestWeatherError = err;
@@ -572,7 +582,7 @@ function renderScoModalBody() {
 
 async function loadTopWeatherSignal() {
   try {
-    const data = await fetchWeatherHumidity({ mode: 'recorded' }, 'top-weather');
+    const data = await fetchWeatherHumidity({ mode: state.weatherMode }, 'top-weather');
     state.latestWeather = data;
     state.latestWeatherError = null;
     renderWeatherPill();
@@ -587,6 +597,7 @@ function bindGlobalEvents() {
   dom.pickDaySelect.addEventListener('change', () => {
     const nextDay = dom.pickDaySelect.value;
     state.pickDay = nextDay;
+    views.brief.resetSession();
     state.dirtyTabs.add('dispatch');
     state.dirtyTabs.add('brief');
     state.dirtyTabs.add('fefo');

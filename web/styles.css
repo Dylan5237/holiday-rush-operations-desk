@@ -2304,6 +2304,41 @@ button.evidence-chip:hover {
   color: var(--text-secondary);
 }
 
+.brief-weather {
+  margin-left: 4px;
+}
+
+.grounding-report {
+  padding: 10px 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  font-size: 12px;
+}
+
+.grounding-report summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.grounding-report-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--text-secondary);
+}
+
+.grounding-report-body ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.grounding-report-body strong {
+  color: var(--text-primary);
+}
+
 .brief-trace {
   padding: 10px 14px;
   border: 1px solid var(--border-soft);

@@ -72,7 +72,84 @@ ClassMethod SetupAnalytics() As %Status
     Set directory = ..AssetRoot()_"/iris/kpi/"
     Set status = ..RegisterKpi("HolidayRushSupplierOTD", directory_"supplier-otd.json")
     If $$$ISERR(status) { Return status }
-    Return ..RegisterKpi("HolidayRushOutdoorHumidity", directory_"outdoor-humidity.json")
+    Set status = ..RegisterKpi("HolidayRushOutdoorHumidity", directory_"outdoor-humidity.json")
+    If $$$ISERR(status) { Return status }
+    Return ..SetupDashboard()
+}
+
+ClassMethod SetupDashboard() As %Status
+{
+    If ##class(%DeepSee.Dashboard.Utils).%DashboardExists("HolidayRushWarehouse.dashboard") {
+        Do ##class(%DeepSee.Dashboard.Utils).%DeleteDashboard("HolidayRushWarehouse.dashboard")
+    }
+    Set dashboard = ##class(%DeepSee.Dashboard.Definition).%New()
+    Set dashboard.name = "HolidayRushWarehouse"
+    Set dashboard.title = "Holiday Rush Warehouse Dashboard"
+    Set dashboard.snapGrid = 1
+    Set dashboard.gridCols = 12
+    Set dashboard.gridRows = 8
+
+    Set widget = ##class(%DeepSee.Dashboard.Widget).%New()
+    Set widget.name = "supplierOtd"
+    Set widget.title = "Supplier OTD"
+    Set widget.type = "scoreCardWidget"
+    Set widget.dataSource = "HolidayRushSupplierOTD"
+    Set widget.homeColL = 0, widget.homeRowL = 0, widget.width = 520, widget.height = 220, widget.showToolbar = 1
+    Do dashboard.widgets.Insert(widget)
+
+    Set widget = ##class(%DeepSee.Dashboard.Widget).%New()
+    Set widget.name = "outdoorHumidity"
+    Set widget.title = "Outdoor Humidity"
+    Set widget.type = "scoreCardWidget"
+    Set widget.dataSource = "HolidayRushOutdoorHumidity"
+    Set widget.homeColL = 6, widget.homeRowL = 0, widget.width = 520, widget.height = 220, widget.showToolbar = 1
+    Do dashboard.widgets.Insert(widget)
+
+    Set widget = ##class(%DeepSee.Dashboard.Widget).%New()
+    Set widget.name = "supplierCube"
+    Set widget.title = "Supplier Cube"
+    Set widget.type = "pivot"
+    Set widget.dataSource = "HolidayRushSupplier"
+    Set widget.homeColL = 0, widget.homeRowL = 1, widget.width = 520, widget.height = 300, widget.showToolbar = 1
+    Do dashboard.widgets.Insert(widget)
+
+    Set widget = ##class(%DeepSee.Dashboard.Widget).%New()
+    Set widget.name = "humidityCube"
+    Set widget.title = "Humidity Cube"
+    Set widget.type = "pivot"
+    Set widget.dataSource = "HolidayRushHumidity"
+    Set widget.homeColL = 6, widget.homeRowL = 1, widget.width = 520, widget.height = 300, widget.showToolbar = 1
+    Do dashboard.widgets.Insert(widget)
+
+    Set status = dashboard.%Save()
+    If $$$ISERR(status) { Return status }
+    Return $$$OK
+}
+
+ClassMethod DashboardEvidence() As %String
+{
+    Set out = {}
+    Set dashboard = ##class(%DeepSee.Dashboard.Utils).%OpenDashboard("HolidayRushWarehouse.dashboard", .status)
+    Do out.%Set("exists", $IsObject(dashboard))
+    If '$IsObject(dashboard) {
+        Do out.%Set("status", $System.Status.GetErrorText(status))
+        Quit out.%ToJSON()
+    }
+    Do out.%Set("title", dashboard.title)
+    Set widgets = []
+    For i = 1:1:dashboard.widgets.Count() {
+        Set widget = dashboard.widgets.GetAt(i)
+        Do widgets.%Push({"name":(widget.name),"type":(widget.type),"dataSource":(widget.dataSource)})
+    }
+    Do out.%Set("widgets", widgets)
+    Set rs = ##class(%DeepSee.ResultSet).%New()
+    Set status = rs.%PrepareMDX("SELECT NON EMPTY [Outcome].[H1].[Outcome].Members ON 0 FROM [HolidayRushSupplier]")
+    If $$$ISOK(status) { Set status = rs.%Execute() }
+    Do out.%Set("supplierAxisSize", rs.%GetAxisSize(1))
+    Set status = rs.%PrepareMDX("SELECT [Measures].[Humidity] ON 0 FROM [HolidayRushHumidity]")
+    If $$$ISOK(status) { Set status = rs.%Execute() }
+    Do out.%Set("humidityAxisSize", rs.%GetAxisSize(1))
+    Quit out.%ToJSON()
 }
 
 ClassMethod RegisterKpi(name As %String, path As %String) As %Status [ Private ]

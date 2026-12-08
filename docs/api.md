@@ -6,11 +6,21 @@ Same-origin JSON under `/api/holiday-rush`. Default warehouse `LOC-WARE-001`, sn
 
 ## AI agent
 
-- `GET /agent/status`: returns `mode` (`live`, `replay` or `disabled`), `model`, `replayAvailable`, `replayGeneratedAt`, and `limits` (`questionChars`, `toolCalls`, `rounds`).
-- `POST /agent/brief` with `{"pickDay":"2026-12-14"}`: returns the Monday brief. `headline`, `summary`, `actions`, `metrics`, `assumptions`, `caveats`, `confidence`, `mode`, `toolTrace` and `grounding` come from the model when live AI is configured; `plans`, `context` and `humidity` are deterministic facts attached by the server. Without a key the same shape is returned with `mode: deterministic`.
-- `POST /agent/ask` with `{"question":"...","pickDay":"2026-12-14"}`: returns the same answer shape plus `toolTrace`, `usage` and `elapsedMs` in live mode. Questions are limited to 500 characters. Without a key, a matching recorded question returns `mode: replay`; otherwise the response explains that live AI is not configured.
+- `GET /agent/status`: returns `mode` (`live`, `replay` or `disabled`), `model`, `replayAvailable`, `replayGeneratedAt`, `limits` (`questionChars`, `toolCalls`, `rounds`, `sessionTurns`, `sessionMinutes`) and `weatherModes`.
+- `POST /agent/brief` with `{"pickDay":"2026-12-14","weatherMode":"demo|recorded|live"}`: returns the Monday brief. `headline`, `summary`, `actions`, `metrics`, `assumptions`, `caveats`, `confidence`, `mode`, `toolTrace`, `grounding` and `groundingReport` come from the model when live AI is configured; `plans`, `context`, `humidity` and `scenario` are deterministic facts attached by the server. `plans` contains `promise`, `smaller`, `maximum` and `protected` when the precomputed plans cover the pick day and receipt quantity. Without a key the same shape is returned with `mode: deterministic`.
+- `POST /agent/ask` with `{"question":"...","pickDay":"2026-12-14","weatherMode":"demo","sessionId":"optional"}`: returns the same answer shape plus `toolTrace`, `usage`, `elapsedMs`, `sessionId`, `turn`, `contextUsed`, `scenario`, `toolCallsUsed` and `toolBudgetExceeded`. Questions are limited to 500 characters. A `sessionId` from a prior live answer keeps at most 4 prior turns for 30 minutes, keyed by the current pick day and humidity mode; it is never reused across a different context. Without a key, a matching recorded question returns `mode: replay`; otherwise the response explains that live AI is not configured.
 
-The model can call 14 read-only tools: dispatch overview, order detail, receipt simulation, minimum receipt, lot-hold simulation, FEFO, supplier OTD, weather, warehouse overview, policy comparison, chase ranking, humidity impact, order search and item search. It cannot run SQL or write to SCO. Each action's `evidence[]` item carries `verified: true` only when the record ID matches a tool result; unverified citations are shown as plain text, not navigation links.
+The model can call 14 read-only tools: dispatch overview, order detail, receipt simulation, minimum receipt, lot-hold simulation, FEFO, supplier OTD, weather, warehouse overview, policy comparison, chase ranking, humidity impact, order search and item search. It cannot run SQL or write to SCO. Each action's `evidence[]` item carries `verified: true` only when the record ID matches a tool result; unverified citations are shown as plain text, not navigation links. Evidence types include real SCO records plus `policy` artifacts for the computed policy plans.
+
+`groundingReport` separates numeric existence from business semantics:
+
+- `checked` / `matched`: numeric tokens in the answer.
+- `unmatched`: tokens that are not in a tool field or a documented derived field (`shortfall`, `netChange`, `rate`, `remainingQty`, `receivedQty`).
+- `derived`: tokens matched through a documented derived field.
+- `claims` / `failedClaims`: key metric phrases (`ready`, `blocked`, `entered`, `displaced`, `overdue`, `baskets`, `minimum`, `rank`, `unlock`, `affected`) checked against their tool fields.
+- `evidence`: verified and unverified record citations.
+
+`evidenceStatus` is `partial` when any cited record is unverified; it is reported separately from numeric grounding.
 
 Limits are enforced server-side: 2 seconds between requests and 30 requests per hour per client IP, plus a 2,000,000-token daily budget. Errors include `400 INVALID_QUESTION` / `QUESTION_TOO_LONG`, `429 RATE_LIMITED` / `BUDGET_EXHAUSTED`, and `502 AI_INVALID_ANSWER`. The model key is read from `HOLIDAY_RUSH_LLM_KEY` or `/external/holiday-rush/agent-config.json`; it is never returned to the browser.
 

@@ -126,9 +126,14 @@ class Api:
 
     def post(self, route, body, client=None):
         if route == "/agent/ask":
-            return self.agent_service().ask(body.get("question"), body.get("pickDay"), client)
+            return self.agent_service().ask(
+                body.get("question"), body.get("pickDay"), client,
+                session_id=body.get("sessionId"), weather_mode=body.get("weatherMode", "demo"),
+            )
         if route == "/agent/brief":
-            return self.agent_service().brief(body.get("pickDay"), client)
+            return self.agent_service().brief(
+                body.get("pickDay"), client, weather_mode=body.get("weatherMode", "demo"),
+            )
         raise RequestError("NOT_FOUND", "Endpoint was not found", 404)
 
     def response(self, route, raw_query):

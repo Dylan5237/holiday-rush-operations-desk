@@ -46,6 +46,7 @@ def _metrics(dispatch, ready, baseline):
     earliest = min(displaced, key=dispatch.rank.__getitem__) if displaced else None
     return {
         "ready": len(ready),
+        "deltaReady": len(ready) - len(baseline),
         "entered": len(entered),
         "displaced": len(displaced),
         "overdueReady": len(overdue_ready),
@@ -75,6 +76,23 @@ def compare(dispatch, receipt_qty=0, maximum_plans=None):
     if maximum:
         plans["maximum"] = _metrics(dispatch, set(maximum["ready"]), promise)
         plans["maximum"]["method"] = maximum.get("method", "precomputed")
+        if maximum.get("protectedReady"):
+            plans["protected"] = _metrics(dispatch, set(maximum["protectedReady"]), promise)
+            plans["protected"]["method"] = "precomputed-protected"
+    recommendation = {
+        "keep": "promise",
+        "reason": "The promise-date policy protects orders whose committed ship date has already passed; "
+                  "switching to a count-first policy moves those promises out of the ready queue.",
+    }
+    if plans.get("protected") and plans.get("maximum"):
+        protected, top = plans["protected"], plans["maximum"]
+        recommendation["alternative"] = "protected"
+        recommendation["reason"] = (
+            f"Promise-date remains the safe default. If a count-first policy is required, Protected Promise "
+            f"Optimization reaches {protected['ready']} ready orders with {protected['overdueDisplaced']} overdue "
+            f"promises displaced; the unprotected maximum reaches {top['ready']} with "
+            f"{top['overdueDisplaced']} overdue displaced."
+        )
     return {
         "context": dispatch.context(),
         "scenario": {
@@ -83,9 +101,5 @@ def compare(dispatch, receipt_qty=0, maximum_plans=None):
             "eligibleOnHand": dispatch.stock[RECEIPT_ITEM],
         },
         "plans": plans,
-        "recommendation": {
-            "keep": "promise",
-            "reason": "The promise-date policy protects orders whose committed ship date has already passed; "
-                      "switching to a count-first policy moves those promises out of the ready queue.",
-        },
+        "recommendation": recommendation,
     }

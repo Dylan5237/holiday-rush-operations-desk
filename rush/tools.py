@@ -18,6 +18,24 @@ SOFT_PARTS = {
     "PART008", "PART009", "PART010", "PART011", "PART012", "PART013", "PART014", "PART015",
 }
 
+WEATHER_LABELS = {
+    "demo": "Synthetic Demo Replay",
+    "recorded": "Recorded Observation",
+    "live": "Live NWS Observation",
+}
+
+
+def _weather_context(view):
+    return {
+        "mode": view.get("mode"),
+        "label": WEATHER_LABELS.get(view.get("mode"), view.get("mode")),
+        "state": view.get("state"),
+        "issueId": view.get("issueId"),
+        "issueState": view.get("issueState"),
+        "outdoorOnly": True,
+        "observedClock": view.get("observedClock"),
+    }
+
 
 def _date(value, name):
     if value in (None, ""):
@@ -81,6 +99,8 @@ class DeskTools:
             return {"ok": False, "error": {"code": error.code, "message": str(error)}}
         except (TypeError, ValueError, KeyError) as error:
             return {"ok": False, "error": {"code": "INVALID_ARGUMENTS", "message": str(error)}}
+        except Exception as error:
+            return {"ok": False, "error": {"code": "TOOL_ERROR", "message": str(error)[:300]}}
 
     # ── Existing business capabilities ─────────────────────────
     def tool_get_dispatch_overview(self, pickDay=None):
@@ -130,11 +150,33 @@ class DeskTools:
         d = self.dispatch(_date(pickDay, "pickDay"))
         receipt = d.receipt(orderId, shipmentLineId, sku, _date(availableDate, "availableDate"),
                             _date(expirationDate, "expirationDate"))
-        result = d.simulate(orderId, receipt, _int(extraQty, "extraQty"), _int(compareToExtra, "compareToExtra", 0))
-        summary = result["summary"]
+        quantity = _int(extraQty, "extraQty")
+        comparison_quantity = _int(compareToExtra, "compareToExtra", 0)
+        result = d.simulate(orderId, receipt, quantity, comparison_quantity)
+        prior_result = d.simulate(orderId, receipt, comparison_quantity, 0)
+        summary = dict(result["summary"])
+        summary["deltaReady"] = summary["simulatedReady"] - len(d.baseline)
         target = result["target"]
+        line = d.inbound.get(shipmentLineId)
+        line_quantity = units(line["Quantity"]) if line else None
         return {
             "ok": True, "context": result["context"], "summary": summary,
+            "comparison": {
+                "receiptQty": comparison_quantity,
+                "ready": prior_result["summary"]["simulatedReady"],
+                "comparisonEnteredCount": prior_result["summary"]["enteredCount"],
+                "comparisonDisplacedCount": prior_result["summary"]["displacedCount"],
+                "comparisonNetChange": prior_result["summary"]["netChange"],
+                "comparisonDeltaReady": prior_result["summary"]["simulatedReady"] - len(d.baseline),
+            },
+            "receiptLine": {
+                "shipmentLineId": shipmentLineId,
+                "itemId": line["ProductId"] if line else sku,
+                "quantity": line_quantity,
+                "receivedQty": quantity,
+                "remainingQty": max(line_quantity - quantity, 0) if line_quantity is not None else None,
+                "availableDate": availableDate, "expirationDate": expirationDate,
+            },
             "enteredOrders": [_order_stub(row) for row in result["enteredOrders"][:8]],
             "displacedOrders": [
                 {**_order_stub(row), "displacedByOrderIds": row.get("displacedByOrderIds", []),
@@ -249,7 +291,7 @@ class DeskTools:
             "ok": True, "mode": view["mode"], "station": view["station"], "state": view["state"],
             "observations": view["observations"][-3:], "issueId": view["issueId"],
             "issueState": view["issueState"], "outdoorOnly": view["outdoorOnly"],
-            "production": production,
+            "weatherContext": _weather_context(view), "production": production,
             "_summary": (
                 f"Weather {mode}: state={view['state']}, latest "
                 + (f"{view['observations'][-1]['humidity']}% RH" if view["observations"] else "no reading")
@@ -294,11 +336,19 @@ class DeskTools:
                 f"committed {smaller['earliestDisplaced']['committedShipDate']}; "
                 f"overdue promises displaced {smaller['overdueDisplaced']}."
             )
+        protected = plans.get("protected")
+        if protected:
+            text += (
+                f" Protected promise plan {protected['ready']} ready, "
+                f"{protected['overdueDisplaced']} overdue displaced."
+            )
         evidence = []
         for plan_key, plan in plans.items():
+            evidence.append(_evidence("policy", f"policy-{plan_key}", f"{plan_key} plan"))
             for order_id in ([plan["earliestDisplaced"]["orderId"]] if plan.get("earliestDisplaced") else []) + list(plan.get("displacedOrderIds") or []):
                 if not any(item["id"] == order_id for item in evidence):
-                    evidence.append(_evidence("order", order_id, f"Displaced by {plan_key} policy"))
+                    rank = d.rank.get(order_id)
+                    evidence.append(_evidence("order", order_id, f"Rank {rank} displaced by {plan_key} policy"))
         return {
             "ok": True, **report,
             "_summary": text,
@@ -328,9 +378,12 @@ class DeskTools:
                 "supplierId": row["supplierId"], "supplierName": row["supplierName"],
                 "itemId": row["itemId"], "quantity": row["quantity"], "eta": row["eta"],
                 "etaPastSnapshot": row["etaPastSnapshot"], "affectedOrders": len(affected),
+                "affectedOrderIds": [item["orderId"] for item in affected],
                 "earliestRank": affected[0]["rank"], "targetOrderId": target,
                 "unlockableOrders": len(simulation["enteredOrders"]),
+                "enteredOrderIds": [order["orderId"] for order in simulation["enteredOrders"]],
                 "displacedOrders": len(simulation["displacedOrders"]),
+                "displacedOrderIds": [order["orderId"] for order in simulation["displacedOrders"]],
                 "minimumQualifiedQty": simulation["target"]["minimumQualifiedQty"],
                 "targetReady": simulation["target"]["ready"],
             })
@@ -339,20 +392,43 @@ class DeskTools:
         for row in priorities:
             supplier = suppliers.setdefault(row["supplierId"], {
                 "supplierId": row["supplierId"], "supplierName": row["supplierName"],
-                "shipmentLines": 0, "affectedOrders": 0, "unlockableOrders": 0,
+                "shipmentLines": 0, "quantity": 0,
+                "affectedOrdersSum": 0, "unlockableOrdersSum": 0,
+                "affectedOrderIds": set(), "enteredOrderIds": set(), "lines": [],
                 "earliestRank": row["earliestRank"],
             })
             supplier["shipmentLines"] += 1
-            supplier["affectedOrders"] += row["affectedOrders"]
-            supplier["unlockableOrders"] += row["unlockableOrders"]
+            supplier["quantity"] += row["quantity"]
+            supplier["affectedOrdersSum"] += row["affectedOrders"]
+            supplier["unlockableOrdersSum"] += row["unlockableOrders"]
+            supplier["affectedOrderIds"].update(row["affectedOrderIds"])
+            supplier["enteredOrderIds"].update(row["enteredOrderIds"])
+            supplier["lines"].append(row)
             supplier["earliestRank"] = min(supplier["earliestRank"], row["earliestRank"])
+        for supplier in suppliers.values():
+            affected_ids = supplier.pop("affectedOrderIds")
+            entered_ids = supplier.pop("enteredOrderIds")
+            supplier["affectedOrders"] = len(affected_ids)
+            supplier["unlockableOrders"] = len(entered_ids)
+            supplier["unlockableOrdersIndependent"] = len(entered_ids)
+            stock = d.stock.copy()
+            for row in supplier.pop("lines"):
+                stock[row["itemId"]] += row["quantity"]
+            ready, _ = d.allocate(stock)
+            supplier["jointUnlockableOrders"] = len(ready - d.baseline)
+            supplier["jointDisplacedOrders"] = len(d.baseline - ready)
         supplier_rows = sorted(suppliers.values(), key=lambda row: (-row["unlockableOrders"], row["earliestRank"]))
         assumptions = [
             "Read-only simulation. The inbound line is assumed receivable on the pick day; "
             "its shelf life is assumed to clear the 21-day cutoff (pick day + 31 days).",
+            "Supplier affectedOrders and unlockableOrders are order-ID unions, not sums of line counts. "
+            "jointUnlockableOrders assumes every line from that supplier arrives together on the pick day.",
         ]
+        total_quantity = sum(row["quantity"] for row in priorities)
         return {
             "ok": True, "context": d.context(),
+            "totalQuantity": total_quantity,
+            "counting": "Supplier rows use order-ID unions; line counts are not additive. jointUnlockableOrders is a separate joint-arrival simulation.",
             "priorities": priorities[:max(1, min(int(limit), 10))],
             "suppliers": supplier_rows[:5], "assumptions": assumptions,
             "_summary": (
@@ -362,6 +438,7 @@ class DeskTools:
                     f"{row['unlockableOrders']} orders, earliest rank {row['earliestRank']}"
                     for row in priorities[:3]
                 )
+                + f" Total line quantity {total_quantity}; supplier rows are order-union and joint-arrival counts."
                 if priorities else "No in-transit line maps to a blocked order."
             ),
             "evidence": [
@@ -403,7 +480,8 @@ class DeskTools:
         confirmed = state == "high"
         return {
             "ok": True, "mode": view["mode"], "state": state, "outdoorOnly": view["outdoorOnly"],
-            "issueId": view["issueId"], "items": items, "lots": lots,
+            "issueId": view["issueId"], "weatherContext": _weather_context(view),
+            "items": items, "lots": lots,
             "affectedOrders": len(affected_orders),
             "assumptions": [
                 "Outdoor humidity is only an inspection trigger; it is not measured indoor exposure.",
@@ -413,7 +491,10 @@ class DeskTools:
                 f"Humidity {state}: {len(lots)} soft-goods lots and {len(affected_orders)} orders "
                 f"depend on them; confirmed high signal={confirmed}, issue={view['issueId'] or 'none'}."
             ),
-            "evidence": [_evidence("issue", view["issueId"], "SCO inspection issue")] if view["issueId"] else [],
+            "evidence": (
+                ([_evidence("issue", view["issueId"], "SCO inspection issue")] if view["issueId"] else [])
+                + [_evidence("item", item["itemId"], item["itemName"]) for item in items[:3]]
+            ),
         }
 
     # ── Search helpers ─────────────────────────────────────────

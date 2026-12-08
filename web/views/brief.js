@@ -34,6 +34,7 @@ const EVIDENCE_ICONS = {
   shipment: '↦',
   lot: '◫',
   issue: '⚠',
+  policy: '▦',
 };
 
 const NAVIGABLE = new Set(['order', 'item', 'supplier', 'shipment', 'issue']);
@@ -42,6 +43,7 @@ const POLICY_ROWS = [
   ['promise', 'Promise-date', 'Baseline sequence: committed ship date, then placed date, then order ID.'],
   ['smaller', 'Smaller orders first', 'Fills the most orders by BOM share. Can displace overdue promises.'],
   ['maximum', 'Maximum count', 'Precomputed MILP upper bound for this pick day and receipt quantity.'],
+  ['protected', 'Protected promise', 'Maximum count with every overdue promise already ready locked in place.'],
 ];
 
 function modeBadge(answer, status) {
@@ -53,13 +55,65 @@ function modeBadge(answer, status) {
 }
 
 function groundingBadge(answer) {
+  const report = answer?.groundingReport;
+  const unmatched = report?.unmatched?.length || 0;
+  const failed = report?.failedClaims?.length || 0;
   if (answer?.grounding === 'partial') {
-    return renderBadge('warn', '!', 'Check unmatched figures');
+    if (unmatched) return renderBadge('warn', '!', `${unmatched} figure${unmatched === 1 ? '' : 's'} need review`);
+    if (failed) return renderBadge('warn', '!', 'Business claim needs review');
+    return renderBadge('warn', '!', 'Grounding needs review');
   }
   if (answer?.grounding === 'full') {
-    return renderBadge('ready', '✓', 'Figures traced to tools');
+    const derived = report?.derived?.length || 0;
+    return renderBadge('ready', '✓', derived ? `Figures traced · ${derived} derived` : 'Figures traced to tools');
   }
   return '';
+}
+
+function evidenceBadge(answer) {
+  const evidence = answer?.groundingReport?.evidence;
+  if (!evidence || !evidence.total) return '';
+  if (answer?.evidenceStatus === 'partial') {
+    return renderBadge('warn', '!', `${evidence.unverified} of ${evidence.total} records unverified`);
+  }
+  return renderBadge('ready', '✓', `${evidence.verified}/${evidence.total} records verified`);
+}
+
+function renderGroundingReport(answer) {
+  const report = answer?.groundingReport;
+  if (!report) return '';
+  const unmatched = report.unmatched || [];
+  const failed = report.failedClaims || [];
+  const evidence = report.evidence || {};
+  return `
+    <details class="grounding-report">
+      <summary>
+        Grounding report · ${formatInt(report.checked || 0)} figures checked ·
+        ${formatInt(unmatched.length)} unmatched · ${formatInt(evidence.verified || 0)}/${formatInt(evidence.total || 0)} records verified
+      </summary>
+      <div class="grounding-report-body">
+        ${
+          unmatched.length
+            ? `<div><strong>Unmatched figures</strong><ul>${unmatched
+                .map((item) => `<li><span class="mono">${escapeHtml(item.value)}</span> — ${escapeHtml(item.context || '')}</li>`)
+                .join('')}</ul></div>`
+            : '<p class="cell-secondary">Every cited number appears in a tool field or a documented derived field.</p>'
+        }
+        ${
+          failed.length
+            ? `<div><strong>Failed business claims</strong><ul>${failed
+                .map((claim) => `<li>${escapeHtml(claim.text || '')} <span class="cell-secondary">(expected ${escapeHtml((claim.expected || []).join(', ') || 'no tool field')})</span></li>`)
+                .join('')}</ul></div>`
+            : ''
+        }
+        ${
+          report.derived?.length
+            ? `<div><strong>Documented derived figures</strong> <span class="mono">${escapeHtml(report.derived.join(', '))}</span></div>`
+            : ''
+        }
+      </div>
+    </details>
+  `;
 }
 
 function confidenceBadge(answer) {
@@ -234,6 +288,9 @@ function renderAnswerCard(answer) {
         ${modeBadge(answer)}
         ${confidenceBadge(answer)}
         ${groundingBadge(answer)}
+        ${evidenceBadge(answer)}
+        ${answer?.contextUsed ? renderBadge('info', '↺', 'Uses prior turns') : ''}
+        ${answer?.scenario?.humidityLabel ? renderBadge('neutral', '', `Humidity: ${answer.scenario.humidityLabel}`) : ''}
       </div>
       <h4 class="ask-answer-headline">${escapeHtml(answer?.headline || 'Answer')}</h4>
       ${answer?.summary ? `<p class="ask-answer-summary">${escapeHtml(answer.summary)}</p>` : ''}
@@ -244,14 +301,17 @@ function renderAnswerCard(answer) {
           ? `<ul class="ask-caveats">${caveats.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`
           : ''
       }
+      ${renderGroundingReport(answer)}
       ${renderTrace(answer?.toolTrace)}
     </article>
   `;
 }
 
-export function createBriefView({ panel, getPickDay, onContextUpdate, onNavigate, trapFocus }) {
+export function createBriefView({ panel, getPickDay, getWeatherMode, onContextUpdate, onNavigate, trapFocus }) {
   const state = {
     pickDay: '',
+    weatherMode: 'demo',
+    sessionId: '',
     status: null,
     data: null,
     loadedAt: null,
@@ -276,6 +336,8 @@ export function createBriefView({ panel, getPickDay, onContextUpdate, onNavigate
             <span class="brief-kicker">AI decision brief</span>
             <span id="brief-mode-badge"></span>
             <span id="brief-grounding-badge"></span>
+            <span id="brief-evidence-badge"></span>
+            <span class="cell-secondary brief-weather" id="brief-weather"></span>
             <span class="cell-secondary brief-updated" id="brief-updated"></span>
           </div>
           <h2 class="brief-headline" id="brief-headline">Reading the pinned snapshot…</h2>
@@ -332,6 +394,8 @@ export function createBriefView({ panel, getPickDay, onContextUpdate, onNavigate
       hero: panel.querySelector('#brief-hero'),
       modeBadge: panel.querySelector('#brief-mode-badge'),
       groundingBadge: panel.querySelector('#brief-grounding-badge'),
+      evidenceBadge: panel.querySelector('#brief-evidence-badge'),
+      weather: panel.querySelector('#brief-weather'),
       updated: panel.querySelector('#brief-updated'),
       headline: panel.querySelector('#brief-headline'),
       summary: panel.querySelector('#brief-summary'),
@@ -414,11 +478,12 @@ export function createBriefView({ panel, getPickDay, onContextUpdate, onNavigate
     }
     if (els.askSubtitle) {
       const limits = state.status?.limits;
+      const weather = state.data?.scenario?.humidityLabel || state.weatherMode;
       els.askSubtitle.textContent = mode === 'live'
-        ? `Live AI · ${state.status?.model || 'model'} · up to ${limits?.toolCalls ?? 6} read-only tool calls per question.`
+        ? `Live AI · ${state.status?.model || 'model'} · up to ${limits?.toolCalls ?? 6} read-only tool calls · humidity basis ${weather}.`
         : mode === 'replay'
-          ? 'Recorded answers from the live agent. The workbench remains fully available.'
-          : 'The deterministic workbench is fully available. Live AI is not configured on this server.';
+          ? `Recorded answers from the live agent · humidity basis ${weather}. The workbench remains fully available.`
+          : `The deterministic workbench is fully available · humidity basis ${weather}. Live AI is not configured on this server.`;
     }
   }
 
@@ -443,6 +508,10 @@ export function createBriefView({ panel, getPickDay, onContextUpdate, onNavigate
     els.headline.textContent = data.headline || 'Monday brief';
     els.summary.textContent = data.summary || '';
     els.groundingBadge.innerHTML = groundingBadge(data);
+    els.evidenceBadge.innerHTML = evidenceBadge(data);
+    els.weather.textContent = data.scenario?.humidityLabel
+      ? `Humidity basis: ${data.scenario.humidityLabel}`
+      : '';
     const context = data.context || {};
     const stamp = state.loadedAt
       ? state.loadedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -479,6 +548,7 @@ export function createBriefView({ panel, getPickDay, onContextUpdate, onNavigate
       ${renderActions(data.actions)}
       ${renderPolicy(data.plans)}
       ${renderNotes(data)}
+      ${renderGroundingReport(data)}
       ${renderTrace(data.toolTrace, { open: false })}
     `;
   }
@@ -549,9 +619,18 @@ export function createBriefView({ panel, getPickDay, onContextUpdate, onNavigate
     renderContent();
   }
 
-  async function load(pickDay) {
+  async function load(pickDay, weatherMode) {
     mount();
-    state.pickDay = pickDay || getPickDay?.() || state.pickDay;
+    const nextPick = pickDay || getPickDay?.() || state.pickDay;
+    const nextWeather = weatherMode || getWeatherMode?.() || state.weatherMode;
+    const contextChanged =
+      (state.pickDay && state.pickDay !== nextPick) || (state.weatherMode && state.weatherMode !== nextWeather);
+    if (contextChanged) {
+      resetSession();
+      state.data = null;
+    }
+    state.pickDay = nextPick;
+    state.weatherMode = nextWeather;
     state.loading = true;
     state.error = null;
     render();
@@ -564,7 +643,7 @@ export function createBriefView({ panel, getPickDay, onContextUpdate, onNavigate
       .catch(() => {});
 
     try {
-      const data = await fetchAgentBrief({ pickDay: state.pickDay });
+      const data = await fetchAgentBrief({ pickDay: state.pickDay, weatherMode: state.weatherMode });
       state.data = data;
       state.loadedAt = new Date();
       if (data.context && typeof onContextUpdate === 'function') {
@@ -624,7 +703,10 @@ export function createBriefView({ panel, getPickDay, onContextUpdate, onNavigate
     els.send.disabled = true;
 
     try {
-      const answer = await askAgent({ question, pickDay: state.pickDay });
+      const answer = await askAgent({
+        question, pickDay: state.pickDay, weatherMode: state.weatherMode, sessionId: state.sessionId,
+      });
+      if (answer.sessionId) state.sessionId = answer.sessionId;
       state.thread[state.thread.length - 1] = { role: 'assistant', answer };
     } catch (error) {
       if (isAbortError(error)) {
@@ -646,11 +728,18 @@ export function createBriefView({ panel, getPickDay, onContextUpdate, onNavigate
     openAsk();
   }
 
+  function resetSession() {
+    state.sessionId = '';
+    state.thread = [];
+    if (state.askOpen) renderThread();
+  }
+
   return {
     mount,
     load,
     openAsk,
     closeAsk,
     focusAsk,
+    resetSession,
   };
 }

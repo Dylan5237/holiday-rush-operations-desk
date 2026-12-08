@@ -254,10 +254,10 @@ export function fetchAgentStatus(channel = 'agent-status') {
   return requestJson('/agent/status', {}, channel);
 }
 
-export function fetchAgentBrief({ pickDay } = {}, channel = 'agent-brief') {
-  return postJson('/agent/brief', { pickDay }, channel);
+export function fetchAgentBrief({ pickDay, weatherMode } = {}, channel = 'agent-brief') {
+  return postJson('/agent/brief', { pickDay, weatherMode }, channel);
 }
 
-export function askAgent({ question, pickDay } = {}, channel = 'agent-ask') {
-  return postJson('/agent/ask', { question, pickDay }, channel);
+export function askAgent({ question, pickDay, weatherMode, sessionId } = {}, channel = 'agent-ask') {
+  return postJson('/agent/ask', { question, pickDay, weatherMode, sessionId }, channel);
 }

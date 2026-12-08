@@ -41,9 +41,9 @@ const PRODUCTION_ERROR_LABELS = {
   processingFailed: 'IRIS processing failed',
 };
 
-export function createHumidityView({ panel, onWeatherUpdate }) {
+export function createHumidityView({ panel, getWeatherMode, onWeatherModeChange, onWeatherUpdate }) {
   const state = {
-    mode: 'recorded', // 'recorded' | 'demo' | 'live'
+    mode: getWeatherMode?.() || 'demo', // 'recorded' | 'demo' | 'live'
     data: null,
     loading: false,
     error: null,
@@ -79,8 +79,8 @@ export function createHumidityView({ panel, onWeatherUpdate }) {
             </div>
             <div class="sim-group">
               <div class="segmented-group" id="humidity-mode-group" role="radiogroup" aria-label="Weather observation source mode">
-                <button type="button" role="radio" class="seg-btn is-active" data-weather-mode="recorded" aria-checked="true" tabindex="0">Recorded Observation</button>
-                <button type="button" role="radio" class="seg-btn" data-weather-mode="demo" aria-checked="false" tabindex="-1">Synthetic Demo Replay</button>
+                <button type="button" role="radio" class="seg-btn" data-weather-mode="recorded" aria-checked="false" tabindex="-1">Recorded Observation</button>
+                <button type="button" role="radio" class="seg-btn is-active" data-weather-mode="demo" aria-checked="true" tabindex="0">Synthetic Demo Replay</button>
                 <button type="button" role="radio" class="seg-btn" data-weather-mode="live" aria-checked="false" tabindex="-1">Live NWS Observation</button>
               </div>
               <button type="button" class="btn btn-secondary btn-sm" id="humidity-refresh-btn">↻ Refresh Status</button>
@@ -113,7 +113,7 @@ export function createHumidityView({ panel, onWeatherUpdate }) {
     els.modeGroup.addEventListener('click', (event) => {
       const btn = event.target.closest('[data-weather-mode]');
       if (!btn) return;
-      load({ mode: btn.getAttribute('data-weather-mode') });
+      load({ mode: btn.getAttribute('data-weather-mode'), notify: true });
     });
 
     els.modeGroup.addEventListener('keydown', (event) => {
@@ -125,7 +125,7 @@ export function createHumidityView({ panel, onWeatherUpdate }) {
         const delta = event.key === 'ArrowRight' ? 1 : -1;
         const next = buttons[(idx + delta + buttons.length) % buttons.length];
         next.focus();
-        load({ mode: next.getAttribute('data-weather-mode') });
+        load({ mode: next.getAttribute('data-weather-mode'), notify: true });
       }
     });
 
@@ -140,15 +140,20 @@ export function createHumidityView({ panel, onWeatherUpdate }) {
       }
       const switchBtn = event.target.closest('[data-switch-weather-mode]');
       if (switchBtn) {
-        load({ mode: switchBtn.getAttribute('data-switch-weather-mode') });
+        load({ mode: switchBtn.getAttribute('data-switch-weather-mode'), notify: true });
       }
     });
   }
 
-  async function load({ mode = state.mode } = {}) {
+  async function load({ mode = state.mode, notify = false } = {}) {
     mount();
-    state.mode = ['recorded', 'demo', 'live'].includes(mode) ? mode : 'recorded';
+    const nextMode = ['recorded', 'demo', 'live'].includes(mode) ? mode : 'recorded';
+    const modeChanged = nextMode !== getWeatherMode?.();
+    state.mode = nextMode;
     syncModeToggle();
+    if (notify && modeChanged && typeof onWeatherModeChange === 'function') {
+      onWeatherModeChange(nextMode);
+    }
 
     state.loading = true;
     state.error = null;

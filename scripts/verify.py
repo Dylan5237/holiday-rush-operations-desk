@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
+import time
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -161,6 +162,7 @@ set result=##class(HolidayRush.WeatherJob).Run("demo") write "RUSH_REPLAY_SECOND
 set rows=##class(%SQL.Statement).%ExecDirect(,"SELECT COUNT(*) AS issueCount FROM SC_Data.Issue WHERE uid LIKE 'HRH-LOC-WARE-001_demo_%'") if rows.%Next() {write "RUSH_ISSUE_COUNT ",rows.%Get("issueCount"),!}
 set rows=##class(%SQL.Statement).%ExecDirect(,"SELECT COUNT(*) AS errors FROM Ens_Util.Log WHERE ConfigName='HolidayRushWeatherPoll' AND Type=2 AND Text LIKE 'HolidayRushWeather|replay|%'") if rows.%Next() {write "RUSH_NATIVE_REPLAY_ERRORS ",rows.%Get("errors"),!}
 set rows=##class(%SQL.Statement).%ExecDirect(,"SELECT quantity FROM SC_Data.ProductInventory WHERE uid = '258f96f8-0007-4008-9ec4-00623a2778ea'") if rows.%Next() {write "RUSH_NATIVE_LOT_QTY ",rows.%Get("quantity"),!}
+write "RUSH_DASHBOARD ",##class(HolidayRush.Install).DashboardEvidence(),!
 halt
 """.lstrip()
     result = subprocess.run(
@@ -181,7 +183,13 @@ halt
     assert records["RUSH_ISSUE_COUNT"] == 1
     assert records["RUSH_NATIVE_REPLAY_ERRORS"] == replay["failures"]
     assert records["RUSH_NATIVE_LOT_QTY"] == 50
-    print("PASS: native SCO KPIs, persistent inspection issue and matching IRIS Production error counts")
+    dashboard = records["RUSH_DASHBOARD"]
+    assert dashboard["exists"] == 1 and dashboard["title"] == "Holiday Rush Warehouse Dashboard", dashboard
+    assert {widget["name"] for widget in dashboard["widgets"]} >= {
+        "supplierOtd", "outdoorHumidity", "supplierCube", "humidityCube",
+    }, dashboard
+    assert dashboard["supplierAxisSize"] >= 1 and dashboard["humidityAxisSize"] >= 1, dashboard
+    print("PASS: native SCO KPIs, dashboard, cube queries, persistent inspection issue and Production error counts")
 
 
 def post_json(origin, route, body, code=200, timeout=120):
@@ -200,25 +208,95 @@ def post_json(origin, route, body, code=200, timeout=120):
         return json.load(error)
 
 
+def ask_json(origin, body):
+    last = None
+    for attempt in range(2):
+        try:
+            return post_json(origin, "/agent/ask", body)
+        except AssertionError as error:
+            last = error
+            message = str(error)
+            if "AI_INVALID_ANSWER" not in message and "AI_PROVIDER_ERROR" not in message:
+                raise
+            if attempt == 0:
+                time.sleep(2.2)
+    raise last
+
+
 def verify_agent(origin):
     with urlopen(origin.rstrip("/") + "/api/holiday-rush/agent/status", timeout=30) as response:
         status = json.load(response)
     assert status["mode"] in {"live", "replay", "disabled"}, status
-    assert status["limits"] == {"questionChars": 500, "toolCalls": 6, "rounds": 4}, status
-    brief = post_json(origin, "/agent/brief", {"pickDay": "2026-12-14"})
-    assert brief["mode"] in {"live", "deterministic"}, brief
-    assert brief["headline"] and brief["summary"] and isinstance(brief["actions"], list), brief
-    plans = brief.get("plans") or {}
-    assert {"promise", "smaller", "maximum"} <= set(plans.get("plans") or {}), plans
-    assert brief.get("toolTrace"), brief
-    answer = post_json(origin, "/agent/ask", {"question": "Which supplier should we chase first?", "pickDay": "2026-12-14"})
+    limits = status["limits"]
+    assert (limits.get("questionChars"), limits.get("toolCalls"), limits.get("rounds")) == (500, 6, 4), status
+    assert limits.get("sessionTurns") == 4 and limits.get("sessionMinutes") == 30, status
+    assert status.get("weatherModes") == ["demo", "recorded", "live"], status
+
+    demo = post_json(origin, "/agent/brief", {"pickDay": "2026-12-14", "weatherMode": "demo"})
+    recorded = post_json(origin, "/agent/brief", {"pickDay": "2026-12-14", "weatherMode": "recorded"})
+    for brief, mode in ((demo, "demo"), (recorded, "recorded")):
+        assert brief["mode"] in {"live", "deterministic"}, brief
+        assert brief["headline"] and brief["summary"] and isinstance(brief["actions"], list), brief
+        assert brief["scenario"]["weatherMode"] == mode, brief
+        assert brief["humidity"]["weatherContext"]["mode"] == mode, brief
+        assert brief.get("toolTrace"), brief
+        plans = brief.get("plans") or {}
+        assert {"promise", "smaller", "maximum"} <= set(plans.get("plans") or {}), plans
+    assert demo["humidity"]["state"] in {"high", "awaitingSecondObservation"}, demo
+    assert recorded["humidity"]["state"] in {"high", "awaitingSecondObservation", "belowThreshold", "stale", "missing"}, recorded
+
+    answer = ask_json(origin, {
+        "question": "Which supplier should we chase first?", "pickDay": "2026-12-14", "weatherMode": "demo",
+    })
     assert answer["mode"] in {"live", "replay", "disabled"}, answer
     assert answer["headline"] and answer["summary"], answer
+    assert answer["scenario"]["weatherMode"] == "demo", answer
     if answer["mode"] == "live":
         assert answer.get("toolTrace"), answer
         assert answer.get("grounding") in {"full", "partial"}, answer
+        assert answer.get("groundingReport", {}).get("checked", 0) > 0, answer
+
+    if status["mode"] == "live":
+        first = ask_json(origin, {
+            "question": "Can 1 unit of Candy Canes on the earliest blocked order's shipment line clear that order?",
+            "pickDay": "2026-12-14", "weatherMode": "demo",
+        })
+        assert first["mode"] == "live" and first.get("sessionId"), first
+        assert first.get("contextUsed") is False, first
+        session_id = first["sessionId"]
+        time.sleep(2.2)
+        second = ask_json(origin, {
+            "question": "What about 2 units instead?", "pickDay": "2026-12-14",
+            "weatherMode": "demo", "sessionId": session_id,
+        })
+        assert second["mode"] == "live", second
+        assert second.get("sessionId") == session_id and second.get("turn") == 2, second
+        assert second.get("contextUsed") is True, second
+        assert second.get("groundingReport", {}).get("failedClaims") == [], second
+        receipts = [
+            call for call in second.get("toolTrace", [])
+            if call.get("name") == "simulate_receipt" and call.get("executed")
+        ]
+        first_receipts = [
+            call for call in first.get("toolTrace", [])
+            if call.get("name") == "simulate_receipt" and call.get("executed")
+        ]
+        assert receipts, second
+        if first_receipts:
+            prior = first_receipts[-1].get("arguments", {})
+            follow = receipts[-1].get("arguments", {})
+            assert follow.get("shipmentLineId") == prior.get("shipmentLineId"), (prior, follow)
+            assert follow.get("orderId") == prior.get("orderId"), (prior, follow)
+            assert int(follow.get("extraQty", 0)) == 2, follow
+        time.sleep(2.2)
+        isolated = ask_json(origin, {
+            "question": "What about 2 units instead?", "pickDay": "2026-12-14", "weatherMode": "demo",
+        })
+        assert isolated.get("contextUsed") is False, isolated
+
     assert post_json(origin, "/agent/ask", {"question": ""}, code=400)["error"]["code"] == "INVALID_QUESTION"
-    print("PASS: AI agent status, brief, tool-calling answer and input validation")
+    assert post_json(origin, "/agent/ask", {"question": "x", "weatherMode": "bad"}, code=400)["error"]["code"] == "INVALID_WEATHER_MODE"
+    print("PASS: AI agent status, weather-labelled briefs, tool-calling answer, bounded multi-turn context, cross-session isolation and input validation")
 
 
 if __name__ == "__main__":

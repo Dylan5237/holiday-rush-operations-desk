@@ -187,9 +187,9 @@ def _brief_facts_text(compact):
     plans = compact.get("plans") or {}
     for key, value in (plans.get("plans") or {}).items():
         lines.append(
-            f"Policy {key}: {value.get('ready')} ready, net ready change {value.get('deltaReady')}, "
-            f"entered {value.get('entered')} (entered is not added ready), displaced "
-            f"{value.get('displaced')}, overdue displaced {value.get('overdueDisplaced')}, "
+            f"Policy {key}: {value.get('ready')} ready; adds {value.get('deltaReady')} ready "
+            f"(deltaReady {value.get('deltaReady')}); displaces {value.get('displaced')}; "
+            f"overdue displaced {value.get('overdueDisplaced')}; "
             f"earliest displaced {value.get('earliestDisplaced')}."
         )
     humidity = compact.get("humidity") or {}
@@ -209,6 +209,8 @@ def _brief_facts_text(compact):
 BRIEF_PROMPT = """Produce the Monday-morning brief for Sam. The FACTS below were computed by the deterministic engine; do not change a number. Pick the three most important actions, explain the trade-off when a count-first policy would displace overdue promises, and separate confirmed signals from advisory ones. Keep the summary under 220 words. Do not use markdown fences.
 
 Evidence rules: copy record IDs exactly as they appear in FACTS; never shorten a UUID or invent an alias. If the humidity issue is none, do not cite an issue record; cite an exposed item or omit evidence for that advisory action.
+
+Policy rule: when saying how many ready orders a policy adds, use only that plan's "adds N ready (deltaReady N)" value. Never use entered, displaced or overdue counts as the ready gain.
 
 Return exactly this JSON object and no other keys:
 {
@@ -573,7 +575,7 @@ def _claims(texts, fields, ranks, current_fields=None):
     for text in texts:
         scan = ID_FRAGMENT_RE.sub(" ", text)
         for match in re.finditer(
-            r"(?:adds?|adding|gains?|improves?|increases?)\s+(\d[\d,]*\d|\d)\s+(?:more\s+)?ready\b",
+            r"(?:adds?|adding|gains?|improves?|increases?)\s+(?:(?:only|just|about|roughly|nearly|approximately|another)\s+)?(\d[\d,]*\d|\d)\s+(?:more\s+)?ready\b",
             text, re.I,
         ):
             claims.append(_claim("readyDelta", match.group(1), fields, ranks, text))
@@ -584,7 +586,7 @@ def _claims(texts, fields, ranks, current_fields=None):
             scan, re.I,
         ):
             prefix = scan[max(0, match.start() - 24):match.start()]
-            if re.search(r"(?:adds?|adding|gains?|improves?|increases?|[+-]|rank)\s*$", prefix, re.I):
+            if re.search(r"(?:adds?|adding|gains?|improves?|increases?)\s+(?:(?:only|just|about|roughly|nearly|approximately|another)\s+)?$|[+-]\s*$|rank\s*$", prefix, re.I):
                 continue
             claims.append(_claim(match.group(2).lower(), match.group(1), fields, ranks, text))
         for match in re.finditer(

@@ -57,4 +57,4 @@ The code and application deadline is December 20, 2026 at 11:59 p.m. Eastern, or
 
 ## Bonus claims
 
-The [Bonus Table](../README.md#bonus-table) currently marks eight claims: Build Your Own Dataset, Embedded Python, Docker, Online Demo, Community Idea, Video, First Article and Second Article. The IPM, BI, bug and survey rows remain open until their evidence is complete. [Official bonus requirements](https://community.intersystems.com/post/technology-bonuses-intersystems-programming-contest-holiday-rush-supply-chain)
+The [Bonus Table](../README.md#bonus-table) currently marks nine claims: Build Your Own Dataset, Embedded Python, Docker, Online Demo, Community Idea, Video, First Article, Second Article and IPM Package Deployment. The 0.3.0 archive was installed in a clean SCO container and passed the `--agent` verifier. The BI, bug and survey rows remain open until their evidence is complete. [Official bonus requirements](https://community.intersystems.com/post/technology-bonuses-intersystems-programming-contest-holiday-rush-supply-chain)

@@ -12,7 +12,7 @@ Verified on December 8, 2026:
 | Public source and video | `v0.3.0` is tagged on `main`. The GitHub release carries the narrated AI walkthrough, its SRT and `holiday-rush-sco-0.3.0.tgz`. The public demo already runs the 0.3.0 code. |
 | Local candidate | The README install path passed in an isolated Compose project with a new SCO data volume. Native verification checked the KPIs, the persisted inspection issue and the unchanged lot quantity. The `--agent` verifier also passed against local SCO and the official CSVs. |
 | Public demo | Live at `https://43.139.159.100/holiday-rush/`. The AI Briefing and Ask the desk run against the public SCO snapshot with a server-side key, per-client rate limits and a 60-second proxy timeout. `GET` remains the only method outside `/agent/`. |
-| IPM registry | `holiday-rush-sco` 0.2.0 is in the public registry. The 0.3.0 archive adds the agent runtime, policy plans and replay data; registry publication follows the Open Exchange approval. Before marking the IPM bonus, install the new package in a clean SCO container and retain the verification output. |
+| IPM registry | `holiday-rush-sco` 0.3.0 is in the public registry. A clean SCO container installed it with `zpm "install holiday-rush-sco"`, loaded 30,938 rows, and passed the `--agent` verifier. |
 | Demo HTTPS | The certificate served on December 8 expires on December 12, 2026 at 07:03 UTC. The certbot renewal timer is active. Recheck the certificate on December 10-11 and during the voting period. |
 
 ## Listing fields

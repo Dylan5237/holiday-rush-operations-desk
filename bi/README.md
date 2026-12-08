@@ -14,3 +14,16 @@ To verify the refresh query without opening Desktop, run the following with the 
 ```powershell
 ./bi/verify-power-query.ps1 -PqTestPath 'C:\path\to\PQTest.exe'
 ```
+
+## Desktop verification
+
+Verified on December 9, 2026 with Power BI Desktop `2.160.1233.0` (Microsoft Store) against the SCO-backed workbench at `http://127.0.0.1:58174`:
+
+- Opened `Supplier Follow-up.pbip`, refreshed from the REST endpoint, and accepted the privacy-level prompt for the local origin. The report loaded the shipment rows without an account or API key.
+- Supplier **Golden Oven Bakery**, date basis **PO request**: the chart fraction was `0.636986301369863` (186/292 = 63.7%).
+- Supplier **Golden Oven Bakery**, date basis **Supplier commitment**: the chart fraction was `0.565068493150685` (165/292 = 56.5%).
+- Supplier **Ribbon & Box Packaging**, date basis **Supplier commitment**, outcome **Overdue in transit**: the detail table showed shipment `190f9f52-8de6-4678-932d-a945ba701d12-20` with ETA `2026-12-10` and an empty Delivered value.
+
+![Power BI Desktop: Golden Oven Bakery filtered to Supplier commitment; the chart shows the 56.5% on-time share and the shipment detail table renders below](../docs/screenshot-powerbi.png)
+
+The refresh and filter checks are read-only. The report did not write to SCO.

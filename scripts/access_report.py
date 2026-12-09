@@ -65,6 +65,8 @@ def summarize_log(path, since, salt):
                 continue
             ua = match.group("ua")
             path = urlsplit(match.group("path")).path
+            if not path.startswith("/holiday-rush"):
+                continue
             kind = classify(path, ua, match.group("ip"))
             visitor = hashlib.sha256(f"{salt}|{match.group('ip')}|{ua}".encode()).hexdigest()[:16]
             rows.append({
@@ -96,6 +98,7 @@ def read_metrics(path, since):
         "avgLatencyMs": None, "avgModelMs": None, "groundingPartial": 0,
         "failedClaims": 0, "unknownGrounding": 0, "toolCalls": 0,
         "weatherModes": {}, "contextTurns": 0, "errorCodes": {},
+        "validationErrors": 0, "serviceErrors": 0,
     }
     if not path or not Path(path).exists():
         return result
@@ -128,6 +131,10 @@ def read_metrics(path, since):
             model_times.append(int(row["model_ms"]))
         if row["error_code"]:
             result["errorCodes"][row["error_code"]] = result["errorCodes"].get(row["error_code"], 0) + 1
+            if str(row["error_code"]).startswith("INVALID_"):
+                result["validationErrors"] += 1
+            else:
+                result["serviceErrors"] += 1
     if latencies:
         ordered = sorted(latencies)
         result["avgLatencyMs"] = round(sum(ordered) / len(ordered))
@@ -183,7 +190,10 @@ def markdown(report):
         f"| Internal/test requests excluded | {report['classification'].get('internal', 0)} |",
         f"| Health checks excluded | {report['classification'].get('health', 0)} |",
         f"| AI requests | {ai['requests']} ({ai['ok']} ok / {ai['errors']} error) |",
+        f"| AI validation errors | {ai['validationErrors']} (intentional input checks) |",
+        f"| AI service errors | {ai['serviceErrors']} |",
         f"| AI modes | {ai['by_mode']} |",
+        f"| AI error codes | {ai['errorCodes']} |",
         f"| Tokens | {ai['tokens']} |",
         f"| Avg AI latency | {ai['avgLatencyMs']} ms (model {ai['avgModelMs']} ms) |",
         f"| Grounding partial | {ai['groundingPartial']} |",

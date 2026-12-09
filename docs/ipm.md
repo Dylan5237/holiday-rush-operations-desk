@@ -11,7 +11,7 @@ zpm "install holiday-rush-sco"
 zpm "list holiday-rush-sco"
 ```
 
-`zpm "list"` should report `holiday-rush-sco 0.4.1` after the registry release is approved. The current public registry version is 0.4.0. The package installs the IRIS REST classes, Embedded Python rules, the read-only AI agent runtime, supplier and humidity analytics, the weather Production service and the synthetic replay. It does not load the CrunchCo dataset; continue with the native initialization below.
+`zpm "list"` should report `holiday-rush-sco 0.4.1`. The package installs the IRIS REST classes, Embedded Python rules, the read-only AI agent runtime, supplier and humidity analytics, the weather Production service and the synthetic replay. It does not load the CrunchCo dataset; continue with the native initialization below.
 
 ## Load the source or archive locally
 
@@ -62,7 +62,7 @@ The import reports 30,938 rows with no mismatches. With the local SCO web gatewa
 python -m scripts.verify http://127.0.0.1:58173 --source sco --require-issue
 ```
 
-A complete registry check is: `zpm "install holiday-rush-sco"`, `zpm "list holiday-rush-sco"` reports 0.4.1, the initialization methods above return OK, and the verifier prints its PASS lines. The 0.3.0 and 0.4.0 registry installs were verified this way; repeat for 0.4.1 after approval.
+A complete registry check is: `zpm "install holiday-rush-sco"`, `zpm "list holiday-rush-sco"` reports 0.4.1, the initialization methods above return OK, and the verifier prints its PASS lines. The 0.3.0, 0.4.0 and 0.4.1 registry installs were verified this way.
 
 ## Build the archive
 

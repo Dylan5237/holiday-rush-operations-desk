@@ -31,7 +31,7 @@ python -m scripts.access_report \
   --hours 72
 ```
 
-The Markdown report separates page views, salted unique visitors, 30-minute sessions, excluded bots/health/internal requests, AI modes, token use, average latency, grounding partials and HTTP 5xx. Use `--json` for the machine-readable form.
+The Markdown report separates page views, salted unique visitors, 30-minute sessions, excluded bots/health/internal requests, AI modes, token use, average latency, grounding partials and HTTP 5xx. Only paths under `/holiday-rush` are counted, so probes against unrelated nginx locations do not appear as demo failures. Validation errors such as `INVALID_QUESTION` are reported separately from service errors, because the verifier sends them intentionally. Use `--json` for the machine-readable form.
 
 ## Privacy and scope
 

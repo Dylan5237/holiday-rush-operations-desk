@@ -41,3 +41,17 @@ IPM registry install: `zpm "install holiday-rush-sco"` in a fresh SCO container 
 2. Complete the contest survey as the account owner; prepared answers are in `.local/artifacts/contest-survey-entry.md`.
 3. Renew/verify the short-lived TLS certificate again before December 15.
 4. No SCO bug report was filed: no reproducible product defect survived review; the bug claim stays unmarked.
+
+## 0.4.1 patch addendum (2026-12-09)
+
+The frozen contract remains unchanged. 0.4.1 fixes the two independent blind-test defects and adds the lightweight reporting requested for the public demo.
+
+| Change | Evidence |
+| --- | --- |
+| Cross-year receipt dates | A yearless month/day is resolved to the next occurrence on or after the pick day; an explicit year is preserved. With pick day 2026-12-14, “January 14” applies 2027-01-14 and the applied dates appear in `dateResolution`, the tool trace and the answer assumptions. `tests/test_date_resolution.py` covers 7 parser cases plus an agent integration case asserting `2027-01-14` in the trace. |
+| Scenario-strict replay | Every recorded entry stores `pickDay` and `weatherMode`; a replay is served only for an exact match. `data/agent-replay.json` was regenerated with 5 demo and 5 recorded answers, all `quality 4/4`, using the current supplier unions, policy plans and humidity scenario. `tests/test_agent_safety.py` asserts that a wrong pick day or weather mode is refused. |
+| Grounding refinements | Time-of-day tokens, item-scoped blocked counts, “unlocks N blocked orders”, multi-plan no-displacement ambiguity and “adds exactly N ready” are handled without false failures. |
+| Access and AI metrics | `agent_metric` records route/mode/latency/tokens/tool calls/grounding without question text or IP; `scripts/access_report.py` separates page/agent/API/health/bot traffic, salted visitors and 30-minute sessions. The report counts only `/holiday-rush` paths and separates intentional `INVALID_*` validation errors from service errors. See [analytics.md](analytics.md). |
+
+Verification: 19 unit tests pass; local `--source sco --native --agent` PASS; public verifier through nginx PASS; clean SCO container installed registry 0.4.1, loaded 30,938 rows and passed `--agent`; fresh-browser first visit loaded the live brief in 4.6 s. Open Exchange and the IPM registry both serve 0.4.1. No feature scope was added.
+

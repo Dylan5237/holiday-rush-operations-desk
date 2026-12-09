@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://github.com/Dylan5237/holiday-rush-operations-desk/raw/main/docs/logo.png" width="112" alt="Holiday Rush Operations Desk icon">
+  <img src="https://github.com/Dylan5237/holiday-rush-operations-desk/raw/main/docs/logo-badge.png" width="112" alt="Holiday Rush Operations Desk icon">
 </p>
 
 # Holiday Rush Operations Desk
@@ -7,6 +7,12 @@
 **TL;DR** — Holiday Rush Operations Desk helps Sam decide which orders to pack or pause after a batch hold, and which overdue shipment to chase. The default **AI Briefing** turns the pinned SCO snapshot into a Monday-morning decision brief; **Ask the desk** plans over read-only tools while the deterministic engine computes every number. Read-only SCO simulations show which orders switch lots, become ready or leave the ready queue. Try the [SCO-backed online demo](https://43.139.159.100/holiday-rush/), watch the [application walkthrough on YouTube](https://www.youtube.com/watch?v=LfanntUNMYc) or follow [the local setup](#run-locally-with-sco).
 
 ![AI Briefing: live model headline, metrics, chase actions and policy comparison over the pinned SCO snapshot](https://github.com/Dylan5237/holiday-rush-operations-desk/raw/main/docs/screenshot-brief.png)
+
+## Demo
+
+[![Watch the demo — Holiday Rush Operations Desk](https://github.com/Dylan5237/holiday-rush-operations-desk/raw/main/docs/video-thumbnail.jpg)](https://www.youtube.com/watch?v=LfanntUNMYc)
+
+A 3:49 walkthrough: Sam's Monday morning with 140 gift-basket orders, the AI Briefing and its order-ID unions, the supplier question with its verified record chips and read-only tool trace, a follow-up that resolves "January 14" to 2027, Protected Promise Optimization, the advisory humidity signal with its native SCO inspection issue, and the grounding and native evidence chain behind the answer.
 
 ## AI decision layer
 
@@ -154,7 +160,7 @@ Offline development runs the same allocation, KPI calculation, selection and API
 | Complete the Survey | | |
 | First Article on Developer Community | [From Data to Decisions: An AI-Native Supply Chain Operations Desk on InterSystems SCO](https://community.intersystems.com/post/data-decisions-ai-native-supply-chain-operations-desk-intersystems-sco). Published December 8, 2026; retitled and updated December 9, 2026. | + |
 | Second Article on Developer Community | [Beyond Q&A: Building a Tool-Calling Supply Chain Decision Agent on InterSystems SCO](https://community.intersystems.com/post/beyond-qa-building-tool-calling-supply-chain-decision-agent-intersystems-sco). Published December 9, 2026 as an independent technical article. The earlier Chinese translation of the first article remains at [node 591493](https://cn.community.intersystems.com/node/591493). | + |
-| Video | [Application walkthrough](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/download/v0.4.1/Holiday-Rush-AI-Walkthrough.mp4). See the live AI brief, a tool-calling answer, and the read-only SCO workbench. | + |
+| Video | [Application walkthrough on YouTube](https://www.youtube.com/watch?v=LfanntUNMYc) (3:49, English captions). See the live AI brief, a tool-calling answer, and the read-only SCO workbench. | + |
 
 ## License
 

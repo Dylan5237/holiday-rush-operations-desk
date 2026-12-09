@@ -5,7 +5,8 @@ and policy engines. The agent never sees SQL or a writable operation.
 """
 
 from collections import Counter, defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+import re
 
 from .data import SNAPSHOT, RequestError, units
 from .metrics import warehouse_overview
@@ -46,6 +47,79 @@ def _date(value, name):
         raise RequestError("INVALID_DATE", f"{name} must be YYYY-MM-DD") from error
 
 
+MONTH_NAMES = {
+    1: ("january", "jan"), 2: ("february", "feb"), 3: ("march", "mar"),
+    4: ("april", "apr"), 5: ("may",), 6: ("june", "jun"), 7: ("july", "jul"),
+    8: ("august", "aug"), 9: ("september", "sep", "sept"), 10: ("october", "oct"),
+    11: ("november", "nov"), 12: ("december", "dec"),
+}
+
+
+def _parse_receipt_date(value, pick_day):
+    text = str(value or "").strip()
+    if not text:
+        return None, False
+    try:
+        return date.fromisoformat(text), True
+    except ValueError:
+        pass
+    for fmt in ("%B %d, %Y", "%b %d, %Y", "%B %d %Y", "%b %d %Y", "%m/%d/%Y", "%m-%d-%Y"):
+        try:
+            return datetime.strptime(text, fmt).date(), True
+        except ValueError:
+            continue
+    for fmt in ("%B %d", "%b %d", "%m/%d", "%m-%d"):
+        try:
+            parsed = datetime.strptime(text, fmt)
+            return parsed.date().replace(year=pick_day.year), False
+        except ValueError:
+            continue
+    raise RequestError("INVALID_DATE", f"expirationDate or availableDate must be a date; got {text}")
+
+
+def _explicit_date_year(question, month, day):
+    names = "|".join(MONTH_NAMES.get(month, ()))
+    patterns = (
+        rf"\b(?:{names})\s+0?{day}(?:st|nd|rd|th)?,?\s+(\d{{4}})\b",
+        rf"\b0?{month}/0?{day}/(\d{{4}})\b",
+        rf"\b0?{month}-0?{day}-(\d{{4}})\b",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, str(question or ""), re.I)
+        if match:
+            return int(match.group(1))
+    return None
+
+
+def _yearless_date_mention(question, month, day):
+    names = "|".join(MONTH_NAMES.get(month, ()))
+    return bool(
+        re.search(rf"\b(?:{names})\s+0?{day}(?:st|nd|rd|th)?\b", str(question or ""), re.I)
+        or re.search(rf"\b0?{month}/0?{day}\b", str(question or ""), re.I)
+    )
+
+
+def _resolve_receipt_date(value, name, pick_day, question=""):
+    """Resolve a receipt date, rolling a yearless month/day to the next occurrence."""
+    parsed, has_year = _parse_receipt_date(value, pick_day)
+    if parsed is None:
+        return None, None
+    explicit = _explicit_date_year(question, parsed.month, parsed.day)
+    note = None
+    if not has_year and explicit:
+        parsed = parsed.replace(year=explicit)
+    elif parsed < pick_day and (
+        not has_year or (explicit is None and _yearless_date_mention(question, parsed.month, parsed.day))
+    ):
+        while parsed < pick_day:
+            parsed = parsed.replace(year=parsed.year + 1)
+        note = (
+            f"{name} {value!s} was resolved to {parsed.isoformat()} because no year was stated "
+            f"for that month/day; it is the next occurrence on or after pick day {pick_day.isoformat()}."
+        )
+    return parsed, note
+
+
 def _int(value, name, default=None):
     if value in (None, ""):
         if default is not None:
@@ -77,6 +151,7 @@ class DeskTools:
         self.api = api
         self.max_plans = load_maximum_plans()
         self._dispatch = {}
+        self.question = ""
 
     def dispatch(self, pick_day=None):
         key = pick_day or None
@@ -147,9 +222,16 @@ class DeskTools:
 
     def tool_simulate_receipt(self, orderId, shipmentLineId, sku, extraQty, availableDate, expirationDate,
                               compareToExtra=0, pickDay=None):
-        d = self.dispatch(_date(pickDay, "pickDay"))
-        receipt = d.receipt(orderId, shipmentLineId, sku, _date(availableDate, "availableDate"),
-                            _date(expirationDate, "expirationDate"))
+        pick = _date(pickDay, "pickDay")
+        d = self.dispatch(pick)
+        available, available_note = _resolve_receipt_date(
+            availableDate, "availableDate", pick or date.today(), self.question
+        )
+        expiration, expiration_note = _resolve_receipt_date(
+            expirationDate, "expirationDate", pick or date.today(), self.question
+        )
+        receipt = d.receipt(orderId, shipmentLineId, sku, available, expiration)
+        date_resolution = [note for note in (available_note, expiration_note) if note]
         quantity = _int(extraQty, "extraQty")
         comparison_quantity = _int(compareToExtra, "compareToExtra", 0)
         result = d.simulate(orderId, receipt, quantity, comparison_quantity)
@@ -175,7 +257,13 @@ class DeskTools:
                 "quantity": line_quantity,
                 "receivedQty": quantity,
                 "remainingQty": max(line_quantity - quantity, 0) if line_quantity is not None else None,
-                "availableDate": availableDate, "expirationDate": expirationDate,
+                "availableDate": available.isoformat() if available else None,
+                "expirationDate": expiration.isoformat() if expiration else None,
+            },
+            "dateResolution": date_resolution,
+            "resolvedArguments": {
+                "availableDate": available.isoformat() if available else None,
+                "expirationDate": expiration.isoformat() if expiration else None,
             },
             "enteredOrders": [_order_stub(row) for row in result["enteredOrders"][:8]],
             "displacedOrders": [
@@ -193,6 +281,7 @@ class DeskTools:
                 f"{summary['simulatedReady']}; entered {summary['enteredCount']}, displaced "
                 f"{summary['displacedCount']}; target ready={target['ready']}, "
                 f"minimum qualified={target['minimumQualifiedQty']}."
+                + (f" Date resolution: {'; '.join(date_resolution)}" if date_resolution else "")
             ),
             "evidence": [
                 _evidence("order", orderId, f"Target order {orderId[:8]}"),
@@ -201,9 +290,16 @@ class DeskTools:
         }
 
     def tool_minimum_receipt(self, orderId, shipmentLineId, sku, availableDate, expirationDate, pickDay=None):
-        d = self.dispatch(_date(pickDay, "pickDay"))
-        receipt = d.receipt(orderId, shipmentLineId, sku, _date(availableDate, "availableDate"),
-                            _date(expirationDate, "expirationDate"))
+        pick = _date(pickDay, "pickDay")
+        d = self.dispatch(pick)
+        available, available_note = _resolve_receipt_date(
+            availableDate, "availableDate", pick or date.today(), self.question
+        )
+        expiration, expiration_note = _resolve_receipt_date(
+            expirationDate, "expirationDate", pick or date.today(), self.question
+        )
+        receipt = d.receipt(orderId, shipmentLineId, sku, available, expiration)
+        date_resolution = [note for note in (available_note, expiration_note) if note]
         target = d.target(orderId, receipt, d.baseline, d.baseline_shortages)
         return {
             "ok": True, "context": d.context(), "target": {
@@ -214,7 +310,13 @@ class DeskTools:
             "_summary": (
                 f"Minimum qualified receipt for order {orderId}: {target['minimumQualifiedQty']} "
                 f"({target['reason'] or 'found by increasing the receipt quantity'})."
+                + (f" Date resolution: {date_resolution[0]}" if date_resolution else "")
             ),
+            "dateResolution": date_resolution,
+            "resolvedArguments": {
+                "availableDate": available.isoformat() if available else None,
+                "expirationDate": expiration.isoformat() if expiration else None,
+            },
             "evidence": [_evidence("order", orderId, f"Target order {orderId[:8]}")],
         }
 
@@ -427,6 +529,7 @@ class DeskTools:
         total_quantity = sum(row["quantity"] for row in priorities)
         return {
             "ok": True, "context": d.context(),
+            "ready": len(d.baseline), "blocked": len(d.ids) - len(d.baseline),
             "totalQuantity": total_quantity,
             "counting": "Supplier rows use order-ID unions; line counts are not additive. jointUnlockableOrders is a separate joint-arrival simulation.",
             "priorities": priorities[:max(1, min(int(limit), 10))],
@@ -493,7 +596,7 @@ class DeskTools:
             ),
             "evidence": (
                 ([_evidence("issue", view["issueId"], "SCO inspection issue")] if view["issueId"] else [])
-                + [_evidence("item", item["itemId"], item["itemName"]) for item in items[:3]]
+                + [_evidence("item", item["itemId"], item["itemName"]) for item in items]
             ),
         }
 

@@ -1,5 +1,6 @@
 import json
 import re
+import time
 from datetime import date
 from functools import lru_cache
 from http import HTTPStatus
@@ -125,16 +126,25 @@ class Api:
         raise RequestError("NOT_FOUND", "Endpoint was not found", 404)
 
     def post(self, route, body, client=None):
-        if route == "/agent/ask":
-            return self.agent_service().ask(
-                body.get("question"), body.get("pickDay"), client,
-                session_id=body.get("sessionId"), weather_mode=body.get("weatherMode", "demo"),
-            )
-        if route == "/agent/brief":
-            return self.agent_service().brief(
-                body.get("pickDay"), client, weather_mode=body.get("weatherMode", "demo"),
-            )
-        raise RequestError("NOT_FOUND", "Endpoint was not found", 404)
+        started = time.perf_counter()
+        service = self.agent_service()
+        try:
+            if route == "/agent/ask":
+                result = service.ask(
+                    body.get("question"), body.get("pickDay"), client,
+                    session_id=body.get("sessionId"), weather_mode=body.get("weatherMode", "demo"),
+                )
+            elif route == "/agent/brief":
+                result = service.brief(
+                    body.get("pickDay"), client, weather_mode=body.get("weatherMode", "demo"),
+                )
+            else:
+                raise RequestError("NOT_FOUND", "Endpoint was not found", 404)
+        except RequestError as error:
+            service.record_metric(route, None, (time.perf_counter() - started) * 1000, error.code, body)
+            raise
+        service.record_metric(route, result, (time.perf_counter() - started) * 1000, request=body)
+        return result
 
     def response(self, route, raw_query):
         if route.startswith(PREFIX + "/"):

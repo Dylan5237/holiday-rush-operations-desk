@@ -65,14 +65,14 @@ TOOL_SCHEMAS = [
     }, ("orderId",)),
     _schema("simulate_receipt", "Read-only receipt scenario: add a qualified quantity to one inbound shipment line and compare two quantities.", {
         "orderId": {"type": "string"}, "shipmentLineId": {"type": "string"}, "sku": {"type": "string"},
-        "extraQty": {"type": "integer", "minimum": 0}, "availableDate": {"type": "string", "description": "YYYY-MM-DD"},
-        "expirationDate": {"type": "string", "description": "YYYY-MM-DD"},
+        "extraQty": {"type": "integer", "minimum": 0}, "availableDate": {"type": "string", "description": "Date; use YYYY-MM-DD. A month/day without a year is resolved to the next occurrence on or after pickDay and reported in dateResolution."},
+        "expirationDate": {"type": "string", "description": "Expiry date; use YYYY-MM-DD. A month/day without a year is resolved to the next occurrence on or after pickDay and reported in dateResolution."},
         "compareToExtra": {"type": "integer", "minimum": 0, "description": "Optional previous quantity; default 0."},
         "pickDay": {"type": "string"},
     }, ("orderId", "shipmentLineId", "sku", "extraQty", "availableDate", "expirationDate")),
     _schema("minimum_receipt", "Smallest qualified receipt for a target order under stated date assumptions.", {
         "orderId": {"type": "string"}, "shipmentLineId": {"type": "string"}, "sku": {"type": "string"},
-        "availableDate": {"type": "string"}, "expirationDate": {"type": "string"}, "pickDay": {"type": "string"},
+        "availableDate": {"type": "string", "description": "Date; month/day without a year resolves to the next occurrence on or after pickDay."}, "expirationDate": {"type": "string", "description": "Expiry date; month/day without a year resolves to the next occurrence on or after pickDay."}, "pickDay": {"type": "string"},
     }, ("orderId", "shipmentLineId", "sku", "availableDate", "expirationDate")),
     _schema("simulate_lot_hold", "Read-only lot hold: remove one eligible lot and report blocked, reassigned and newly ready orders. Native stock is unchanged.", {
         "lotId": {"type": "string", "description": "Warehouse inventory lot ID."}, "pickDay": {"type": "string"},
@@ -128,6 +128,7 @@ Rules:
 - Keep the answer concise and business-ready. No markdown fences; return a single JSON object.
 - Output limits: summary at most 120 words; at most 3 actions, 4 metrics, 3 assumptions and 3 caveats; each action detail at most 2 sentences.
 - "Entered" is not "added ready". The net ready change is deltaReady (ready minus the promise-date baseline). Use deltaReady when saying how many ready orders a policy adds; keep entered, displaced and overdue displaced separate.
+- If a month/day has no year, resolve it to the next occurrence on or after the pick day and state the resolved date. Never treat a future month/day as a past date; use dateResolution from the tool result when present.
 
 Return exactly this JSON shape:
 {
@@ -474,6 +475,7 @@ def _align_evidence(answer, known):
 
 NUMBER_RE = re.compile(r"(?<![A-Za-z0-9-])\d[\d,]*(?:\.\d+)?%?(?![A-Za-z0-9-])")
 DATE_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+TIME_RE = re.compile(r"\b\d{1,2}:\d{2}(?::\d{2})?\b")
 UUID_RE = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.I)
 ID_FRAGMENT_RE = re.compile(r"\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{8,}\b", re.I)
 DERIVED_FIELDS = ("shortfall", "netChange", "rate", "remainingQty", "receivedQty")
@@ -508,6 +510,7 @@ def _text_numbers(text):
     cleaned = UUID_RE.sub(" ", str(text or ""))
     cleaned = ID_FRAGMENT_RE.sub(" ", cleaned)
     cleaned = DATE_RE.sub(" ", cleaned)
+    cleaned = TIME_RE.sub(" ", cleaned)
     return [_norm_number(match) for match in NUMBER_RE.findall(cleaned)]
 
 
@@ -575,7 +578,7 @@ def _claims(texts, fields, ranks, current_fields=None):
     for text in texts:
         scan = ID_FRAGMENT_RE.sub(" ", text)
         for match in re.finditer(
-            r"(?:adds?|adding|gains?|improves?|increases?)\s+(?:(?:only|just|about|roughly|nearly|approximately|another)\s+)?(\d[\d,]*\d|\d)\s+(?:more\s+)?ready\b",
+            r"(?:adds?|adding|gains?|improves?|increases?)\s+(?:(?:only|just|exactly|about|roughly|nearly|approximately|another)\s+)?(\d[\d,]*\d|\d)\s+(?:more\s+)?ready\b",
             text, re.I,
         ):
             claims.append(_claim("readyDelta", match.group(1), fields, ranks, text))
@@ -585,8 +588,8 @@ def _claims(texts, fields, ranks, current_fields=None):
             r"(?<![\w-])(\d[\d,]*\d|\d)\s+(?:of\s+\d[\d,]*\s+)?(?:orders?\s+)?(?:are\s+|is\s+|were\s+)?(ready|blocked)\b",
             scan, re.I,
         ):
-            prefix = scan[max(0, match.start() - 24):match.start()]
-            if re.search(r"(?:adds?|adding|gains?|improves?|increases?)\s+(?:(?:only|just|about|roughly|nearly|approximately|another)\s+)?$|[+-]\s*$|rank\s*$", prefix, re.I):
+            prefix = scan[max(0, match.start() - 100):match.start()]
+            if re.search(r"(?:adds?|adding|gains?|improves?|increases?)\s+(?:(?:only|just|exactly|about|roughly|nearly|approximately|another)\s+)?$|[+-]\s*$|rank\s*$|unlocks?\s+|\bPART\d+\b|\bitem\b", prefix, re.I):
                 continue
             claims.append(_claim(match.group(2).lower(), match.group(1), fields, ranks, text))
         for match in re.finditer(
@@ -617,7 +620,7 @@ def _claims(texts, fields, ranks, current_fields=None):
             scan, re.I,
         ):
             claims.append(_claim("minimum", match.group(1), fields, ranks, text))
-        for match in re.finditer(r"unlocks?\s+(\d[\d,]*\d|\d)\s+orders?", scan, re.I):
+        for match in re.finditer(r"unlocks?\s+(\d[\d,]*\d|\d)\s+(?:blocked\s+)?orders?", scan, re.I):
             claims.append(_claim("unlock", match.group(1), fields, ranks, text))
         for match in re.finditer(r"affects?\s+(\d[\d,]*\d|\d)\s+orders?", scan, re.I):
             claims.append(_claim("affected", match.group(1), fields, ranks, text))
@@ -626,11 +629,14 @@ def _claims(texts, fields, ranks, current_fields=None):
         if re.search(r"\b(?:no|zero)\s+(?:orders?\s+)?(?:were\s+)?(?:displaced|displacement)\b", scan, re.I):
             displaced = set()
             source = current_fields or fields
-            if re.search(r"\b(?:one|1|single|previous|comparison)[\s-]+unit", scan, re.I):
+            comparison_context = bool(re.search(r"(?:one|1|single|previous|comparison)[\s-]+unit", scan, re.I))
+            if comparison_context:
                 displaced.update(fields.get("comparisonDisplacedCount", set()))
             else:
                 for alias in ("displaced", "displacedCount"):
                     displaced.update(source.get(alias, set()))
+            if len(displaced) > 1 and not comparison_context:
+                continue
             claims.append({
                 "kind": "no-displacement", "value": "0", "ok": not any(float(value) for value in displaced),
                 "expected": sorted(displaced)[:6], "text": _clip(text, 160),
@@ -799,6 +805,53 @@ def load_replay():
         if isinstance(entry, dict) and entry.get("question") and entry.get("answer"):
             entries.append({**entry, "key": _normalise_question(entry["question"])})
     return {**payload, "entries": entries}
+
+
+class MetricsStore:
+    """Best-effort, privacy-light agent metrics shared through the existing SQLite file."""
+
+    def __init__(self, path=None):
+        self.path = Path(path) if path else None
+        self.ok = False
+        if self.path:
+            try:
+                import sqlite3
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                with sqlite3.connect(self.path, timeout=10) as db:
+                    db.execute(
+                        "CREATE TABLE IF NOT EXISTS agent_metric ("
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, route TEXT, mode TEXT, "
+                        "status TEXT, error_code TEXT, latency_ms INTEGER, model_ms INTEGER, tokens INTEGER, "
+                        "tool_calls INTEGER, turn INTEGER, context_used INTEGER, weather_mode TEXT, pick_day TEXT, "
+                        "grounding TEXT, failed_claims INTEGER, unverified INTEGER, checked INTEGER, "
+                        "question_len INTEGER, source TEXT)"
+                    )
+                self.ok = True
+            except Exception:
+                self.ok = False
+
+    def record(self, **row):
+        if not self.ok:
+            return
+        import sqlite3
+        try:
+            with sqlite3.connect(self.path, timeout=10) as db:
+                db.execute(
+                    "INSERT INTO agent_metric(ts,route,mode,status,error_code,latency_ms,model_ms,tokens,"
+                    "tool_calls,turn,context_used,weather_mode,pick_day,grounding,failed_claims,"
+                    "unverified,checked,question_len,source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        row.get("ts"), row.get("route"), row.get("mode"), row.get("status"),
+                        row.get("error_code"), row.get("latency_ms"), row.get("model_ms"),
+                        row.get("tokens"), row.get("tool_calls"), row.get("turn"),
+                        row.get("context_used"), row.get("weather_mode"), row.get("pick_day"),
+                        row.get("grounding"), row.get("failed_claims"), row.get("unverified"),
+                        row.get("checked"), row.get("question_len"), row.get("source"),
+                    ),
+                )
+                db.commit()
+        except Exception:
+            return
 
 
 class MemoryRateLimiter:
@@ -1047,6 +1100,7 @@ class AgentService:
         self.api = api
         self.limiter = limiter or MemoryRateLimiter()
         self.sessions = SessionStore(getattr(self.limiter, "path", None))
+        self.metrics = MetricsStore(getattr(self.limiter, "path", None))
         self._brief_cache = {}
 
     def status(self):
@@ -1057,10 +1111,46 @@ class AgentService:
             "model": config["model"],
             "replayAvailable": bool(replay["entries"]),
             "replayGeneratedAt": replay.get("generatedAt"),
+            "replayScenarios": sorted({
+                f"{entry.get('pickDay') or 'unknown'}|{entry.get('weatherMode') or 'unknown'}"
+                for entry in replay["entries"]
+            }),
             "limits": {"questionChars": MAX_QUESTION, "toolCalls": MAX_TOOL_CALLS, "rounds": MAX_ROUNDS,
                        "sessionTurns": MAX_SESSION_TURNS, "sessionMinutes": SESSION_TTL_SECONDS // 60},
             "weatherModes": list(WEATHER_MODES),
         }
+
+    def record_metric(self, route, result, latency_ms, error_code=None, request=None):
+        """Record one agent request without question text or client identifiers."""
+        result = result or {}
+        request = request or {}
+        report = result.get("groundingReport") or {}
+        evidence = report.get("evidence") or {}
+        scenario = result.get("scenario") or {}
+        trace = result.get("toolTrace") or []
+        executed = sum(1 for item in trace if item.get("executed"))
+        usage = result.get("usage") or {}
+        self.metrics.record(
+            ts=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            route=route,
+            mode=result.get("mode") or ("error" if error_code else "unknown"),
+            status="error" if error_code else "ok",
+            error_code=error_code,
+            latency_ms=max(0, int(latency_ms)),
+            model_ms=result.get("elapsedMs"),
+            tokens=usage.get("total_tokens"),
+            tool_calls=result.get("toolCallsUsed") if result.get("toolCallsUsed") is not None else executed,
+            turn=result.get("turn"),
+            context_used=1 if result.get("contextUsed") else 0,
+            weather_mode=scenario.get("weatherMode") or request.get("weatherMode"),
+            pick_day=scenario.get("pickDay") or request.get("pickDay"),
+            grounding=result.get("grounding"),
+            failed_claims=len(report.get("failedClaims") or []),
+            unverified=evidence.get("unverified"),
+            checked=report.get("checked"),
+            question_len=len(str(request.get("question") or "")) if request.get("question") is not None else None,
+            source=getattr(self.api, "source", None),
+        )
 
     def ask(self, question, pick_day=None, client=None, session_id=None, weather_mode="demo"):
         question = str(question or "").strip()
@@ -1081,19 +1171,25 @@ class AgentService:
             if replay["entries"]:
                 key = _normalise_question(question)
                 for entry in replay["entries"]:
-                    if entry["key"] == key:
+                    if (
+                        entry["key"] == key
+                        and entry.get("pickDay") == scenario["pickDay"]
+                        and entry.get("weatherMode") == weather_mode
+                    ):
                         answer = dict(entry["answer"])
                         answer.update({"mode": "replay", "recordedAt": entry.get("recordedAt"),
                                        "model": entry.get("model"), "sessionId": None,
                                        "contextUsed": False, "scenario": scenario})
                         return answer
             return {
-                "headline": "Live AI is not configured",
-                "summary": "The deterministic workbench is fully available. For a recorded example, try one of the suggested questions.",
+                "headline": "No recorded answer for this scenario",
+                "summary": "The deterministic workbench is fully available. This recorded question was not captured for the selected pick day and humidity basis.",
                 "actions": [],
                 "metrics": [],
                 "assumptions": [],
-                "caveats": ["Set HOLIDAY_RUSH_LLM_KEY on the server to enable live answers."],
+                "caveats": [
+                    "Live AI is not configured; recorded answers are only served for the exact pick day and weather mode they were recorded under."
+                ],
                 "confidence": "low",
                 "mode": "disabled",
                 "sessionId": None,
@@ -1105,6 +1201,8 @@ class AgentService:
         context_key = f"{scenario['pickDay']}|{weather_mode}"
         turns = self.sessions.turns(session_id, context_key)
         tools = DeskTools(self.api)
+        tools.question = question
+        date_notes = []
         started = time.time()
         trace = []
         evidence = []
@@ -1193,8 +1291,14 @@ class AgentService:
                         tool_calls_used += 1
                         started_tool = time.time()
                         result = tools.execute(name, arguments)
+                        for note in result.get("dateResolution") or []:
+                            if note not in date_notes:
+                                date_notes.append(note)
+                        applied_arguments = dict(arguments)
+                        if result.get("resolvedArguments"):
+                            applied_arguments.update(result["resolvedArguments"])
                         trace.append({
-                            "name": name, "arguments": arguments, "ok": bool(result.get("ok")),
+                            "name": name, "arguments": applied_arguments, "ok": bool(result.get("ok")),
                             "summary": result.get("_summary") or result.get("error", {}).get("message", ""),
                             "numbers": sorted(_fact_sets(result)[0]),
                             "fields": {
@@ -1202,6 +1306,7 @@ class AgentService:
                                 if key in NUMERIC_FIELD_NAMES
                             },
                             "evidence": result.get("evidence") or [],
+                            "dateResolution": result.get("dateResolution") or [],
                             "ms": int((time.time() - started_tool) * 1000), "executed": True,
                         })
                         if result.get("ok"):
@@ -1239,6 +1344,14 @@ class AgentService:
                     "question": question, "tools": grounding_facts,
                     "sessionNumbers": sorted(prior_numbers), "sessionFields": prior_fields,
                 })
+                if date_notes:
+                    assumptions = answer.get("assumptions")
+                    if not isinstance(assumptions, list):
+                        assumptions = []
+                    for note in date_notes:
+                        if note not in assumptions:
+                            assumptions.append(note)
+                    answer["assumptions"] = assumptions
                 answer.update({
                     "mode": "live", "model": llm_config()["model"], "toolTrace": trace,
                     "usage": usage, "elapsedMs": int((time.time() - started) * 1000),
@@ -1339,6 +1452,7 @@ class AgentService:
         if cached and time.time() - cached[0] < BRIEF_CACHE_SECONDS:
             return cached[1]
         self.limiter.allow(client)
+        started = time.time()
         try:
             response = chat([
                 {"role": "system", "content": BRIEF_PROMPT},
@@ -1348,13 +1462,13 @@ class AgentService:
             if answer:
                 _align_evidence(answer, brief_evidence)
                 answer = _grounding(answer, compact)
+                usage = response.get("usage") or {}
                 answer.update({
                     "mode": "live", "model": llm_config()["model"], "toolTrace": trace,
-                    "elapsedMs": None,
+                    "usage": usage, "elapsedMs": int((time.time() - started) * 1000),
                 })
                 answer.update(brief_facts)
                 answer["scenario"] = brief_facts["scenario"]
-                usage = response.get("usage") or {}
                 self.limiter.charge(client, usage.get("total_tokens"))
                 self._brief_cache[cache_key] = (time.time(), answer)
                 return answer

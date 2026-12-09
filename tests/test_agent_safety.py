@@ -66,11 +66,23 @@ class SafetyTest(unittest.TestCase):
         service = AgentService(self.api, MemoryRateLimiter())
         with patch.object(agent, "live_available", return_value=False):
             replay = service.ask("Which supplier should we chase first, and which orders does it unlock?", "2026-12-14", "mode-client")
+            recorded = service.ask(
+                "Which supplier should we chase first, and which orders does it unlock?",
+                "2026-12-14", "mode-client", weather_mode="recorded",
+            )
             disabled = service.ask("An unrecorded question", "2026-12-14", "mode-client")
+            wrong_day = service.ask(
+                "Which supplier should we chase first, and which orders does it unlock?",
+                "2026-12-11", "mode-client",
+            )
         self.assertEqual(replay["mode"], "replay")
+        self.assertEqual(replay["scenario"]["weatherMode"], "demo")
+        self.assertEqual(recorded["mode"], "replay")
+        self.assertEqual(recorded["scenario"]["weatherMode"], "recorded")
         self.assertFalse(replay["contextUsed"])
         self.assertEqual(disabled["mode"], "disabled")
-        self.assertIn("Live AI is not configured", disabled["headline"])
+        self.assertIn("No recorded answer", disabled["headline"])
+        self.assertEqual(wrong_day["mode"], "disabled")
 
 
 if __name__ == "__main__":

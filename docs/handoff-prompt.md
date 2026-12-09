@@ -15,7 +15,7 @@ Copy the block below into the new session. It assumes the session opens in `D:\_
 
 **当前公开状态（以实测为准）**：
 
-- 源码 `https://github.com/Dylan5237/holiday-rush-operations-desk`，tag `v0.4.1`，main `e1770ef`。
+- 源码 `https://github.com/Dylan5237/holiday-rush-operations-desk`，tag `v0.4.1`，main 为 tag 后的交接文档提交（以 `git log` 为准）。
 - 公网演示 `https://43.139.159.100/holiday-rush/`；公网验收命令：
   `python -m scripts.verify https://43.139.159.100/holiday-rush/ --source sco --require-issue --agent`
 - Open Exchange 0.4.1 公开；IPM `zpm "install holiday-rush-sco"` 安装 0.4.1。

@@ -11,7 +11,7 @@ This document is the single starting point for a new maintainer or a new Claude 
 | Product | Holiday Rush Operations Desk |
 | Source repository | https://github.com/Dylan5237/holiday-rush-operations-desk |
 | Final tag | `v0.4.1` at `d1d3204` |
-| `main` at handoff | `e1770ef` (handoff archive after the tag) |
+| `main` at handoff | repository head after `v0.4.1`; it contains this archive and the post-tag documentation commits |
 | GitHub release | https://github.com/Dylan5237/holiday-rush-operations-desk/releases/tag/v0.4.1 |
 | Release video | `Holiday-Rush-AI-Walkthrough.mp4` (30,085,330 bytes; 3:49; 1920x1200; H.264/AAC) |
 | Release subtitles | `Holiday-Rush-AI-Walkthrough.srt` (5,312 bytes) |

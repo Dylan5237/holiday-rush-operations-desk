@@ -43,4 +43,4 @@ Reproduce with:
 python scripts/evaluate_protected_policy.py .local/official-template/dataset
 ```
 
-Raw output: `.local/artifacts/protected-policy.json`.
+Raw output is written under `.local/` (ignored by Git).

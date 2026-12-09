@@ -14,6 +14,11 @@ A warehouse decision workbench for the InterSystems Holiday Rush contest. It use
 - Keep the frozen ERP snapshot, scenario pick day and weather clocks distinct. Receipt and batch-hold scenarios must leave the native stock intact. See the [API contract](docs/api.md).
 - Keep runtime assets, fetched contest data and generated evidence outside the public source. `.local/` holds local setup data and runtime files.
 
-## Handoff
+## Public repository hygiene
 
-Use [the submission handoff](docs/submission.md) for verification and remaining actions. Check the working tree, public source and public demo independently. Track GitHub publication, demo deployment, Open Exchange review and contest Apply separately, and follow the user's authorization for each action.
+This repository is the public contest and reviewer artifact: product source, tests, public evidence and reviewer documentation only.
+
+- Do not commit internal handoff notes, owner-only action lists, production topology, server addresses, credential locations or personal machine paths. Keep them in the private knowledge base.
+- Runtime data, fetched contest data and generated evidence stay in `.local/` (ignored by Git).
+- `.gitignore` does not affect files that are already tracked. Check `git ls-files` before assuming a file is private.
+- Public acceptance evidence must be sanitized: keep reproducible technical results, remove owner actions, internal artifact paths and infrastructure details.

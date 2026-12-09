@@ -41,10 +41,10 @@ Measured on December 9, 2026, three runs against the local CSV-backed server:
 | Deterministic workbench (0.2.0 capability) | 4 HTTP requests | 0 | **53.2 ms** (43.1-63.9) | 81,106 | 117 → 118 ready; rank 92 entered; 0 displaced; minimum 2 |
 | AI agent (0.4.0) | 1 question | 3-4 read-only tools | **6,702 ms** (6,104-7,309) | 10,152 | 117 → 118 ready; 1 entered; 0 displaced; minimum 2 |
 
-The agent answered with `grounding: full`, `evidenceStatus: full` and no failed business claims in all three runs. The deterministic API is about two orders of magnitude faster in wall time because it omits model latency; the agent reduces the client to one operation and returns a grounded explanation instead of raw JSON. The measurement does not claim human-time savings, because the browser interaction was not instrumented. The reproducible artifact is `.local/artifacts/efficiency-0.4.0.json`.
+The agent answered with `grounding: full`, `evidenceStatus: full` and no failed business claims in all three runs. The deterministic API is about two orders of magnitude faster in wall time because it omits model latency; the agent reduces the client to one operation and returns a grounded explanation instead of raw JSON. The measurement does not claim human-time savings, because the browser interaction was not instrumented. The command above reproduces the measurement and prints the per-run table.
 
 ## First-visit browser check
 
-On December 9, 2026, a fresh Chromium context with no cookies opened the public demo. The AI Briefing loaded in **4.6 s**, reported `Live AI · deepseek-chat`, showed `Humidity basis: Synthetic Demo Replay`, and returned full grounding and 3/3 verified records with no error banner or login prompt. Screenshot: `.local/artifacts/first-visit.png`.
+On December 9, 2026, a fresh Chromium context with no cookies opened the public demo. The AI Briefing loaded in **4.6 s**, reported `Live AI · deepseek-chat`, showed `Humidity basis: Synthetic Demo Replay`, and returned full grounding and 3/3 verified records with no error banner or login prompt.
 
 This is a load and first-visit check, not a human-time comparison. The API timing experiment above remains the only measured efficiency claim; request-count reduction is not presented as user-time reduction.

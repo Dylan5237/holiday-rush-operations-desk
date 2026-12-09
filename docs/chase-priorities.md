@@ -28,4 +28,4 @@ Reproduce with:
 python scripts/evaluate_chase_overlap.py .local/official-template/dataset
 ```
 
-Raw output is saved to `.local/artifacts/chase-overlap.json`.
+Raw output is written under `.local/` (ignored by Git).

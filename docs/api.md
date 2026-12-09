@@ -22,7 +22,7 @@ The model can call 14 read-only tools: dispatch overview, order detail, receipt 
 
 `evidenceStatus` is `partial` when any cited record is unverified; it is reported separately from numeric grounding.
 
-Limits are enforced server-side: 2 seconds between requests and 30 requests per hour per client IP, plus a 2,000,000-token daily budget. Errors include `400 INVALID_QUESTION` / `QUESTION_TOO_LONG`, `429 RATE_LIMITED` / `BUDGET_EXHAUSTED`, and `502 AI_INVALID_ANSWER`. The model key is read from `HOLIDAY_RUSH_LLM_KEY` or `/external/holiday-rush/agent-config.json`; it is never returned to the browser.
+Limits are enforced server-side: 2 seconds between requests and 30 requests per hour per client IP, plus a 2,000,000-token daily budget. Errors include `400 INVALID_QUESTION` / `QUESTION_TOO_LONG`, `429 RATE_LIMITED` / `BUDGET_EXHAUSTED`, and `502 AI_INVALID_ANSWER`. The model key is read from the `HOLIDAY_RUSH_LLM_KEY` environment variable or a server-side configuration file; it is never returned to the browser.
 
 ## Dispatch
 

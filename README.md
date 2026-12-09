@@ -156,10 +156,6 @@ Offline development runs the same allocation, KPI calculation, selection and API
 | Second Article on Developer Community | [Beyond Q&A: Building a Tool-Calling Supply Chain Decision Agent on InterSystems SCO](https://community.intersystems.com/post/beyond-qa-building-tool-calling-supply-chain-decision-agent-intersystems-sco). Published December 9, 2026 as an independent technical article. The earlier Chinese translation of the first article remains at [node 591493](https://cn.community.intersystems.com/node/591493). | + |
 | Video | [Application walkthrough](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/download/v0.4.1/Holiday-Rush-AI-Walkthrough.mp4). See the live AI brief, a tool-calling answer, and the read-only SCO workbench. | + |
 
-## Maintainer handoff
-
-The frozen release, architecture decisions, business rules, deployment layout, video assets, maintenance runbook and remaining owner actions are recorded in [docs/final-handoff.md](docs/final-handoff.md). [docs/handoff-prompt.md](docs/handoff-prompt.md) is the copy-ready prompt for a new maintenance session.
-
 ## License
 
 The application source is available under the [MIT License](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/LICENSE). Setup retrieves the official CrunchCo snapshot and gateway configuration from the pinned upstream repositories and uses the separately distributed InterSystems SCO Community Edition image.

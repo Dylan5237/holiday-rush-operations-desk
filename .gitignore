@@ -3,3 +3,9 @@
 __pycache__/
 *.pyc
 /bi/**/.pbi/
+
+# Internal handoff and operations notes stay in the private knowledge base
+/docs/final-handoff.md
+/docs/handoff-prompt.md
+/docs/submission.md
+/docs/internal/

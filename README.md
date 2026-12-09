@@ -4,7 +4,7 @@
 
 # Holiday Rush Operations Desk
 
-**TL;DR** — Holiday Rush Operations Desk helps Sam decide which orders to pack or pause after a batch hold, and which overdue shipment to chase. The default **AI Briefing** turns the pinned SCO snapshot into a Monday-morning decision brief; **Ask the desk** plans over read-only tools while the deterministic engine computes every number. Read-only SCO simulations show which orders switch lots, become ready or leave the ready queue. Try the [SCO-backed online demo](https://43.139.159.100/holiday-rush/), watch the [application walkthrough](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/download/v0.4.1/Holiday-Rush-AI-Walkthrough.mp4) or follow [the local setup](#run-locally-with-sco).
+**TL;DR** — Holiday Rush Operations Desk helps Sam decide which orders to pack or pause after a batch hold, and which overdue shipment to chase. The default **AI Briefing** turns the pinned SCO snapshot into a Monday-morning decision brief; **Ask the desk** plans over read-only tools while the deterministic engine computes every number. Read-only SCO simulations show which orders switch lots, become ready or leave the ready queue. Try the [SCO-backed online demo](https://43.139.159.100/holiday-rush/), watch the [application walkthrough on YouTube](https://www.youtube.com/watch?v=LfanntUNMYc) or follow [the local setup](#run-locally-with-sco).
 
 ![AI Briefing: live model headline, metrics, chase actions and policy comparison over the pinned SCO snapshot](https://github.com/Dylan5237/holiday-rush-operations-desk/raw/main/docs/screenshot-brief.png)
 
@@ -155,6 +155,10 @@ Offline development runs the same allocation, KPI calculation, selection and API
 | First Article on Developer Community | [From Data to Decisions: An AI-Native Supply Chain Operations Desk on InterSystems SCO](https://community.intersystems.com/post/data-decisions-ai-native-supply-chain-operations-desk-intersystems-sco). Published December 8, 2026; retitled and updated December 9, 2026. | + |
 | Second Article on Developer Community | [Beyond Q&A: Building a Tool-Calling Supply Chain Decision Agent on InterSystems SCO](https://community.intersystems.com/post/beyond-qa-building-tool-calling-supply-chain-decision-agent-intersystems-sco). Published December 9, 2026 as an independent technical article. The earlier Chinese translation of the first article remains at [node 591493](https://cn.community.intersystems.com/node/591493). | + |
 | Video | [Application walkthrough](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/download/v0.4.1/Holiday-Rush-AI-Walkthrough.mp4). See the live AI brief, a tool-calling answer, and the read-only SCO workbench. | + |
+
+## Maintainer handoff
+
+The frozen release, architecture decisions, business rules, deployment layout, video assets, maintenance runbook and remaining owner actions are recorded in [docs/final-handoff.md](docs/final-handoff.md). [docs/handoff-prompt.md](docs/handoff-prompt.md) is the copy-ready prompt for a new maintenance session.
 
 ## License
 

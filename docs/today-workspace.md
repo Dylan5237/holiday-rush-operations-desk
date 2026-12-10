@@ -1,52 +1,51 @@
-# Today Workspace · 设计与实现决策
+# Today Workspace · 融合后的运营工作台
 
-候选预览：`http://43.139.159.100:58200/`（Today 为默认入口，`/partner/` 已删除并重定向到 `/`）。正式 v0.4.1、main、Release、IPM、Open Exchange、文章与视频均未改动。
+候选预览：`http://43.139.159.100:58200/`。正式 v0.4.1、main、Release、IPM、Open Exchange、README、文章与视频均未改动。
 
-## 定位
+## 信息架构
 
-Today 是 Sam 的运营工作台，不是晨报或聊天页。页面以 v0.4.1 的业务工作台为基础，把新版已有的决策、行动准备和材料生成能力收进同一个主从工作区。
+- 左侧固定导航：Today、Monday Dispatch、FEFO Lot Picker、Suppliers & OTD、Humidity & Alerts、Warehouse Overview、Action Kit。
+- 顶栏一行：视图标题、ERP Snapshot、Pick Day、Weather Basis、数据源、Ask Partner（⌘K）与 System。
+- `Run Lot Hold Demo` 移入 Today 的 Gingerbread 决策，不再占全局栏。
+- 侧栏徽章来自真实数据：优先事项数、到期订单、过 ETA 线数、当前湿度、材料数。
+- Hash 路由：`#/brief`、`#/dispatch?order=<orderId>`、`#/fefo?lot=<lotId>&item=<itemId>`、`#/suppliers?supplier=<id>`、`#/actions?kind=<artifactKind>`；刷新、后退和证据深链接可恢复。
 
-- 顶部保留真实场景条：ERP 快照、Pick Day、天气模式。
-- 第一层是紧凑运营状态：可配齐、受阻、缺口、整体入库 OTD，全部来自固定快照。
-- 第二层是优先队列：按业务影响排序，每项只显示对象、问题、数量影响和下一步。
-- 第三层是所选事项的决策工作区：推荐、影响、推荐依据、候选供应线，以及 Decision / Chase draft / Simulate / Evidence 四个内嵌视图。
+## Today
 
-没有独立 Partner 空间，没有大标题、问候语、首屏引导卡或常驻聊天栏。队列与详情是主从关系，不重复推荐内容。
+- 左栏吸顶滚动；队列只保留文字前小圆点，当前项用 2px 深青绿左边框与 `#F0FDFA` 淡底。
+- 队列下方 Standup Kit 按当前快照生成早会简报；Signals 可进入 Humidity 或 Suppliers。
+- 决策区保留推荐、影响、候选线、草稿和证据；Decision 标签内完成选线、到货数量/日期调整、模拟、受影响订单与带入草稿。
 
-## 供应商催货动线
+## 三条决策闭环
 
-1. 在候选供应线表中选择一条线，或用默认推荐线。
-2. 推荐区保留推荐线；选中其他线时明确提示草稿与模拟正在使用哪条线，并提供“Use recommended”。
-3. Chase draft 直接用所选线的 PO、shipment、供应商、数量、承诺日和 ETA 生成可编辑草稿；可改催货数量与要求到货日，再重新生成。
-4. Simulate 调用既有只读 receipt 模拟，支持部分到货、延后到货与对比数量，显示进入/挤出订单、目标订单是否解锁和警告。
-5. Evidence 分开显示所选供应线记录与决策记录；候选线、订单、供应商、批次、政策都可继续跳到既有专业页面的证据视图。
-6. 草稿可复制、下载；模拟和草稿都不会写回 SCO，页面明确标注只读。
+- 供应商催货：候选线可按 Balanced、Best OTD、Largest line、Earliest ETA 排序；推荐线固定，不因排序改变。Order-ID 并集单独说明。Receipt what-if 调 `/dispatch/simulate`，显示 Ready、Entered、Displaced、Target 与订单明细。草稿侧栏显示最新试算；仅在草稿未手工修改时自动重建，否则保留编辑并提示；重新生成需二次确认。
+- 库存隔离：决策内直接运行 `/dispatch/lot-hold`，显示 Ready 变化、改分配和失去覆盖订单；区分室外 Advisory、只读模拟、未确认批次缺陷；可直接准备 hold notice 与 customer-impact list。
+- 履约策略：真实比较四种计划与进入/退出订单；Protected promise 标为 Fallback，默认仍为 Promise-date；+0/+25/+50 额外库存敏感度来自同一引擎，不伪造未预计算计划。
 
-## AI 与真实性边界
+## Action Kit
 
-- 数字、推荐、影响、草稿和模拟全部由确定性引擎计算；页面不自行编造业务总量。
-- Ask 是按需抽屉，不是常驻聊天栏；打开时继承当前决策与所选供应线/批次/订单上下文。
-- 没有服务端模型密钥时，Ask 显示“No live AI”，输入和发送禁用；不回放旧录音式答案，不把预设问答伪装成动态 Agent。配置 live key 后才启用自由问答。
-- 推荐依据区分真实数据、固定快照假设、模拟结果与建议动作；界面不使用“已执行”措辞。
+- 五类材料：Standup brief、Supplier chase message、Lot hold notice、Customer-impact list、Policy memo，全部走 `/partner/artifact`。
+- 显示 Pick Day、天气口径、生成时间、来源记录与 Draft · not sent；上下文变化提示过期，手工编辑后重新生成需确认。
+- 选中态与 Today 队列一致；Copy 是唯一实心炭黑主按钮。不建设任务、审批、通知或协同系统。
 
-## 视觉
+## Ask Partner
 
-- 中性浅色企业界面，沿用 v0.4.1 的设计令牌；页面宽度上限 1600px。
-- 数字、业务对象、结论和主操作承担视觉层级；卡片只用于工作区边界，不堆叠彩色卡片。
-- 1440×900 首屏可见状态、优先队列、推荐、影响、主操作和候选线表头；1920×1080 使用更宽的主从列。
-- 无 AI 渐变、装饰性插图、过多徽章或重复解释。
+- 全局入口与 ⌘K；Today、Dispatch、FEFO、Suppliers 的当前对象和只读模拟条件注入 focus。
+- Live AI 可用时保留真实 tool-calling 与 grounding；不可用时明确显示 No live AI，只提供调用现有确定性引擎的 Deterministic tool queries，不伪造模型答案或工具轨迹。
+- 证据 chip 使用绿色勾/琥珀警告与精确对象跳转。
 
-## 验证
+## 视觉与验证
 
-- `python -m unittest discover -s tests -q`：28 项通过。
-- 浏览器走查（Edge / Playwright，1440×900、1920×1080）：默认推荐、切线与草稿、重新生成、部分/延后模拟、证据归属、Pick Day 变化、Ask 无 live 状态；无页面错误。
-- 关键截图：`.local/screens/v2-1440-default.png`、`v2-1440-harvest-draft.png`、`v2-1440-harvest-partial.png`、`v2-1440-harvest-evidence.png`、`v2-1440-ask-disabled.png`、`v2-1920-default.png`。
+- 色彩 token：品牌深青绿 `#0F766E`/`#115E59`、正向 `#047857`、警告 `#B45309`、阻塞 `#BE123C`，只读与数据源使用中性 slate；主按钮炭黑 `#0F172A`，每个主内容区最多一个。
+- 选中行统一 2px 青绿左边框 + 淡青底 + Selected 胶囊；供应商 OTD 按 <58/58–63/≥63 着色；湿度区分 Advisory 与 Normal。
+- `python -m unittest discover -s tests -q`：29 项通过。
+- `python -m scripts.verify http://127.0.0.1:58200 --source official-csv --agent`：全部通过。
+- 浏览器走查：1440×900 与 1920×1080 全部 7 页与 Ask 抽屉；深链接、后退、移动导航、慢解锁提示均已验证。
 
 ## 文件
 
-- `web/views/today.js`、`web/today.css`：Today 工作区。
-- `rush/partner.py`：Today 组合、草稿、focus、ask 边界；不再包含预设问答回放。
-- `web/api.js`：`/partner/today`、`/partner/artifact`、`/partner/ask` 客户端。
-- `serve.py`：`/partner/` → `/` 重定向；候选预览的 noindex/nosniff 头。
-
-未纳入本轮：其他专业页面的重构、正式参赛物料更新、正式发布。
+- `web/app.js`、`web/shell.css`、`web/index.html`：壳层、导航、路由、全局 Ask。
+- `web/views/today.js`、`web/today.css`：Today 主从工作区。
+- `web/views/actions.js`、`web/actions.css`：Action Kit。
+- `web/ask-drawer.js`、`web/answer.js`：全局 Ask 与回答/证据渲染。
+- `rush/partner.py`、`rush/api.py`：策略订单明细、敏感度、artifact 场景、lot 深链接。

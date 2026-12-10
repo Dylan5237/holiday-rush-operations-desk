@@ -208,7 +208,7 @@ export function createHumidityView({ panel, getWeatherMode, onWeatherModeChange,
     return `
       <div class="diff-list-box">
         <h4>${escapeHtml(title)}</h4>
-        <p class="mono cell-primary">${formatNumber(series.failures)} failed / ${formatNumber(series.polls)} polls</p>
+        <p class="mono ${series.failures > 0 ? 'is-warning' : 'is-positive'}">${formatNumber(series.failures)} failed / ${formatNumber(series.polls)} polls</p>
         <p class="cell-secondary">${series.lastSuccessAt
           ? `Last successful poll ${escapeHtml(formatTimestamp(series.lastSuccessAt))}`
           : series.polls ? 'No successful poll in this window.' : 'No polls recorded in this window.'}</p>
@@ -295,14 +295,14 @@ export function createHumidityView({ panel, getWeatherMode, onWeatherModeChange,
 
           <div class="kpi-grid" style="margin-top: 12px; grid-template-columns: repeat(3, minmax(0, 1fr));">
             <article class="kpi-card">
-              <div class="kpi-label"><span>Latest Outdoor Humidity</span><span class="mono">wmoUnit:percent</span></div>
-              <div class="kpi-value mono">${latestObs ? `${formatNumber(latestObs.humidity)}% RH` : '—'}</div>
+              <div class="kpi-label"><span>Latest Outdoor Humidity</span><span class="mono">WMO percent</span></div>
+              <div class="kpi-value mono ${evalState === 'high' ? 'is-warning' : ''}">${latestObs ? `${formatNumber(latestObs.humidity)}% RH` : '—'}</div>
               <div class="kpi-meta mono">${latestObs ? escapeHtml(formatTimestamp(latestObs.observedAt)) : 'Missing observation'}</div>
             </article>
 
             <article class="kpi-card">
               <div class="kpi-label"><span>Rule Evaluation</span><span class="mono">2 × &gt;= 85% RH</span></div>
-              <div class="kpi-value" style="font-size: 18px;">${escapeHtml(evaluationLabel(evalState))}</div>
+              <div class="kpi-value ${evalState === 'high' ? 'is-warning' : ''}" style="font-size: 18px;">${escapeHtml(evaluationLabel(evalState))}</div>
               <div class="kpi-meta">${observations.length} observation(s) in current window</div>
             </article>
 

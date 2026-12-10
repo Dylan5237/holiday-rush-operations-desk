@@ -24,7 +24,7 @@ import {
 
 const LOT_STATUS_META = {
   SELECTED: { variant: 'ready', icon: '✓', label: 'Pick First (FEFO)' },
-  ELIGIBLE_BACKUP: { variant: 'info', icon: '•', label: 'Eligible Backup' },
+  ELIGIBLE_BACKUP: { variant: 'eligible', icon: '•', label: 'Eligible Backup' },
   EXCLUDED_DAY_21: { variant: 'warn', icon: '⊘', label: 'Excluded: Exact Day-21 Cutoff' },
   EXCLUDED_SHORT_SHELF_LIFE: { variant: 'warn', icon: '⊘', label: 'Excluded: <= 21d Shelf Life' },
   EXCLUDED_EXPIRED: { variant: 'blocked', icon: '✕', label: 'Excluded: Expired' },
@@ -35,6 +35,7 @@ export function createFefoView({ panel, announcePolite, onJumpToDispatch, getCon
   const state = {
     itemId: 'PART004',
     pickDay: '2026-12-14',
+    focusLotId: '',
     data: null,
     loading: false,
     error: null,
@@ -329,11 +330,12 @@ export function createFefoView({ panel, announcePolite, onJumpToDispatch, getCon
     }
   }
 
-  async function load({ itemId = state.itemId, pickDay = state.pickDay } = {}) {
+  async function load({ itemId = state.itemId, pickDay = state.pickDay, lotId = '' } = {}) {
     mount();
     clearLotHold({ silent: true });
     state.itemId = itemId || 'PART004';
     state.pickDay = pickDay || '2026-12-14';
+    state.focusLotId = lotId || '';
     syncControlValues();
 
     state.loading = true;
@@ -341,17 +343,30 @@ export function createFefoView({ panel, announcePolite, onJumpToDispatch, getCon
     render();
 
     try {
-      const data = await fetchInventoryFefo({ itemId: state.itemId, pickDay: state.pickDay });
+      const data = await fetchInventoryFefo({ itemId: state.itemId, lotId: state.focusLotId, pickDay: state.pickDay });
       state.data = data;
+      if (data.itemId) state.itemId = data.itemId;
       state.loading = false;
       state.error = null;
+      syncControlValues();
       render();
+      if (state.focusLotId) focusLotRow(state.focusLotId);
     } catch (error) {
       if (isAbortError(error)) return;
       state.loading = false;
       state.error = error;
       render();
     }
+  }
+
+  function focusLotRow(lotId) {
+    window.requestAnimationFrame(() => {
+      const row = els.resultMount?.querySelector(`tr[data-lot-row="${lotId}"]`);
+      if (!row) return;
+      row.classList.add('is-focused-lot');
+      row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      row.focus?.();
+    });
   }
 
   async function runDateComparison() {
@@ -486,23 +501,23 @@ export function createFefoView({ panel, announcePolite, onJumpToDispatch, getCon
       : `
         <div class="lot-hold-kpi-grid" aria-label="Lot hold trial metrics">
           <article class="kpi-card">
-            <div class="kpi-label"><span>Ready Orders</span><span class="mono">${escapeHtml(formatSignedDelta(counts.netChange))} net</span></div>
-            <div class="kpi-value mono">${formatInt(counts.baselineReady)} → ${formatInt(counts.simulatedReady)}</div>
+            <div class="kpi-label"><span>Ready Orders</span><span class="mono ${counts.netChange < 0 ? 'is-danger' : counts.netChange > 0 ? 'is-positive' : ''}">${escapeHtml(formatSignedDelta(counts.netChange))} net</span></div>
+            <div class="kpi-value mono">${formatInt(counts.baselineReady)} → <span class="${counts.netChange < 0 ? 'is-danger' : counts.netChange > 0 ? 'is-positive' : ''}">${formatInt(counts.simulatedReady)}</span></div>
             <div class="kpi-meta mono">Read-only dispatch</div>
           </article>
           <article class="kpi-card">
             <div class="kpi-label"><span>Eligible Stock</span><span class="mono">-${formatNumber(counts.eligibleQtyRemoved)}</span></div>
-            <div class="kpi-value mono">${formatNumber(counts.baselineEligibleQty)} → ${formatNumber(counts.simulatedEligibleQty)}</div>
+            <div class="kpi-value mono">${formatNumber(counts.baselineEligibleQty)} → <span class="${counts.simulatedEligibleQty < counts.baselineEligibleQty ? 'is-warning' : ''}">${formatNumber(counts.simulatedEligibleQty)}</span></div>
             <div class="kpi-meta mono">${escapeHtml(lot.itemId || state.itemId)}</div>
           </article>
           <article class="kpi-card">
             <div class="kpi-label"><span>Blocked Orders</span></div>
-            <div class="kpi-value mono">${formatInt(counts.blockedCount)}</div>
+            <div class="kpi-value mono ${counts.blockedCount > 0 ? 'is-danger' : 'is-positive'}">${formatInt(counts.blockedCount)}</div>
             <div class="kpi-meta">Previously ready, now short</div>
           </article>
           <article class="kpi-card">
             <div class="kpi-label"><span>Reassigned / Newly Ready</span></div>
-            <div class="kpi-value mono">${formatInt(counts.reassignedCount)} / ${formatInt(counts.newlyReadyCount)}</div>
+            <div class="kpi-value mono"><span class="is-brand">${formatInt(counts.reassignedCount)}</span> / <span class="${counts.newlyReadyCount > 0 ? 'is-positive' : ''}">${formatInt(counts.newlyReadyCount)}</span></div>
             <div class="kpi-meta">Replacement lot shifts</div>
           </article>
         </div>
@@ -521,10 +536,11 @@ export function createFefoView({ panel, announcePolite, onJumpToDispatch, getCon
             ${renderBadge(outcome.badgeVariant, outcome.badgeIcon, outcome.badgeText)}
             <span class="mono cell-primary">${escapeHtml(lot.itemId || state.itemId)} ${lot.itemName ? `— ${escapeHtml(lot.itemName)}` : ''}</span>
             <span class="badge badge-neutral mono">Lot ${escapeHtml(shortId(lot.lotId, 10))}</span>
+            <span class="badge badge-eligible mono">SCO stock unchanged</span>
             <button type="button" class="inline-copy-btn" data-copy-text="${escapeHtml(lot.lotId || '')}">Copy</button>
           </div>
           <div class="sim-group">
-            <button type="button" class="btn btn-primary btn-sm" data-restore-lot-hold="1">Restore Original Plan</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-restore-lot-hold="1">Restore Original Plan</button>
           </div>
         </div>
 
@@ -700,7 +716,7 @@ export function createFefoView({ panel, announcePolite, onJumpToDispatch, getCon
                 const isZero = lot.status === 'SKIPPED_ZERO_QTY' || Number(lot.quantity) <= 0;
                 const isHeld = Boolean(state.holdLotId && lot.lotId === state.holdLotId);
                 return `
-                  <tr data-lot-row="${escapeHtml(lot.lotId)}" class="${isHeld ? 'is-held-sim' : ''}" style="${isZero && !isHeld ? 'opacity: 0.72;' : ''}">
+                  <tr data-lot-row="${escapeHtml(lot.lotId)}" class="${isHeld ? 'is-held-sim' : lot.status === 'SELECTED' ? 'is-fefo-selected' : ''}" style="${isZero && !isHeld ? 'opacity: 0.72;' : ''}">
                     <td class="mono">
                       <span title="${escapeHtml(lot.lotId)}">${escapeHtml(shortId(lot.lotId, 14))}</span>
                       <button type="button" class="inline-copy-btn" data-copy-text="${escapeHtml(lot.lotId)}">Copy</button>
@@ -786,9 +802,36 @@ export function createFefoView({ panel, announcePolite, onJumpToDispatch, getCon
     }
   }
 
+  function getAskFocus() {
+    const lotId = state.focusLotId || state.holdLotId;
+    const lot = lotId
+      ? (state.data?.auditLots || []).find((row) => row.lotId === lotId) || (state.holdData?.lot || null)
+      : null;
+    if (lotId && lot) {
+      return {
+        type: 'lot',
+        id: lotId,
+        label: `${lot.itemName || state.data?.itemName || 'Lot'} · ${formatInt(lot.quantity ?? state.holdData?.lot?.quantity ?? 0)} units`,
+        itemId: lot.itemId || state.data?.itemId,
+        context: state.data?.context || null,
+        suggestions: [
+          `What happens if we hold ${lotId}?`,
+          'Which orders lose coverage under this hold?',
+        ],
+      };
+    }
+    return {
+      type: 'decision',
+      id: 'gingerbread-hold',
+      label: `${state.data?.itemName || state.itemId} lot audit · Pick Day ${state.pickDay}`,
+      context: state.data?.context || null,
+    };
+  }
+
   return {
     mount,
     load,
     focusSearch,
+    getAskFocus,
   };
 }

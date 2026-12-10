@@ -107,7 +107,13 @@ class Api:
             if route == "/dispatch/overview":
                 return dispatch.overview()
             if route == "/inventory/fefo":
-                return dispatch.fefo(query.get("itemId", "PART004"))
+                lot_id = query.get("lotId")
+                item = query.get("itemId", "PART004")
+                if lot_id:
+                    item = dispatch.lot_details(lot_id)["itemId"]
+                report = dispatch.fefo(item)
+                report["focusLotId"] = lot_id or None
+                return report
             if route == "/warehouse/overview":
                 report = warehouse_overview(dispatch, self.suppliers, self.tables)
                 if self.count_issues:

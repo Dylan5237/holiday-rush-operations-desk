@@ -14,28 +14,32 @@
   --text-secondary: #475569;
 
   --brand-accent: #0F766E;
+  --brand-hover: #115E59;
   --brand-soft: #F0FDFA;
   --brand-border: #5EEAD4;
 
-  --sim-accent: #4338CA;
-  --sim-surface: #EEF2FF;
-  --sim-border: #6366F1;
+  --sim-accent: #0F766E;
+  --sim-surface: #F0FDFA;
+  --sim-border: #5EEAD4;
 
-  --status-ready-fg: #166534;
-  --status-ready-bg: #DCFCE7;
-  --status-ready-border: #86EFAC;
+  --status-ready-fg: #047857;
+  --status-ready-bg: #ECFDF5;
+  --status-ready-border: #A7F3D0;
 
-  --status-blocked-fg: #B91C1C;
-  --status-blocked-bg: #FEE2E2;
-  --status-blocked-border: #FCA5A5;
+  --status-blocked-fg: #BE123C;
+  --status-blocked-bg: #FFF1F2;
+  --status-blocked-border: #FECDD3;
 
-  --status-warn-fg: #92400E;
+  --status-warn-fg: #B45309;
   --status-warn-bg: #FEF3C7;
-  --status-warn-border: #FCD34D;
+  --status-warn-border: #FDE68A;
 
-  --status-info-fg: #075985;
-  --status-info-bg: #E0F2FE;
-  --status-info-border: #7DD3FC;
+  --status-info-fg: #475569;
+  --status-info-bg: #F1F5F9;
+  --status-info-border: #E2E8F0;
+
+  --focus-ring: #0F766E;
+  --selection-bg: #F0FDFA;
 
   --font-sans: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
   --font-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
@@ -607,7 +611,7 @@ kbd {
 }
 
 .btn-sim:hover:not(:disabled) {
-  background: #E0E7FF;
+  background: var(--brand-soft);
 }
 
 .btn-sm {
@@ -755,7 +759,7 @@ kbd {
 
 .kpi-card.is-sim {
   border-color: var(--sim-border);
-  background: linear-gradient(180deg, #FFFFFF 0%, #F5F7FF 100%);
+  background: linear-gradient(180deg, #FFFFFF 0%, var(--brand-soft) 100%);
 }
 
 .kpi-card.is-sim::before {
@@ -918,7 +922,7 @@ kbd {
 
 .diff-banner.is-sim {
   border-color: var(--sim-border);
-  background: #F5F7FF;
+  background: var(--sim-surface);
 }
 
 .diff-banner.is-warn {
@@ -1209,7 +1213,7 @@ kbd {
 }
 
 .data-table tbody tr.is-selected {
-  background: #EEF2FF;
+  background: var(--brand-soft);
 }
 
 .data-table tbody tr.is-entered-pulse {
@@ -1222,7 +1226,7 @@ kbd {
 }
 
 .data-table tbody tr.is-held-sim {
-  background: #EEF2FF;
+  background: var(--brand-soft);
   box-shadow: inset 3px 0 0 var(--sim-accent);
 }
 
@@ -1274,8 +1278,8 @@ kbd {
 }
 
 .order-card.is-selected {
-  border-color: var(--sim-accent);
-  background: #F5F7FF;
+  border-color: var(--brand-accent);
+  background: var(--brand-soft);
 }
 
 .order-card-row {
@@ -1397,7 +1401,7 @@ kbd {
 /* Lot-Hold Simulation & Evidence */
 .lot-hold-panel {
   border: 1.5px solid var(--sim-border);
-  background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFF 100%);
+  background: linear-gradient(180deg, #FFFFFF 0%, var(--brand-soft) 100%);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1573,7 +1577,7 @@ kbd {
   border-radius: var(--radius-lg);
   padding: 16px;
   border: 1px solid var(--status-ready-border);
-  background: #F0FDF4;
+  background: var(--status-ready-bg);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1619,7 +1623,7 @@ kbd {
 
 .bar-row-btn.is-selected {
   border-color: var(--sim-accent);
-  background: #EEF2FF;
+  background: var(--brand-soft);
 }
 
 .bar-row-header {
@@ -1664,10 +1668,10 @@ kbd {
   background: var(--bg-subtle);
 }
 
-.health-seg-expired { background: #DC2626; }
-.health-seg-short { background: #D97706; }
-.health-seg-eligible { background: #16A34A; }
-.health-seg-zero { background: #94A3B8; }
+.health-seg-expired { background: var(--status-blocked-fg); }
+.health-seg-short { background: var(--status-warn-fg); }
+.health-seg-eligible { background: var(--status-ready-fg); }
+.health-seg-zero { background: var(--text-secondary); }
 
 .health-legend {
   display: flex;

@@ -58,6 +58,17 @@ class PartnerTest(unittest.TestCase):
         policy = self.today["decisions"][2]
         self.assertEqual([row["value"] for row in policy["impact"]], [117, 120, 121, 0])
 
+    def test_policy_sensitivity_and_order_refs(self):
+        policy = self.today["decisions"][2]
+        sensitivity = policy["sensitivity"]
+        self.assertEqual([row["extraUnits"] for row in sensitivity], [0, 25, 50])
+        self.assertEqual(sensitivity[0]["protectedReady"], 120)
+        self.assertEqual(sensitivity[0]["maximumReady"], 121)
+        smaller = next(row for row in policy["options"] if row["id"] == "smaller")
+        self.assertEqual(len(smaller["enteredOrders"]), 12)
+        self.assertEqual(len(smaller["displacedOrders"]), 8)
+        self.assertTrue(all("rank" in row and "customerName" in row for row in smaller["enteredOrders"]))
+
     def test_artifacts_are_complete_and_read_only(self):
         from rush.partner import build_artifact
         for kind in ("standup-brief", "chase-message", "hold-notice", "customer-impact", "policy-memo"):
@@ -68,6 +79,9 @@ class PartnerTest(unittest.TestCase):
         chase = build_artifact(self.api, "chase-message", {}, "2026-12-14", "demo")
         self.assertIn("50", chase["body"])
         self.assertIn("Cocoa Ridge", chase["body"])
+        self.assertEqual(chase["scenario"]["weatherMode"], "demo")
+        self.assertEqual(chase["params"]["availableDate"], "2026-12-14")
+        self.assertTrue(chase["params"]["lineId"])
         custom = build_artifact(
             self.api, "chase-message", {"askQty": 25, "availableDate": "2026-12-15"}, "2026-12-14", "demo")
         self.assertIn("25 units", custom["body"])
@@ -104,6 +118,13 @@ class PartnerTest(unittest.TestCase):
         status, today = self.api.response("/api/holiday-rush/partner/today", "pickDay=2026-12-14&weatherMode=demo")
         self.assertEqual(status, 200)
         self.assertEqual(today["situation"]["blocked"], 23)
+        status, fefo = self.api.response(
+            "/api/holiday-rush/inventory/fefo",
+            "lotId=258f96f8-0007-4008-9ec4-00623a2778ea&pickDay=2026-12-14",
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(fefo["itemId"], "PART004")
+        self.assertEqual(fefo["focusLotId"], "258f96f8-0007-4008-9ec4-00623a2778ea")
         status, artifact = self.api.response_post(
             "/api/holiday-rush/partner/artifact",
             json.dumps({"kind": "chase-message", "pickDay": "2026-12-14", "weatherMode": "demo"}).encode(),

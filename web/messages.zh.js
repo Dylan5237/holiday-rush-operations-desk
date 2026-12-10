@@ -825,6 +825,120 @@ Maximum	最大化
 Protected	受保护
 Protected fallback {0} ready	受保护兜底 {0} 单可配齐
 Protected promise	受保护承诺
+Operations workspace	运营工作台
+Actions	行动成果
+Action Kit	行动成果
+System & SCO evidence	系统与 SCO 证据
+Official CSV engine	官方 CSV 引擎
+Live SCO engine	SCO 实时引擎
+Zero ERP writes	不写 ERP
+Standup kit	早会简报
+08:00 floor huddle	08:00 班前会
+Copy standup brief	复制早会简报
+Preparing…	准备中…
+Read-only engine · no ERP writes	只读引擎 · 不写 ERP
+Only bottleneck:	唯一瓶颈：
+Verified evidence	已核验证据
+Receipt what-if	到货试算
+Selected line · read-only · computed by the engine	所选供应线 · 只读 · 引擎计算
+Units received	到货数量
+Assumed arrival	假设到货日
+Compare with	对比基准
+No receipt	无到货
+1 unit	1 件
+Calculate impact	计算影响
+Calculating…	计算中…
+Rank by	排序
+Balanced	综合推荐
+Best OTD	最佳准时率
+Largest line	最大批量
+Earliest ETA	最早到货
+Order-ID union:	订单编号并集：
+Selecting a line updates the what-if and draft below; the recommendation stays visible for comparison.	选择供应线会更新下方试算与草稿；推荐保持可见以便对照。
+Why this recommendation	推荐依据
+Entered	进入
+Displaced	挤出
+Target	目标订单
+Draft · not sent	草稿 · 未发送
+Regenerate	重新生成
+Download .md	下载 .md
+Draft assumptions	草稿假设
+Ask quantity	催货数量
+Requested arrival	要求到货日
+Full line	整条线
+Regenerate with these assumptions	按这些假设重新生成
+Latest what-if	最新试算
+Use simulation assumptions	使用试算假设
+Run lot hold demo	运行批次冻结演示
+Run read-only hold simulation	运行只读冻结模拟
+Reset to baseline	恢复基线
+Prepare customer-impact list	准备客户影响清单
+Outdoor signal · advisory trigger	室外信号 · 参考触发
+Hold · read-only simulation	冻结 · 只读模拟
+Confirmed lot defect · none recorded	已确认批次缺陷 · 未记录
+Plan comparison	方案对比
+Extra Candy Canes sensitivity	额外 Candy Canes 敏感度
+Promise-date ready	承诺日期可配齐
+Smaller-first ready	小单优先可配齐
+Unprotected maximum	未保护最大化
+Prepared materials	已准备材料
+Draft only · not sent	仅草稿 · 未发送
+Verified sources	已核验来源
+Open the decision in Today →	在今日工作区打开决策 →
+Nothing has been sent.	尚未发送任何内容。
+Pick Day	拣货日期
+ERP Snapshot	ERP 快照
+Weather basis	天气口径
+Dataset	数据集
+Deterministic tool queries	确定性工具查询
+Read-only engine · no model	只读引擎 · 未使用模型
+No live AI	无实时 AI
+Deterministic queries available	可用确定性查询
+Run receipt what-if at current assumptions	按当前假设运行到货试算
+Find the minimum qualified receipt	查找最小合格到货量
+Run read-only lot hold impact	运行只读批次冻结影响
+Show order shortages and inbound links	显示订单缺口与在途供应
+Show the real policy comparison	显示真实策略对比
+Show supplier OTD and delivered shipments	显示供应商准时率与已交付运单
+Show the blocked-order and bottleneck summary	显示受阻订单与瓶颈汇总
+Ask Partner	询问伙伴
+Context	上下文
+Minimum units	最小到货量
+Target order	目标订单
+Selected shipment line	所选运单线
+Held lot	冻结批次
+Orders losing coverage	失去覆盖的订单
+Entered and displaced orders	进入与挤出订单
+Read-only receipt simulation	只读到货模拟
+Read-only hold impact	只读冻结影响
+Supplier on-time delivery	供应商准时交付
+Dispatch baseline	出库基线
+Blocked orders	受阻订单
+Draft only — nothing is sent or executed.	仅草稿 — 不发送、不执行。
+Materials follow the current Pick Day and the selected chase line. They are not approvals, tasks or sent messages.	材料跟随当前拣货日期与所选催货线；它们不是审批、任务或已发送消息。
+Prepared materials from the pinned snapshot and the selected decision. Drafts only — nothing is sent or executed.	基于固定快照与所选决策生成的材料。仅草稿 — 不发送、不执行。
+Monday, December 14	12 月 14 日，星期一
+Tuesday, December 15	12 月 15 日，星期二
+Wednesday, December 16	12 月 16 日，星期三
+Thursday, December 17	12 月 17 日，星期四
+Friday, December 18	12 月 18 日，星期五
+Friday, December 11	12 月 11 日，星期五
+Synthetic replay	模拟回放
+Recorded	历史观测
+Live NWS	NWS 实时
+{0} items · ranked by impact	{0} 项 · 按影响排序
+{0} orders · {1} units short · {2} candidate lines	{0} 张订单 · 缺 {1} 件 · {2} 条候选线
+{0} units · {1} orders reassign · {2} blocked	{0} 件 · {1} 张订单改分配 · {2} 张受阻
+{0} ready · {1} overdue displaced	可配齐 {0} 单 · 挤出逾期 {1} 单
+ETA {0} · {1}% OTD · unlocks all {2} blocked orders	预计到货 {0} · 准时率 {1}% · 解锁全部 {2} 张受阻订单
+All {0} lines unlock the same {1} orders; ETA and supplier OTD break the tie. This recommendation stays fixed when you sort the comparison.	全部 {0} 条线解锁同一批 {1} 张订单；按预计到货与供应商准时率择优。排序只改变对照顺序，不改变推荐。
+all {0} lines unlock the same {1} blocked orders. Do not add the line counts together.	全部 {0} 条线解锁同一批 {1} 张受阻订单。不要把各线数量相加。
+Pick {0} · Snapshot {1} · {2}	拣货 {0} · 快照 {1} · {2}
+{0} shipments past ETA · {1}% OTD	{0} 票已过预计到货 · 准时率 {1}%
+{0} units clears all {1} blocked orders	{0} 件可清除全部 {1} 张受阻订单
+{0} of {1} due	{0} / {1} 到期
+{0} eligible vs {1} demand	可用 {0} 件 vs 需求 {1} 件
+{0} · {1} ready · {2} blocked	{0} · 可配齐 {1} 单 · 受阻 {2} 单
 `;
 
 export const chineseMessages = rows.trim().split('\n').filter(Boolean).map((row) => row.split('\t'));

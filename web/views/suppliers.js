@@ -16,6 +16,8 @@ export function createSuppliersView({ panel, announcePolite }) {
   const state = {
     basis: 'committed', // 'committed' | 'requested'
     selectedSupplierId: '',
+    focusShipmentId: '',
+    focusLineId: '',
     shipmentFilter: 'all', // 'all' | 'ontime' | 'late' | 'intransit'
     shipmentSearch: '',
     data: null,
@@ -122,6 +124,13 @@ export function createSuppliersView({ panel, announcePolite }) {
       load({ basis: state.basis, supplierId });
     });
 
+    els.summaryMount.addEventListener('click', (event) => {
+      if (!event.target.closest('[data-clear-shipment-focus]')) return;
+      state.focusShipmentId = '';
+      state.focusLineId = '';
+      renderSummary();
+    });
+
     els.mainMount.addEventListener('keydown', (event) => {
       const row = event.target.closest('tr[data-supplier-id]');
       if (!row) return;
@@ -167,10 +176,12 @@ export function createSuppliersView({ panel, announcePolite }) {
     load({ basis, supplierId: state.selectedSupplierId });
   }
 
-  async function load({ basis = state.basis, supplierId = state.selectedSupplierId } = {}) {
+  async function load({ basis = state.basis, supplierId = state.selectedSupplierId, shipmentId = state.focusShipmentId, lineId = state.focusLineId } = {}) {
     mount();
     state.basis = basis === 'requested' ? 'requested' : 'committed';
     state.selectedSupplierId = supplierId || '';
+    state.focusShipmentId = shipmentId || '';
+    state.focusLineId = lineId || '';
     syncBasisToggle();
 
     state.loading = true;
@@ -186,6 +197,15 @@ export function createSuppliersView({ panel, announcePolite }) {
       state.loading = false;
       state.error = null;
       render();
+      if (state.focusShipmentId) {
+        window.requestAnimationFrame(() => {
+          const row = els.drilldownMount?.querySelector(`tbody tr[data-shipment-id="${state.focusShipmentId}"]`);
+          if (row) {
+            row.classList.add('is-focused-shipment');
+            row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          }
+        });
+      }
     } catch (error) {
       if (isAbortError(error)) return;
       state.loading = false;
@@ -250,12 +270,24 @@ export function createSuppliersView({ panel, announcePolite }) {
     const basisLabel = state.basis === 'requested' ? 'vs. PO Requested Date' : 'vs. Supplier Committed Date';
     const sorted = getSortedSuppliers();
     const lowest = sorted.find((s) => Number(s.delivered) > 0) || sorted[0] || null;
+    const overallDelivered = Number(overall.delivered) || 0;
+    const overallRate = overallDelivered > 0 ? (Number(overall.onTime) / overallDelivered) * 100 : 0;
+    const overallRateTone = overallDelivered === 0 ? '' : overallRate < 58 ? 'is-danger' : overallRate < 63 ? 'is-warning' : 'is-positive';
 
     els.summaryMount.innerHTML = `
+      ${state.focusShipmentId ? `
+        <div class="supplier-focus-banner">
+          <span class="badge badge-info">Focus</span>
+          <div>
+            <strong>Shipment <span class="mono">${escapeHtml(state.focusShipmentId)}</span></strong>
+            <span>${state.focusLineId ? `Line ${escapeHtml(state.focusLineId.slice(0, 8))} · ` : ''}${state.selectedSupplierId ? `supplier ${escapeHtml(state.selectedSupplierId)} · ` : ''}delivered rows are highlighted below. In-transit lines are excluded from the OTD denominator.</span>
+          </div>
+          <button type="button" class="today-link" data-clear-shipment-focus>Clear focus</button>
+        </div>` : ''}
       <div class="kpi-grid">
         <article class="kpi-card">
           <div class="kpi-label"><span>Delivered OTD Rate</span><span class="mono">${escapeHtml(basisLabel)}</span></div>
-          <div class="kpi-value mono">${escapeHtml(formatPct(overall.onTime, overall.delivered))}</div>
+          <div class="kpi-value mono ${overallRateTone}">${escapeHtml(formatPct(overall.onTime, overall.delivered))}</div>
           <div class="kpi-meta mono">${formatInt(overall.onTime)} / ${formatInt(overall.delivered)} delivered shipments</div>
         </article>
 
@@ -301,7 +333,7 @@ export function createSuppliersView({ panel, announcePolite }) {
         const onTime = Number(s.onTime) || 0;
         const pctNum = del > 0 ? (onTime / del) * 100 : 0;
         const pctLabel = formatPct(onTime, del);
-        const fillClass = pctNum < 65 ? 'is-low' : pctNum < 80 ? 'is-mid' : '';
+        const fillClass = pctNum < 58 ? 'is-low' : pctNum < 63 ? 'is-mid' : '';
         const selected = s.supplierId === state.selectedSupplierId;
 
         return `
@@ -327,6 +359,9 @@ export function createSuppliersView({ panel, announcePolite }) {
       .map((s) => {
         const selected = s.supplierId === state.selectedSupplierId;
         const pct = formatPct(s.onTime, s.delivered);
+        const delivered = Number(s.delivered) || 0;
+        const rateNum = delivered > 0 ? (Number(s.onTime) / delivered) * 100 : 0;
+        const rateTone = delivered === 0 ? '' : rateNum < 58 ? 'is-danger' : rateNum < 63 ? 'is-warning' : 'is-positive';
         return `
           <tr
             class="${selected ? 'is-selected' : ''}"
@@ -338,7 +373,7 @@ export function createSuppliersView({ panel, announcePolite }) {
               <div class="mono cell-primary">${escapeHtml(s.supplierId)}</div>
               <div class="cell-secondary">${escapeHtml(s.supplierName || '')}</div>
             </td>
-            <td class="mono cell-primary">${escapeHtml(pct)}</td>
+            <td class="mono cell-primary ${rateTone}">${escapeHtml(pct)}</td>
             <td class="mono">${formatInt(s.onTime)} / ${formatInt(s.delivered)}</td>
             <td class="mono">${formatInt(s.late)}</td>
             <td class="mono">${formatInt(s.inTransit)}</td>
@@ -520,7 +555,7 @@ export function createSuppliersView({ panel, announcePolite }) {
                       : renderBadge('neutral', '•', 'Unclassified');
 
                 return `
-                  <tr>
+                  <tr data-shipment-id="${escapeHtml(s.shipmentId)}">
                     <td class="mono">
                       ${escapeHtml(s.shipmentId)}
                       <button type="button" class="inline-copy-btn" data-copy-text="${escapeHtml(s.shipmentId)}">Copy</button>
@@ -553,9 +588,24 @@ export function createSuppliersView({ panel, announcePolite }) {
     }
   }
 
+  function getAskFocus() {
+    if (!state.selectedSupplierId || !state.data) return null;
+    const supplier = (state.data.suppliers || []).find((row) => row.supplierId === state.selectedSupplierId);
+    return {
+      type: 'supplier',
+      id: state.selectedSupplierId,
+      label: supplier?.name || state.selectedSupplierId,
+      suggestions: [
+        `How reliable is ${supplier?.name || state.selectedSupplierId}?`,
+        'Which past-ETA line should we chase first?',
+      ],
+    };
+  }
+
   return {
     mount,
     load,
     focusSearch,
+    getAskFocus,
   };
 }

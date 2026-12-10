@@ -122,7 +122,7 @@ export function classifyLotHoldOutcome(result, auditLot = null) {
 
   return {
     isNoOp: false,
-    badgeVariant: counts.blockedCount > 0 ? 'warn' : 'info',
+    badgeVariant: 'blocked',
     badgeIcon: '🔒',
     badgeText: `Read-Only Hold (-${formatNumber(counts.eligibleQtyRemoved)} eligible)`,
     title: '',
@@ -278,7 +278,7 @@ export function renderLotHoldEvidenceSections(
       kind: 'reassigned',
       title: 'Reassigned ready orders (replacement lot or qty shifted)',
       count: counts.reassignedCount,
-      badgeVariant: counts.reassignedCount > 0 ? 'info' : 'neutral',
+      badgeVariant: counts.reassignedCount > 0 ? 'brand' : 'neutral',
       orders: counts.reassignedOrders,
       emptyText: 'No ready orders changed lot assignments.',
       open: Boolean(openBuckets.reassigned),

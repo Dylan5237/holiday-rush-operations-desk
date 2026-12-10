@@ -50,6 +50,9 @@ export function createDispatchView({
     unlockPreview: null,
     unlockLoading: false,
     unlockError: null,
+    unlockSlow: false,
+    unlockSeq: 0,
+    unlockTimer: null,
     sku: 'PART001',
     pinnedShipmentLineId: '',
     extraQty: 0,
@@ -659,6 +662,10 @@ export function createDispatchView({
     state.orderError = null;
     state.unlockPreview = null;
     state.unlockError = null;
+    state.unlockLoading = false;
+    state.unlockSlow = false;
+    state.unlockSeq += 1;
+    clearUnlockTimer();
     renderAll();
 
     try {
@@ -708,6 +715,10 @@ export function createDispatchView({
     state.orderError = null;
     state.unlockPreview = null;
     state.unlockError = null;
+    state.unlockLoading = false;
+    state.unlockSlow = false;
+    state.unlockSeq += 1;
+    clearUnlockTimer();
     renderQueue();
     renderDrawer({ focusDrawer });
 
@@ -737,22 +748,31 @@ export function createDispatchView({
   }
 
   async function loadUnlockPreview() {
-    if (!state.selectedOrderId) {
-      return;
-    }
+    if (!state.selectedOrderId) return;
     const orderId = state.selectedOrderId;
     const targetSku = getTargetSkuForDetail(state.orderDetail);
     const shipmentLineId = getActiveShipmentLineId();
     if (!shipmentLineId || state.orderDetail?.order?.orderId !== orderId) {
       state.unlockLoading = false;
+      state.unlockSlow = false;
       state.unlockError = null;
       state.unlockPreview = null;
+      clearUnlockTimer();
       renderDrawer();
       return;
     }
 
+    const seq = ++state.unlockSeq;
     state.unlockLoading = true;
+    state.unlockSlow = false;
     state.unlockError = null;
+    clearUnlockTimer();
+    state.unlockTimer = window.setTimeout(() => {
+      if (seq === state.unlockSeq && state.unlockLoading) {
+        state.unlockSlow = true;
+        renderDrawer();
+      }
+    }, 8000);
     renderDrawer();
 
     try {
@@ -765,20 +785,34 @@ export function createDispatchView({
         expirationDate: state.expirationDate,
         context: state.overview?.context,
       });
-      if (state.selectedOrderId !== orderId) {
-        return;
-      }
+      if (seq !== state.unlockSeq || state.selectedOrderId !== orderId) return;
       state.unlockPreview = data;
       state.unlockLoading = false;
+      state.unlockSlow = false;
       state.unlockError = null;
+      clearUnlockTimer();
       renderDrawer();
     } catch (error) {
+      if (seq !== state.unlockSeq || state.selectedOrderId !== orderId) return;
       if (isAbortError(error)) {
+        state.unlockLoading = false;
+        state.unlockSlow = false;
+        clearUnlockTimer();
+        renderDrawer();
         return;
       }
       state.unlockLoading = false;
+      state.unlockSlow = false;
       state.unlockError = error;
+      clearUnlockTimer();
       renderDrawer();
+    }
+  }
+
+  function clearUnlockTimer() {
+    if (state.unlockTimer) {
+      window.clearTimeout(state.unlockTimer);
+      state.unlockTimer = null;
     }
   }
 
@@ -1026,7 +1060,7 @@ export function createDispatchView({
 
         <article class="kpi-card ${baseBlocked > 0 ? 'kpi-bad' : 'kpi-ok'} ${isSim ? 'is-sim' : ''}">
           <div class="kpi-label"><span>Blocked Orders</span><span class="mono">${escapeHtml(formatInt(dueOrders))} due</span></div>
-          <div class="kpi-value mono">${blockedValueHtml}</div>
+          <div class="kpi-value mono ${baseBlocked > 0 && !isSim ? 'is-danger' : ''}">${blockedValueHtml}</div>
           <div class="kpi-meta">
             <span>${bottlenecks.length > 0 ? `${escapeHtml(bottlenecks.map((b) => b.itemId).join(', '))}` : 'Whole-order policy'}</span>
           </div>
@@ -1465,8 +1499,8 @@ export function createDispatchView({
               <div class="cell-secondary">${escapeHtml(order.customerName || '')}</div>
             </td>
             <td class="mono">
-              <div>${escapeHtml(order.committedShipDate || '—')}</div>
-              ${pastDue ? `<div class="cell-secondary">${renderBadge('warn', '!', 'Past Pick Day', 'badge-compact')}</div>` : ''}
+              <div class="${pastDue ? 'is-danger' : ''}">${escapeHtml(order.committedShipDate || '—')}</div>
+              ${pastDue ? `<div class="cell-secondary">${renderBadge('blocked', '!', 'Past Pick Day', 'badge-compact')}</div>` : ''}
             </td>
             <td class="mono">${formatNumber(order.remainingBaskets)} bskt</td>
             <td class="mono">${escapeHtml(needText)}</td>
@@ -1620,7 +1654,7 @@ export function createDispatchView({
           </div>
           <div class="cell-secondary mono">
             Placed: ${escapeHtml(order.placedDate || '—')} | Commit Ship: ${escapeHtml(order.committedShipDate || '—')}
-            ${pastDue ? renderBadge('warn', '!', 'Past Due on Pick Day', 'badge-compact') : ''}
+            ${pastDue ? renderBadge('blocked', '!', 'Past Due on Pick Day', 'badge-compact') : ''}
           </div>
         </div>
         <button type="button" class="btn-icon drawer-close-btn" data-close-drawer="1" aria-label="Close order drawer">✕</button>
@@ -1735,7 +1769,13 @@ export function createDispatchView({
       return `
         <div class="unlock-card">
           ${assumptionsHtml}
-          <div class="skeleton" style="width: 75%; height: 18px;"></div>
+          ${state.unlockSlow
+            ? `<div class="unlock-slow">
+                 <div class="cell-primary">The preview is taking longer than expected.</div>
+                 <div class="cell-secondary">The engine may be busy. You can retry this read-only request; the order and the pinned snapshot are unchanged.</div>
+                 <button type="button" class="btn btn-secondary btn-sm" data-retry-action="unlock-preview">Retry preview</button>
+               </div>`
+            : `<div class="skeleton" style="width: 75%; height: 18px;"></div>`}
         </div>
       `;
     }
@@ -1876,7 +1916,7 @@ export function createDispatchView({
         </details>
 
         <div class="sim-group">
-          <button type="button" class="btn btn-primary btn-sm" data-copy-chase-index="${idx}">Copy Chase Brief</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-copy-chase-index="${idx}">Copy Chase Brief</button>
           <button
             type="button"
             class="btn btn-sim btn-sm"
@@ -1960,6 +2000,29 @@ export function createDispatchView({
     };
   }
 
+  function getAskFocus() {
+    const order = state.orderDetail?.order;
+    if (!order) return null;
+    const line = getActiveShipmentLineId();
+    const scenario = state.extraQty > 0
+      ? `Current read-only receipt simulation: +${state.extraQty} ${getTargetSkuForDetail(state.orderDetail)} available ${state.availableDate}, expiry ${state.expirationDate}.`
+      : '';
+    return {
+      type: 'order',
+      id: order.orderId,
+      label: `order rank ${order.rank} (${order.customerName}, commit ${order.committedShipDate})`,
+      orderId: order.orderId,
+      shipmentLineId: line,
+      sku: getTargetSkuForDetail(state.orderDetail),
+      context: state.overview?.context || null,
+      scenario,
+      suggestions: [
+        `What is the minimum qualified receipt for order rank ${order.rank}?`,
+        `Which shortage blocks order rank ${order.rank}?`,
+      ],
+    };
+  }
+
   return {
     mount,
     load,
@@ -1969,5 +2032,6 @@ export function createDispatchView({
     resetQty,
     closeDrawerIfOpen,
     getContextSummary,
+    getAskFocus,
   };
 }

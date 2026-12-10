@@ -117,6 +117,8 @@ export function createOverviewView({ panel, onJumpToFefo, onJumpToSuppliers, onO
     const blockedOrders = dispatch.blocked ?? dispatch.blockedOrders ?? (dueOrders !== undefined && readyOrders !== undefined ? Number(dueOrders) - Number(readyOrders) : undefined);
 
     const otdMetrics = normalizeOtdSummary(supplierOtd);
+    const otdPct = Number.parseFloat(otdMetrics.primaryPct);
+    const otdTone = Number.isFinite(otdPct) ? (otdPct < 58 ? 'is-danger' : otdPct < 63 ? 'is-warning' : 'is-positive') : '';
     const stockStats = normalizeStockStats(stock);
     const totalLots = stockStats.totalLots;
     const expiredOrShort =
@@ -138,13 +140,13 @@ export function createOverviewView({ panel, onJumpToFefo, onJumpToSuppliers, onO
 
           <article class="kpi-card">
             <div class="kpi-label"><span>Expiring &amp; Expired Stock</span><span class="mono">Day-21 Rule</span></div>
-            <div class="kpi-value mono">${totalLots ? escapeHtml(formatPct(expiredOrShort, totalLots)) : '—'}</div>
+            <div class="kpi-value mono ${totalLots && expiredOrShort > 0 ? 'is-warning' : ''}">${totalLots ? escapeHtml(formatPct(expiredOrShort, totalLots)) : '—'}</div>
             <div class="kpi-meta mono">${formatInt(stockStats.expired)} expired · ${formatInt(stockStats.shortShelfLife)} &lt;= 21d excluded</div>
           </article>
 
           <article class="kpi-card">
             <div class="kpi-label"><span>Delivered OTD Rate</span><span class="mono">${escapeHtml(otdMetrics.basisLabel)}</span></div>
-            <div class="kpi-value mono">${escapeHtml(otdMetrics.primaryPct)}</div>
+            <div class="kpi-value mono ${otdTone}">${escapeHtml(otdMetrics.primaryPct)}</div>
             <div class="kpi-meta">
               <span class="mono">${escapeHtml(otdMetrics.secondaryText)}</span>
               <button type="button" class="link-btn" data-jump-suppliers="1">Details →</button>
@@ -285,10 +287,10 @@ export function createOverviewView({ panel, onJumpToFefo, onJumpToSuppliers, onO
 
   function renderHealthBar(stats) {
     const segments = [
-      { key: 'expired', label: 'Expired', count: stats.expired ?? 0, cls: 'health-seg-expired', dot: '#DC2626' },
-      { key: 'short', label: 'Expiring <= 21d (Excluded)', count: stats.shortShelfLife ?? 0, cls: 'health-seg-short', dot: '#D97706' },
-      { key: 'eligible', label: 'Eligible > 21d', count: stats.eligible ?? 0, cls: 'health-seg-eligible', dot: '#16A34A' },
-      { key: 'zero', label: 'Zero Qty', count: stats.zeroQty ?? 0, cls: 'health-seg-zero', dot: '#94A3B8' },
+      { key: 'expired', label: 'Expired', count: stats.expired ?? 0, cls: 'health-seg-expired', dot: 'var(--status-blocked-fg)' },
+      { key: 'short', label: 'Expiring <= 21d (Excluded)', count: stats.shortShelfLife ?? 0, cls: 'health-seg-short', dot: 'var(--status-warn-fg)' },
+      { key: 'eligible', label: 'Eligible > 21d', count: stats.eligible ?? 0, cls: 'health-seg-eligible', dot: 'var(--status-ready-fg)' },
+      { key: 'zero', label: 'Zero Qty', count: stats.zeroQty ?? 0, cls: 'health-seg-zero', dot: 'var(--text-secondary)' },
     ];
     const total = segments.reduce((acc, seg) => acc + seg.count, 0) || stats.totalLots || 0;
 

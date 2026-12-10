@@ -68,7 +68,16 @@ export function formatTimestamp(ts) {
   if (!ts) {
     return '—';
   }
-  return String(ts);
+  const date = new Date(ts);
+  if (Number.isNaN(date.getTime())) {
+    return String(ts);
+  }
+  const stamp = new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: false,
+    timeZone: 'UTC',
+  }).format(date).replace(',', '');
+  return `${stamp} UTC`;
 }
 
 export function formatInt(value) {

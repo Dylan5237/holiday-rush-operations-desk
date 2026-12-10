@@ -1,0 +1,375 @@
+import { fetchPartnerArtifact, fetchPartnerToday, isAbortError } from '../api.js';
+import { evidenceChip } from '../answer.js';
+import { copyText, escapeHtml, formatInt, formatTimestamp, renderErrorBanner } from '../format.js';
+
+const CATEGORY = {
+  'standup-brief': 'Daily standup',
+  'chase-message': 'Supplier chase',
+  'hold-notice': 'Quality',
+  'customer-impact': 'Customer care',
+  'policy-memo': 'Pick policy',
+};
+
+const FALLBACK_MATERIALS = [
+  { kind: 'standup-brief', title: 'Standup brief', description: 'Three sentences for the floor huddle, with the decisions you need back.' },
+  { kind: 'chase-message', title: 'Supplier chase message', description: 'Draft to the selected supplier with the PO, quantity, ETA and the ask.' },
+  { kind: 'hold-notice', title: 'Lot hold notice', description: 'Quality and floor instruction with the reassignment scope.' },
+  { kind: 'customer-impact', title: 'Customer-impact list', description: 'The blocked orders, ranked by promise date, for customer service.' },
+  { kind: 'policy-memo', title: 'Policy memo', description: 'Promise-date versus count-first plans, with entered and displaced orders.' },
+];
+
+const DECISION_FOR_KIND = {
+  'standup-brief': 'candy-canes',
+  'chase-message': 'candy-canes',
+  'hold-notice': 'gingerbread-hold',
+  'customer-impact': 'candy-canes',
+  'policy-memo': 'policy',
+};
+
+function boundaryOf(artifact) {
+  const section = (artifact?.sections || []).find((item) => item.heading === 'Boundary');
+  return (section?.blocks || []).find((block) => block.type === 'note')?.text || 'Read-only. No business data was changed and nothing was sent.';
+}
+
+export function createActionsView({ panel, getPickDay, getWeatherMode, getPartner, getChaseContext, onNavigate, onOpenView, onData }) {
+  const state = {
+    mounted: false,
+    data: null,
+    loading: false,
+    error: null,
+    selectedKind: 'standup-brief',
+    cache: {},
+    artifactLoading: false,
+    artifactError: null,
+    confirmRegenerate: false,
+  };
+
+  let els = {};
+
+  function mount() {
+    if (state.mounted) return;
+    panel.innerHTML = `
+      <div class="actions-view">
+        <header class="actions-head">
+          <div>
+            <span class="actions-kicker">Prepared materials</span>
+            <h2>Action Kit</h2>
+            <p>Partner-prepared materials from the pinned snapshot and the selected decision. Drafts only — nothing is sent or executed.</p>
+          </div>
+          <div class="actions-head-side" id="actions-head-side"></div>
+        </header>
+        <div class="actions-context" id="actions-context"></div>
+        <div class="actions-layout">
+          <aside class="actions-list" id="actions-list" aria-label="Prepared materials"></aside>
+          <section class="actions-editor" id="actions-editor" aria-live="polite"></section>
+        </div>
+      </div>
+    `;
+    els = {
+      headSide: panel.querySelector('#actions-head-side'),
+      context: panel.querySelector('#actions-context'),
+      list: panel.querySelector('#actions-list'),
+      editor: panel.querySelector('#actions-editor'),
+    };
+    panel.addEventListener('click', onClick);
+    panel.addEventListener('input', onInput);
+    state.mounted = true;
+  }
+
+  function materials() {
+    const catalog = state.data?.artifacts || [];
+    if (!catalog.length) return FALLBACK_MATERIALS;
+    return catalog.map((item) => ({
+      ...item,
+      title: item.title || FALLBACK_MATERIALS.find((row) => row.kind === item.kind)?.title || item.kind,
+      description: item.description || FALLBACK_MATERIALS.find((row) => row.kind === item.kind)?.description || '',
+    }));
+  }
+
+  async function load(route = {}) {
+    mount();
+    if (route.kind && materials().some((item) => item.kind === route.kind)) {
+      state.selectedKind = route.kind;
+    }
+    state.loading = !getPartner?.();
+    state.error = null;
+    render();
+    if (getPartner?.()) {
+      state.data = getPartner();
+      state.loading = false;
+      render();
+      ensureArtifact(state.selectedKind);
+      return;
+    }
+    try {
+      const data = await fetchPartnerToday({ pickDay: getPickDay(), weatherMode: getWeatherMode() });
+      state.data = data;
+      state.loading = false;
+      if (typeof onData === 'function') onData(data);
+    } catch (error) {
+      if (isAbortError(error)) return;
+      state.loading = false;
+      state.error = error;
+    }
+    render();
+    if (!state.error) ensureArtifact(state.selectedKind);
+  }
+
+  function render() {
+    if (!state.mounted) return;
+    renderHeader();
+    renderList();
+    renderEditor();
+  }
+
+  function renderHeader() {
+    const context = state.data?.context || {};
+    els.headSide.innerHTML = `
+      <span class="badge badge-draft">Draft only · not sent</span>
+      <span class="badge badge-neutral">Read-only</span>
+    `;
+    els.context.innerHTML = `
+      <div><span>Pick Day</span><strong class="mono">${escapeHtml(context.pickDay || getPickDay())}</strong></div>
+      <div><span>ERP Snapshot</span><strong class="mono">${escapeHtml(context.snapshotDate || '—')}</strong></div>
+      <div><span>Weather basis</span><strong>${escapeHtml(state.data?.scenario?.humidityLabel || getWeatherMode())}</strong></div>
+      <div><span>Dataset</span><strong class="mono">${escapeHtml(String(context.datasetVersion || '').slice(0, 12) || '—')}</strong></div>
+      <div class="actions-context-note">Materials follow the current Pick Day and the selected chase line. They are not approvals, tasks or sent messages.</div>
+    `;
+  }
+
+  function renderList() {
+    if (state.loading) {
+      els.list.innerHTML = '<div class="actions-skeleton"></div><div class="actions-skeleton"></div><div class="actions-skeleton"></div>';
+      return;
+    }
+    if (state.error) {
+      els.list.innerHTML = '';
+      return;
+    }
+    els.list.innerHTML = `
+      <div class="actions-list-head"><span>${formatInt(materials().length)} materials</span><span>Generated from engine data</span></div>
+      ${materials()
+        .map((item) => {
+          const selected = item.kind === state.selectedKind;
+          const cached = state.cache[item.kind];
+          return `
+            <button type="button" class="actions-item${selected ? ' is-selected' : ''}" data-artifact-kind="${escapeHtml(item.kind)}" aria-pressed="${selected}">
+              <span class="actions-item-top"><span class="actions-category">${escapeHtml(CATEGORY[item.kind] || 'Material')}</span><span class="actions-item-state">${cached ? (cached.edited ? 'Edited' : 'Prepared') : 'Draft'}</span></span>
+              <span class="actions-item-title">${escapeHtml(item.title)}</span>
+              <span class="actions-item-desc">${escapeHtml(item.description || '')}</span>
+            </button>`;
+        })
+        .join('')}
+    `;
+  }
+
+  function currentContext() {
+    return state.data?.context || {};
+  }
+
+  function staleReason(kind, cache) {
+    if (!cache?.artifact) return '';
+    const artifact = cache.artifact;
+    if (artifact.scenario?.pickDay && artifact.scenario.pickDay !== getPickDay()) {
+      return `Generated for Pick Day ${artifact.scenario.pickDay}; the workspace is now on ${getPickDay()}.`;
+    }
+    if (artifact.scenario?.weatherMode && artifact.scenario.weatherMode !== getWeatherMode()) {
+      return `Generated with the ${artifact.scenario.weatherMode} weather basis; the workspace now uses ${getWeatherMode()}.`;
+    }
+    if (kind === 'chase-message') {
+      const chase = getChaseContext?.();
+      if (chase) {
+        const params = artifact.params || {};
+        if (params.lineId && chase.lineId && params.lineId !== chase.lineId) {
+          return 'The selected chase line changed after this draft was generated.';
+        }
+        if (Number(params.askQty) !== Number(chase.askQty) || String(params.availableDate) !== String(chase.availableDate)) {
+          return 'The chase assumptions changed after this draft was generated.';
+        }
+      }
+    }
+    return '';
+  }
+
+  function renderEditor() {
+    if (state.loading) {
+      els.editor.innerHTML = `<div class="today-loading-panel"><span class="today-loading-dot"></span><span>Preparing the action kit…</span></div>`;
+      return;
+    }
+    if (state.error) {
+      els.editor.innerHTML = renderErrorBanner({ title: 'The action kit could not load the pinned snapshot', error: state.error, retryAction: 'actions-retry' });
+      return;
+    }
+    const item = materials().find((row) => row.kind === state.selectedKind) || materials()[0];
+    if (!item) {
+      els.editor.innerHTML = '<div class="today-empty">No prepared materials are available.</div>';
+      return;
+    }
+    const cache = state.cache[item.kind];
+    if (state.artifactLoading && !cache) {
+      els.editor.innerHTML = `<div class="today-loading-panel"><span class="today-loading-dot"></span><span>Preparing ${escapeHtml(item.title)} from the engine…</span></div>`;
+      return;
+    }
+    if (state.artifactError && !cache) {
+      els.editor.innerHTML = renderErrorBanner({ title: 'The material could not be prepared', error: state.artifactError, retryAction: 'actions-artifact-retry' });
+      return;
+    }
+    if (!cache) {
+      els.editor.innerHTML = `<div class="today-empty">Choose a material to prepare it from the current snapshot.</div>`;
+      return;
+    }
+    const artifact = cache.artifact;
+    const stale = staleReason(item.kind, cache);
+    els.editor.innerHTML = `
+      <div class="actions-editor-head">
+        <div>
+          <div class="actions-editor-meta"><span class="actions-category">${escapeHtml(CATEGORY[item.kind] || 'Material')}</span><span class="badge badge-draft">Draft · not sent</span></div>
+          <h3>${escapeHtml(artifact.title)}</h3>
+          <p>${escapeHtml(item.description || '')}</p>
+        </div>
+        <div class="actions-editor-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-action="copy">Copy</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-action="download">Download .md</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="regenerate">${state.confirmRegenerate ? 'Confirm regenerate' : 'Regenerate'}</button>
+        </div>
+      </div>
+      <div class="actions-meta-line">
+        <span>Prepared <strong>${escapeHtml(formatTimestamp(artifact.generatedAt || ''))}</strong></span>
+        <span>Source <strong>${escapeHtml(artifact.scenario?.humidityLabel || getWeatherMode())}</strong></span>
+        <span>Pick Day <strong class="mono">${escapeHtml(artifact.scenario?.pickDay || currentContext().pickDay || getPickDay())}</strong></span>
+        <span>Read-only · no ERP writes</span>
+      </div>
+      ${stale ? `<div class="today-draft-stale ${cache.edited ? 'is-edited' : ''}">
+        <strong>${cache.edited ? 'Manual edits may not match the current context.' : 'This material is out of date.'}</strong>
+        <span>${escapeHtml(stale)} Regenerating replaces the current text${cache.edited ? ' and your manual edits' : ''}.</span>
+        <button type="button" class="btn btn-secondary btn-xs" data-action="regenerate">${state.confirmRegenerate ? 'Confirm regenerate' : 'Regenerate'}</button>
+      </div>` : ''}
+      <textarea class="actions-body" id="actions-body" spellcheck="true">${escapeHtml(cache.body)}</textarea>
+      <p class="actions-boundary">${escapeHtml(boundaryOf(artifact))}</p>
+      <div class="actions-sources">
+        <div class="actions-sources-head">Verified sources</div>
+        <div class="brief-evidence">${(artifact.sources || []).map((source) => evidenceChip(source)).join('') || '<span class="cell-secondary">No record links for this material.</span>'}</div>
+      </div>
+      <div class="actions-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-action="open-decision">Open the decision in Today →</button>
+        <span class="cell-secondary">${cache.edited ? 'Edited in this browser · ' : ''}Nothing has been sent.</span>
+      </div>
+    `;
+  }
+
+  async function ensureArtifact(kind, force = false) {
+    if (!kind) return;
+    if (state.cache[kind] && !force) return;
+    if (force && state.cache[kind]?.edited && !state.confirmRegenerate) {
+      state.confirmRegenerate = true;
+      render();
+      return;
+    }
+    state.confirmRegenerate = false;
+    if (state.artifactLoading) return;
+    state.selectedKind = kind;
+    state.artifactLoading = true;
+    state.artifactError = null;
+    render();
+    try {
+      const params = {};
+      if (kind === 'chase-message') {
+        const chase = getChaseContext?.();
+        if (chase) {
+          params.lineId = chase.lineId;
+          params.askQty = chase.askQty;
+          params.availableDate = chase.availableDate;
+        }
+      }
+      const artifact = await fetchPartnerArtifact({
+        kind,
+        params,
+        pickDay: getPickDay(),
+        weatherMode: getWeatherMode(),
+      }, 'actions-artifact');
+      state.cache[kind] = { artifact, body: artifact.body, edited: false };
+      state.artifactLoading = false;
+    } catch (error) {
+      state.artifactLoading = false;
+      state.artifactError = error;
+    }
+    render();
+  }
+
+  function onClick(event) {
+    const item = event.target.closest('[data-artifact-kind]');
+    if (item) {
+      state.selectedKind = item.getAttribute('data-artifact-kind');
+      state.confirmRegenerate = false;
+      render();
+      ensureArtifact(state.selectedKind);
+      return;
+    }
+    const retry = event.target.closest('[data-retry-action]');
+    if (retry) {
+      const action = retry.getAttribute('data-retry-action');
+      if (action === 'actions-retry') load();
+      if (action === 'actions-artifact-retry') ensureArtifact(state.selectedKind, true);
+      return;
+    }
+    const evidence = event.target.closest('[data-evidence-type]');
+    if (evidence) {
+      const type = evidence.getAttribute('data-evidence-type');
+      const id = evidence.getAttribute('data-evidence-id');
+      const itemId = evidence.getAttribute('data-evidence-item');
+      if (type && id && typeof onNavigate === 'function') onNavigate({ type, id, itemId });
+      return;
+    }
+    const action = event.target.closest('[data-action]')?.getAttribute('data-action');
+    if (!action) return;
+    const cache = state.cache[state.selectedKind];
+    if (action === 'copy' && cache) {
+      copyText(cache.body).then((ok) => {
+        const button = els.editor.querySelector('[data-action="copy"]');
+        if (button && ok) {
+          const previous = button.textContent;
+          button.textContent = 'Copied';
+          window.setTimeout(() => { if (button.isConnected) button.textContent = previous; }, 1400);
+        }
+      });
+      return;
+    }
+    if (action === 'download' && cache) {
+      const blob = new Blob([cache.body], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = cache.artifact?.filename || 'holiday-rush-material.md';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      return;
+    }
+    if (action === 'regenerate') {
+      ensureArtifact(state.selectedKind, true);
+      return;
+    }
+    if (action === 'open-decision') {
+      if (typeof onOpenView === 'function') {
+        onOpenView('brief', { decision: DECISION_FOR_KIND[state.selectedKind] || 'candy-canes' });
+      }
+    }
+  }
+
+  function onInput(event) {
+    if (event.target.id !== 'actions-body') return;
+    const cache = state.cache[state.selectedKind];
+    if (!cache) return;
+    cache.body = event.target.value;
+    cache.edited = true;
+    state.confirmRegenerate = false;
+    const stateTag = els.list.querySelector(`[data-artifact-kind="${state.selectedKind}"] .actions-item-state`);
+    if (stateTag) stateTag.textContent = 'Edited';
+  }
+
+  return {
+    load,
+    getMaterials: () => materials(),
+  };
+}

@@ -8,20 +8,133 @@
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./shell.css">
   <link rel="stylesheet" href="./today.css">
+  <link rel="stylesheet" href="./actions.css">
 </head>
 <body>
   <a class="skip-link" href="#main-workspace">Skip to main workspace</a>
 
   <div class="app-shell">
-    <header class="top-bar" aria-label="Global operations context">
-      <div class="top-bar-main">
-        <div class="brand-group">
-          <div class="brand-mark" aria-hidden="true"><img src="./icon-192.png" alt="" width="34" height="34"></div>
-          <div class="brand-titles">
-            <h1 class="app-title">Holiday Rush</h1>
-            <p class="app-tagline">Operations Workspace · Harrisburg, PA</p>
-          </div>
+    <div class="nav-backdrop" id="nav-backdrop" hidden></div>
+
+    <aside class="side-nav" id="side-nav" aria-label="Operations navigation">
+      <div class="side-brand">
+        <div class="brand-mark" aria-hidden="true"><img src="./icon-192.png" alt="" width="30" height="30"></div>
+        <div class="side-brand-copy">
+          <strong>Holiday Rush</strong>
+          <span>AI Operations Desk</span>
+        </div>
+      </div>
+      <div class="side-scope">Harrisburg · LOC-WARE-001</div>
+
+      <nav class="side-group" aria-label="Operations views">
+        <div class="side-label">Operations workspace</div>
+        <button type="button" class="side-item" data-view="brief" aria-current="page">
+          <span class="side-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/></svg>
+          </span>
+          <span class="side-item-label">Today</span>
+          <span class="side-badge" data-badge="brief"></span>
+        </button>
+        <button type="button" class="side-item" data-view="dispatch">
+          <span class="side-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9v10H4z"/><path d="M13 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></svg>
+          </span>
+          <span class="side-item-label">Monday Dispatch</span>
+          <span class="side-badge" data-badge="dispatch"></span>
+        </button>
+        <button type="button" class="side-item" data-view="fefo">
+          <span class="side-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z"/><path d="m4 12 8 4.5 8-4.5"/><path d="m4 16.5 8 4.5 8-4.5"/></svg>
+          </span>
+          <span class="side-item-label">FEFO Lot Picker</span>
+          <span class="side-badge" data-badge="fefo"></span>
+        </button>
+        <button type="button" class="side-item" data-view="suppliers">
+          <span class="side-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16V7h10v9"/><path d="M13 11h4l4 3v2h-8"/><circle cx="7" cy="18" r="1.7"/><circle cx="17" cy="18" r="1.7"/></svg>
+          </span>
+          <span class="side-item-label">Suppliers &amp; OTD</span>
+          <span class="side-badge" data-badge="suppliers"></span>
+        </button>
+        <button type="button" class="side-item" data-view="humidity">
+          <span class="side-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s5.5 6 5.5 10a5.5 5.5 0 0 1-11 0C6.5 9 12 3 12 3Z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/></svg>
+          </span>
+          <span class="side-item-label">Humidity &amp; Alerts</span>
+          <span class="side-badge" data-badge="humidity"></span>
+        </button>
+        <button type="button" class="side-item" data-view="overview">
+          <span class="side-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          </span>
+          <span class="side-item-label">Warehouse Overview</span>
+          <span class="side-badge" data-badge="overview"></span>
+        </button>
+        <div class="side-label side-label-spaced">Actions</div>
+        <button type="button" class="side-item" data-view="actions">
+          <span class="side-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v5h4"/><path d="M10 12h5M10 16h5"/></svg>
+          </span>
+          <span class="side-item-label">Action Kit</span>
+          <span class="side-badge" data-badge="actions"></span>
+        </button>
+      </nav>
+
+      <div class="side-foot">
+        <button type="button" class="side-evidence" id="btn-side-evidence">
+          <span class="side-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.2 2.9 7.7 7 9 4.1-1.3 7-4.8 7-9V6l-7-3Z"/><path d="m9 11.5 2 2 4-4"/></svg>
+          </span>
+          <span>System &amp; SCO evidence</span>
+          <span class="side-chevron" aria-hidden="true">›</span>
+        </button>
+        <div class="side-source">
+          <div class="side-source-row"><span class="side-source-dot" id="side-source-dot" aria-hidden="true"></span><strong id="side-source-text">Read-only engine</strong></div>
+          <small id="side-source-meta">Zero ERP writes</small>
+        </div>
+      </div>
+    </aside>
+
+    <div class="app-main">
+      <header class="top-bar" aria-label="Global operations context">
+        <button type="button" class="btn-icon mobile-nav-trigger" id="btn-mobile-nav" aria-label="Open navigation" aria-expanded="false" aria-controls="side-nav">☰</button>
+
+        <div class="view-heading">
+          <h1 class="view-title" id="view-title">Today</h1>
+          <p class="view-subtitle" id="view-subtitle">Decision workspace</p>
+        </div>
+
+        <div class="scenario-bar" role="group" aria-label="Business dates and weather basis">
+          <span class="scenario-chip scenario-frozen" id="ctx-snapshot-wrap" title="Frozen ERP snapshot date (read-only baseline facts)">
+            <span class="scenario-key">ERP</span>
+            <strong class="mono" id="ctx-snapshot">—</strong>
+            <span class="scenario-ro">Frozen</span>
+          </span>
+          <label class="scenario-chip" for="ctx-pick-day">
+            <span class="scenario-key">Pick</span>
+            <select id="ctx-pick-day" class="scenario-select mono" aria-label="Scenario Pick Day">
+              <option value="2026-12-11">2026-12-11 Fri</option>
+              <option value="2026-12-14" selected>2026-12-14 Mon</option>
+              <option value="2026-12-15">2026-12-15 Tue</option>
+              <option value="2026-12-18">2026-12-18 Fri</option>
+            </select>
+          </label>
+          <label class="scenario-chip" for="ctx-weather-mode">
+            <span class="weather-dot" id="weather-dot" aria-hidden="true"></span>
+            <span class="scenario-key">Weather</span>
+            <select id="ctx-weather-mode" class="scenario-select" aria-label="Weather basis">
+              <option value="demo" selected>Synthetic replay</option>
+              <option value="recorded">Recorded</option>
+              <option value="live">Live NWS</option>
+            </select>
+            <span class="scenario-meta mono" id="ctx-weather-rh"></span>
+          </label>
+          <span class="badge badge-sim mono" id="top-sim-indicator" hidden></span>
+        </div>
+
+        <div class="top-actions">
           <button
             type="button"
             class="status-pill is-checking"
@@ -30,203 +143,42 @@
             title="Live backend status from /api/holiday-rush/health — click for details"
           >
             <span class="status-dot" aria-hidden="true"></span>
-            <span id="health-pill-text">Checking API…</span>
+            <span id="health-pill-text">Checking…</span>
           </button>
-        </div>
-
-        <div class="system-actions" role="group" aria-label="System controls">
-          <button type="button" class="btn btn-ghost btn-sm" data-language-toggle lang="zh-CN" aria-label="切换为简体中文">中文</button>
+          <button type="button" class="btn btn-ghost btn-sm language-toggle" data-language-toggle lang="zh-CN" aria-label="切换为简体中文">中文</button>
           <details class="system-menu" id="system-menu">
-            <summary class="btn btn-ghost btn-sm system-trigger" id="system-menu-trigger">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <summary class="btn btn-ghost btn-sm system-trigger" id="system-menu-trigger" aria-label="System menu">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/>
                 <path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1m0-14.2L17 7M7 17l-2.1 2.1"/>
               </svg>
               <span>System</span>
-              <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
             </summary>
             <div class="system-menu-panel">
               <button type="button" class="system-menu-item" id="btn-open-sco" aria-haspopup="dialog">Details &amp; SCO</button>
               <button type="button" class="system-menu-item" id="btn-open-policy" aria-haspopup="dialog">Policy &amp; Shortcuts</button>
             </div>
           </details>
-        </div>
-      </div>
-
-      <div class="operations-bar" role="group" aria-label="Warehouse controls">
-        <div class="timeline-pair" aria-label="Separated business timelines">
-          <div
-            class="timeline-chip timeline-readonly"
-            id="ctx-snapshot-wrap"
-            title="Frozen ERP snapshot date (read-only baseline facts)"
-          >
-            <span class="timeline-label">ERP Snapshot</span>
-            <span class="mono timeline-value" id="ctx-snapshot">Loading…</span>
-            <span class="timeline-ro-tag">Frozen</span>
-          </div>
-
-          <div class="timeline-chip timeline-picker">
-            <label class="timeline-label" for="ctx-pick-day">Pick Day</label>
-            <select id="ctx-pick-day" class="select-input mono" aria-label="Scenario Pick Day">
-              <option value="2026-12-11">2026-12-11 (Fri)</option>
-              <option value="2026-12-14" selected>2026-12-14 (Mon)</option>
-              <option value="2026-12-15">2026-12-15 (Tue)</option>
-              <option value="2026-12-18">2026-12-18 (Fri)</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="operations-actions" role="group" aria-label="Warehouse actions">
-          <div class="lot-hold-demo-zone">
-            <button type="button" class="btn btn-lot-hold-demo" id="btn-open-lot-hold-demo" aria-haspopup="dialog">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m8 5 12 7-12 7z"/></svg>
-              <span>Run Lot Hold Demo</span>
-            </button>
-          </div>
-
-          <span class="badge badge-sim mono" id="top-sim-indicator" hidden></span>
-
-          <button type="button" class="weather-pill is-normal" id="weather-pill" aria-label="Open Humidity and Alerts view">
-            <span class="weather-pill-icon" aria-hidden="true">☁</span>
-            <span class="weather-pill-text" id="weather-pill-text">Weather…</span>
+          <button type="button" class="btn btn-ask" id="btn-global-ask" aria-label="Ask Partner">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3Z"/><path d="m18.5 15 .8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z"/></svg>
+            <span>Ask Partner</span>
+            <kbd>⌘K</kbd>
           </button>
         </div>
-      </div>
+      </header>
 
       <div id="global-context-banner" class="context-alert" hidden role="status"></div>
 
-      <nav class="tab-nav" aria-label="Operations views">
-        <div role="tablist" class="tab-list" aria-label="Primary workbench views">
-          <button
-            type="button"
-            role="tab"
-            id="tab-brief"
-            class="tab-btn"
-            aria-selected="true"
-            aria-controls="panel-brief"
-            tabindex="0"
-            data-tab="brief"
-          >
-            <span>Today</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="tab-dispatch"
-            class="tab-btn"
-            aria-selected="false"
-            aria-controls="panel-dispatch"
-            tabindex="-1"
-            data-tab="dispatch"
-          >
-            <span>Monday Dispatch</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="tab-fefo"
-            class="tab-btn"
-            aria-selected="false"
-            aria-controls="panel-fefo"
-            tabindex="-1"
-            data-tab="fefo"
-          >
-            <span>FEFO Lot Picker</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="tab-suppliers"
-            class="tab-btn"
-            aria-selected="false"
-            aria-controls="panel-suppliers"
-            tabindex="-1"
-            data-tab="suppliers"
-          >
-            <span>Suppliers &amp; OTD</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="tab-humidity"
-            class="tab-btn"
-            aria-selected="false"
-            aria-controls="panel-humidity"
-            tabindex="-1"
-            data-tab="humidity"
-          >
-            <span>Humidity &amp; Alerts</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="tab-overview"
-            class="tab-btn"
-            aria-selected="false"
-            aria-controls="panel-overview"
-            tabindex="-1"
-            data-tab="overview"
-          >
-            <span>Warehouse Overview</span>
-          </button>
-        </div>
-      </nav>
-    </header>
-
-    <main id="main-workspace" class="workspace" tabindex="-1">
-      <section
-        id="panel-brief"
-        class="tab-panel"
-        role="tabpanel"
-        aria-labelledby="tab-brief"
-        data-tab-panel="brief"
-      ></section>
-
-      <section
-        id="panel-dispatch"
-        class="tab-panel"
-        role="tabpanel"
-        aria-labelledby="tab-dispatch"
-        data-tab-panel="dispatch"
-        hidden
-      ></section>
-
-      <section
-        id="panel-fefo"
-        class="tab-panel"
-        role="tabpanel"
-        aria-labelledby="tab-fefo"
-        data-tab-panel="fefo"
-        hidden
-      ></section>
-
-      <section
-        id="panel-suppliers"
-        class="tab-panel"
-        role="tabpanel"
-        aria-labelledby="tab-suppliers"
-        data-tab-panel="suppliers"
-        hidden
-      ></section>
-
-      <section
-        id="panel-humidity"
-        class="tab-panel"
-        role="tabpanel"
-        aria-labelledby="tab-humidity"
-        data-tab-panel="humidity"
-        hidden
-      ></section>
-
-      <section
-        id="panel-overview"
-        class="tab-panel"
-        role="tabpanel"
-        aria-labelledby="tab-overview"
-        data-tab-panel="overview"
-        hidden
-      ></section>
-    </main>
+      <main id="main-workspace" class="workspace" tabindex="-1">
+        <section id="panel-brief" class="view-panel" data-view-panel="brief" aria-label="Today decision workspace"></section>
+        <section id="panel-dispatch" class="view-panel" data-view-panel="dispatch" aria-label="Monday Dispatch" hidden></section>
+        <section id="panel-fefo" class="view-panel" data-view-panel="fefo" aria-label="FEFO Lot Picker" hidden></section>
+        <section id="panel-suppliers" class="view-panel" data-view-panel="suppliers" aria-label="Suppliers and OTD" hidden></section>
+        <section id="panel-humidity" class="view-panel" data-view-panel="humidity" aria-label="Humidity and Alerts" hidden></section>
+        <section id="panel-overview" class="view-panel" data-view-panel="overview" aria-label="Warehouse Overview" hidden></section>
+        <section id="panel-actions" class="view-panel" data-view-panel="actions" aria-label="Action Kit" hidden></section>
+      </main>
+    </div>
   </div>
 
   <!-- Screen reader live regions -->
@@ -301,13 +253,14 @@
           <article class="policy-card">
             <h3>Keyboard Shortcuts</h3>
             <dl class="shortcut-list">
-              <div class="shortcut-row"><dt><kbd>ArrowLeft</kbd> / <kbd>ArrowRight</kbd></dt><dd>Navigate primary tabs (in tab bar) or simulation presets</dd></div>
+              <div class="shortcut-row"><dt><kbd>⌘K</kbd> / <kbd>Ctrl K</kbd></dt><dd>Open Ask Partner</dd></div>
+              <div class="shortcut-row"><dt><kbd>ArrowLeft</kbd> / <kbd>ArrowRight</kbd></dt><dd>Navigate primary views (when the sidebar has focus)</dd></div>
               <div class="shortcut-row"><dt><kbd>ArrowUp</kbd> / <kbd>ArrowDown</kbd></dt><dd>Move active selection across dispatch orders; ±1 in Qty input (<kbd>Shift</kbd> for ±5)</dd></div>
               <div class="shortcut-row"><dt><kbd>Enter</kbd> / <kbd>Space</kbd></dt><dd>Open order inspection drawer / bottom sheet</dd></div>
               <div class="shortcut-row"><dt><kbd>/</kbd></dt><dd>Focus search or SKU query input</dd></div>
               <div class="shortcut-row"><dt><kbd>[</kbd> / <kbd>]</kbd></dt><dd>Step simulation receipt quantity -1 / +1</dd></div>
               <div class="shortcut-row"><dt><kbd>0</kbd></dt><dd>Reset simulation receipt quantity to +0</dd></div>
-              <div class="shortcut-row"><dt><kbd>Esc</kbd></dt><dd>Close the open dialog or mobile order drawer</dd></div>
+              <div class="shortcut-row"><dt><kbd>Esc</kbd></dt><dd>Close the open dialog, drawer or mobile navigation</dd></div>
             </dl>
           </article>
         </div>

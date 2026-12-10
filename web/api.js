@@ -73,7 +73,7 @@ async function readPayload(response) {
   return payload;
 }
 
-async function requestJson(path, params = {}, channel = 'default') {
+async function requestJson(path, params = {}, channel = 'default', { timeoutMs = 20000 } = {}) {
   const base = getApiBase();
   const query = new URLSearchParams();
 
@@ -86,7 +86,12 @@ async function requestJson(path, params = {}, channel = 'default') {
 
   const qs = query.toString();
   const url = `${base}${path}${qs ? `?${qs}` : ''}`;
-  const { signal, cleanup } = abortAndCreateSignal(channel);
+  const { controller, signal, cleanup } = abortAndCreateSignal(channel);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
 
   try {
     const response = await fetch(url, {
@@ -96,6 +101,14 @@ async function requestJson(path, params = {}, channel = 'default') {
     });
     return await readPayload(response);
   } catch (error) {
+    if (timedOut) {
+      throw new ApiError({
+        status: 0,
+        code: 'REQUEST_TIMEOUT',
+        message: 'The read-only request took too long. The engine may be busy; retry or check the backend.',
+        isNetworkError: true,
+      });
+    }
     if (isAbortError(error) || error instanceof ApiError) {
       throw error;
     }
@@ -106,14 +119,20 @@ async function requestJson(path, params = {}, channel = 'default') {
       isNetworkError: true,
     });
   } finally {
+    clearTimeout(timer);
     cleanup();
   }
 }
 
-async function postJson(path, body = {}, channel = 'post') {
+async function postJson(path, body = {}, channel = 'post', { timeoutMs = 30000 } = {}) {
   const base = getApiBase();
   const url = `${base}${path}`;
-  const { signal, cleanup } = abortAndCreateSignal(channel);
+  const { controller, signal, cleanup } = abortAndCreateSignal(channel);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
 
   try {
     const response = await fetch(url, {
@@ -127,6 +146,14 @@ async function postJson(path, body = {}, channel = 'post') {
     });
     return await readPayload(response);
   } catch (error) {
+    if (timedOut) {
+      throw new ApiError({
+        status: 0,
+        code: 'REQUEST_TIMEOUT',
+        message: 'The read-only request took too long. The engine may be busy; retry or check the backend.',
+        isNetworkError: true,
+      });
+    }
     if (isAbortError(error) || error instanceof ApiError) {
       throw error;
     }
@@ -137,6 +164,7 @@ async function postJson(path, body = {}, channel = 'post') {
       isNetworkError: true,
     });
   } finally {
+    clearTimeout(timer);
     cleanup();
   }
 }
@@ -196,7 +224,7 @@ export function fetchDispatchSimulate(
   if (compareToExtra !== null && compareToExtra !== undefined && compareToExtra !== '') {
     params.compareToExtra = compareToExtra;
   }
-  return requestJson('/dispatch/simulate', params, channel);
+  return requestJson('/dispatch/simulate', params, channel, { timeoutMs: 30000 });
 }
 
 export function fetchDispatchUnlockPreview(
@@ -230,8 +258,8 @@ function requestContext(context) {
   return { warehouseId, snapshotDate, datasetVersion, ruleVersion };
 }
 
-export function fetchInventoryFefo({ itemId, pickDay }, channel = 'fefo') {
-  return requestJson('/inventory/fefo', { itemId, pickDay }, channel);
+export function fetchInventoryFefo({ itemId, lotId, pickDay }, channel = 'fefo') {
+  return requestJson('/inventory/fefo', { itemId, lotId, pickDay }, channel);
 }
 
 export function fetchSuppliersOtd({ basis, supplierId }, channel = 'suppliers') {
@@ -259,7 +287,7 @@ export function fetchAgentBrief({ pickDay, weatherMode } = {}, channel = 'agent-
 }
 
 export function askAgent({ question, pickDay, weatherMode, sessionId } = {}, channel = 'agent-ask') {
-  return postJson('/agent/ask', { question, pickDay, weatherMode, sessionId }, channel);
+  return postJson('/agent/ask', { question, pickDay, weatherMode, sessionId }, channel, { timeoutMs: 75000 });
 }
 
 export function fetchPartnerToday({ pickDay, weatherMode } = {}, channel = 'partner-today') {
@@ -267,9 +295,9 @@ export function fetchPartnerToday({ pickDay, weatherMode } = {}, channel = 'part
 }
 
 export function fetchPartnerArtifact({ kind, params, pickDay, weatherMode } = {}, channel = 'partner-artifact') {
-  return postJson('/partner/artifact', { kind, params, pickDay, weatherMode }, channel);
+  return postJson('/partner/artifact', { kind, params, pickDay, weatherMode }, channel, { timeoutMs: 30000 });
 }
 
 export function askPartner({ question, pickDay, weatherMode, sessionId, focus } = {}, channel = 'partner-ask') {
-  return postJson('/partner/ask', { question, pickDay, weatherMode, sessionId, focus }, channel);
+  return postJson('/partner/ask', { question, pickDay, weatherMode, sessionId, focus }, channel, { timeoutMs: 75000 });
 }

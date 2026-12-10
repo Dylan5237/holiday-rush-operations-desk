@@ -159,7 +159,7 @@ Offline development runs the same allocation, KPI calculation, selection and API
 | Find a Bug in Supply Chain Orchestrator | | |
 | Complete the Survey | | |
 | First Article on Developer Community | [From Data to Decisions: An AI-Native Supply Chain Operations Desk on InterSystems SCO](https://community.intersystems.com/post/data-decisions-ai-native-supply-chain-operations-desk-intersystems-sco) · [中文版](https://cn.community.intersystems.com/node/591493). Published December 8, 2026; retitled and updated December 9–10, 2026. | + |
-| Second Article on Developer Community | [Beyond Q&A: Building a Tool-Calling Supply Chain Decision Agent on InterSystems SCO](https://community.intersystems.com/post/beyond-qa-building-tool-calling-supply-chain-decision-agent-intersystems-sco) · [中文版](https://cn.community.intersystems.com/node/591510). Published December 9, 2026 as an independent technical article; the Chinese edition was published December 10, 2026. | + |
+| Second Article on Developer Community | [Beyond Q&A: Building a Tool-Calling Supply Chain Decision Agent on InterSystems SCO](https://community.intersystems.com/post/beyond-qa-building-tool-calling-supply-chain-decision-agent-intersystems-sco) · [中文版](https://cn.community.intersystems.com/node/591510) (published December 10, 2026; community moderation pending). Published December 9, 2026 as an independent technical article. | + |
 | Video | [Application walkthrough on YouTube](https://www.youtube.com/watch?v=LfanntUNMYc) (3:49, English captions). See the live AI brief, a tool-calling answer, and the read-only SCO workbench. | + |
 
 ## License

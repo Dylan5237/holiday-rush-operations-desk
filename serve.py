@@ -19,6 +19,12 @@ def handler_for(api, upstream):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, directory=ROOT / "web", **kwargs)
 
+        def end_headers(self):
+            self.send_header("X-Robots-Tag", "noindex, nofollow")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            super().end_headers()
+
         def do_GET(self):
             selected = urlsplit(self.path)
             if not selected.path.startswith(PREFIX + "/"):
@@ -82,8 +88,11 @@ if __name__ == "__main__":
     mode.add_argument("--dataset", type=Path, help="offline development with the pinned official CSVs")
     mode.add_argument("--sco-url", help="loopback SCO gateway URL, such as http://127.0.0.1:58173")
     parser.add_argument("--port", default=58174, type=int)
+    parser.add_argument("--bind", default="127.0.0.1", help="Bind address; use 0.0.0.0 for a public candidate preview")
     parser.add_argument("--weather-state", default=ROOT / ".local/weather.sqlite3", type=Path)
     args = parser.parse_args()
+    if args.bind not in {"127.0.0.1", "0.0.0.0"}:
+        parser.error("--bind must be 127.0.0.1 or 0.0.0.0")
     if args.sco_url:
         gateway = urlsplit(args.sco_url)
         if (gateway.scheme not in {"http", "https"} or gateway.hostname not in {"localhost", "127.0.0.1"}
@@ -91,6 +100,6 @@ if __name__ == "__main__":
             parser.error("The SCO gateway must be a loopback HTTP origin without credentials")
     local_api = csv_api(args.dataset, args.weather_state) if args.dataset else None
     upstream = args.sco_url.rstrip("/") if args.sco_url else None
-    with ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(local_api, upstream)) as server:
-        print(f"Holiday Rush at http://127.0.0.1:{args.port}", flush=True)
+    with ThreadingHTTPServer((args.bind, args.port), handler_for(local_api, upstream)) as server:
+        print(f"Holiday Rush at http://{args.bind}:{args.port}", flush=True)
         server.serve_forever()

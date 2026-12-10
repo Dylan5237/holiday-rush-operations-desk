@@ -78,7 +78,6 @@ Purchase Order	采购单
 Supplier	供应商
 Carrier	承运商
 SKU	SKU
-Gingerbread Cookies (10 ct)	姜饼（10 块装）
 Candy Canes (12 ct)	糖杖糖（12 支装）
 Shipped	已发运
 Delivered	已交付
@@ -696,6 +695,136 @@ Assumed Available Date	假设可用日期
 Assumed Expiration Date	假设到期日期
 2 × >= 85% RH	连续两次相对湿度 ≥ 85%
 {0}% RH	相对湿度 {0}%
+Holiday Rush — Operations Workspace	假日备货运营工作台
+Operations Workspace · Harrisburg, PA	运营工作台 · 宾州哈里斯堡
+Operations Workspace	运营工作台
+Today	今日
+Today's work	今日工作
+Priority queue	优先级队列
+Signals	信号
+Deterministic engine	确定性引擎
+Inbound OTD	整体入库准时率
+all suppliers · committed-date basis	全部供应商 · 按承诺日期
+Now	现在
+Next	下一步
+Watch	观察
+Why this recommendation	推荐依据
+Candidate lines	候选供应线
+Supplier OTD	供应商准时率
+Recommended line	推荐供应线
+Recommendation	建议
+Minimum ask	最小催货量
+Ready	可配齐
+Units short	缺口件数
+of {0} due	共 {0} 单到期
+{0} eligible vs {1} demand	可用 {0} 件 vs 需求 {1} 件
+if the full line lands	若整条在途全部到货
+clears all blocked orders	可清空全部受阻订单
+recommended line · committed	推荐供应线 · 按承诺日期
+Unlocks {0} blocked orders	解锁 {0} 张受阻订单
+{0} orders · {1} units short · {2} candidate lines	{0} 张订单 · 缺 {1} 件 · {2} 条候选供应线
+{0} units · {1} orders reassign · {2} blocked	{0} 件 · {1} 张订单改分配 · {2} 张受阻
+{0} ready · {1} overdue displaced	可配齐 {0} 单 · 挤出逾期 {1} 单
+ETA {0} · {1}% OTD · unlocks all {2} blocked orders	预计到货 {0} · 准时率 {1}% · 解锁全部 {2} 张受阻订单
+All {0} lines unlock the same {1} orders; ETA and supplier OTD break the tie.	{0} 条线解锁相同的 {1} 张订单；按预计到货与供应商准时率择优。
+Draft and simulation currently use {0} {1} units.	草稿与模拟当前使用 {0} {1} 件。
+Use recommended	采用推荐
+Compare lines →	比较候选线 →
+{0} lines · select a line to draft or simulate	{0} 条线 · 选择一条生成草稿或模拟
+Qty	数量
+OTD	准时率
+Unlocks	解锁
+Recommended	推荐
+Selected	已选
+Use	选用
+Chase draft	催货草稿
+Draft · not sent	草稿 · 未发送
+Draft assumptions	草稿假设
+Ask quantity	催货数量
+Requested arrival	要求到货日
+Regenerate	重新生成
+Regenerate with these assumptions	按此假设重新生成
+Regenerating replaces the current draft text.	重新生成会替换当前草稿文本。
+Download .md	下载 .md
+To	收件人
+Subject	主题
+Full line	整条在途
+Receipt assumptions	到货假设
+Recalculate	重新计算
+Recalculating the queue…	正在重算队列…
+Entered	进入
+Displaced	挤出
+Target	目标
+Order	订单
+Commit	承诺日
+Effect	影响
+Read-only simulation. No business data is changed.	只读模拟，不修改业务数据。
+Select a candidate line first.	请先选择一条候选供应线。
+No receipt	不到货
+Use these assumptions in the draft	将这些假设用于草稿
+Context	上下文
+Selected line records	所选供应线记录
+Decision records	决策记录
+Assumptions and boundary	假设与边界
+Snapshot	快照
+Pick day	拣货日
+Dataset	数据集
+Rule	规则
+Humidity basis	湿度口径
+Selected line	所选供应线
+ETA / committed	预计到货 / 承诺日
+Ask the desk	询问工作台
+Read-only tools over the pinned snapshot. The selected object is attached to each question.	基于固定快照的只读工具。每个问题都会带上当前所选对象。
+No live AI	无实时 AI
+Live AI is not configured	未配置实时 AI
+Connect a server-side model key to ask free-form questions	配置服务端模型密钥后可自由提问
+This preview runs without a model key, so free-form answers are unavailable. The decision, chase draft, simulation and evidence on this page are still computed by the deterministic engine.	本预览未配置模型密钥，暂时无法自由问答。页面中的决策、催货草稿、模拟与证据仍由确定性引擎计算。
+{0} items · sorted by impact	{0} 项 · 按影响排序
+Simulate	模拟
+Evidence	证据
+Scenario	情景
+What changes	变化
+Pick day {0} · Snapshot {1} · {2}	拣货日 {0} · 快照 {1} · {2}
+Prepare chase draft	准备催货草稿
+Prepare hold notice	准备冻结通知
+Prepare policy memo	准备策略备忘
+Ask about this	询问此事
+Clear the Candy Canes blockage	打通 Candy Canes 缺料
+Hold the gingerbread lot?	冻结姜饼批次？
+Keep the promise-date policy	保留承诺日期策略
+Promise-date policy	承诺日期策略
+Outdoor humidity signal	室外湿度信号
+Inbound reliability	入库可靠性
+High signal	高信号
+{0}% RH · {1}	湿度 {0}% · {1}
+{0} shipments past ETA · {1}% OTD	{0} 票已过预计到货 · 准时率 {1}%
+orders	订单
+The recommendation is a default, not a lock. Selecting another line updates the draft and simulation below; the recommendation stays visible for comparison.	推荐只是默认值，不是锁定。选择其他供应线会更新下方草稿与模拟；推荐仍保留用于对照。
+Candy Canes (12 ct) is the only bottleneck: 120 demanded, 70 eligible, 50 units short.	Candy Canes（12 支装）是唯一瓶颈：需求 120 件，可用 70 件，缺 50 件。
+{0} in-transit lines map to the blocked orders; each unlocks all {1}.	{0} 条在途供应线都对应这些受阻订单；每条都可解锁全部 {1} 张。
+Impact is identical across the candidates, so supplier reliability breaks the tie: {0} at {1}% OTD vs {2} for the other candidates.	各候选线的影响相同，因此以供应商可靠性择优：{0} 准时率 {1}%，其他候选为 {2}。
+The line is already past its ETA ({0}), so the question is not whether to chase, but what to ask for.	该线已过预计到货日（{0}），问题不是是否催货，而是催多少。
+Hold the lot and execute the reassignment.	冻结该批次并执行改分配。
+Holding {0} units of {1} removes {2} eligible units from allocation.	冻结 {1} 的 {0} 件会从可用分配中移除 {2} 件。
+{0} orders can move to other eligible lots; {1} order becomes blocked.	{0} 张订单可转到其他合格批次；{1} 张订单变为受阻。
+The lot expires {0}; this is a quality hold, not a stock write.	批次到期日为 {0}；这是质量冻结，不写入库存。
+Rank {0} ({1}) is the order that loses coverage.	顺位 {0}（{1}）是失去覆盖的订单。
+Quality risk outweighs one ready order. The engine moves {0} orders to other lots; rank {1} ({2}) needs a customer-service follow-up.	质量风险高于一张可配齐订单。引擎将 {0} 张订单转到其他批次；顺位 {1}（{2}）需要客服跟进。
+Quality risk outweighs the ready-order impact; {0} orders can be reassigned.	质量风险高于对可配齐订单的影响；{0} 张订单可改分配。
+Ready before	冻结前可配齐
+Ready after	冻结后可配齐
+Reassigned	改分配
+Overdue displaced	挤出逾期
+Keep promise-date. Use Protected Promise only if a count-first push is required.	保留承诺日期策略。只有在必须优先冲量时才使用受保护承诺。
+Promise-date keeps {0} ready with {1} overdue promises displaced.	承诺日期策略保留 {0} 单可配齐，挤出 {1} 张逾期承诺。
+Smaller-first reaches {0} but enters {1} and displaces {2} orders.	小单优先达到 {0} 单，但进入 {1} 单、挤出 {2} 单。
+Protected promise reaches {0} with {1} overdue displaced; the unprotected maximum reaches {2} with {3} overdue displaced.	受保护承诺达到 {0} 单，挤出逾期 {1} 单；未保护的最大化达到 {2} 单，挤出逾期 {3} 单。
+Promise-date	承诺日期
+Smaller-first	小单优先
+Maximum	最大化
+Protected	受保护
+Protected fallback {0} ready	受保护兜底 {0} 单可配齐
+Protected promise	受保护承诺
 `;
 
 export const chineseMessages = rows.trim().split('\n').filter(Boolean).map((row) => row.split('\t'));

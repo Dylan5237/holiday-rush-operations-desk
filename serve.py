@@ -27,6 +27,12 @@ def handler_for(api, upstream):
 
         def do_GET(self):
             selected = urlsplit(self.path)
+            if selected.path == "/partner" or selected.path.startswith("/partner/"):
+                self.send_response(302)
+                self.send_header("Location", "/")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             if not selected.path.startswith(PREFIX + "/"):
                 return super().do_GET()
             if api is not None:

@@ -224,6 +224,7 @@ def _candy_decision(dispatch, chase, rates, receipt):
             {"label": "Full line clears", "value": blocked},
         ],
         "why": why,
+        "assumptions": chase.get("assumptions") or [],
         "options": options,
         "receipt": {
             **receipt,
@@ -392,6 +393,9 @@ def _humidity_watch(weather):
         "status": weather.get("state"),
         "statusLabel": state_label,
         "modeLabel": mode_label,
+        "summary": (
+            f"{latest['humidity']}% RH · {state_label}" if latest.get("humidity") is not None else state_label
+        ),
         "detail": detail,
         "outdoorOnly": True,
         "evidence": ([{"type": "issue", "id": weather["issueId"], "label": "SCO inspection issue"}]
@@ -411,6 +415,7 @@ def _inbound_watch(otd_report):
         "title": "Inbound reliability",
         "status": "watch",
         "statusLabel": "Supplier OTD",
+        "summary": f"{overall['etaPastSnapshot']} shipments past ETA · {_rate(overall)}% OTD",
         "detail": detail,
         "evidence": [],
     }
@@ -478,7 +483,7 @@ def build_today(api, pick_day=None, weather_mode="demo"):
             {"label": "Ready", "value": summary["baselineReady"], "tone": "ready"},
             {"label": "Blocked", "value": summary["blocked"], "tone": "risk"},
             {"label": "Units short", "value": bottleneck["shortfall"] if bottleneck else 0, "tone": "warn"},
-            {"label": "Supplier OTD", "value": f"{_rate(otd_report['overall'])}%", "tone": "neutral"},
+            {"label": "Inbound OTD", "value": f"{_rate(otd_report['overall'])}%", "tone": "neutral"},
         ],
     }
     decisions = [candy, _hold_decision(hold), _policy_decision(plans)]
@@ -560,11 +565,18 @@ def build_artifact(api, kind, params=None, pick_day=None, weather_mode="demo"):
     policy = today["decisions"][2]
     line = dict(candy["line"])
     requested_line = params.get("lineId")
+    line_sources = candy["evidence"]
     if requested_line:
         match = next((row for row in candy["options"] if row["shipmentLineId"] == requested_line), None)
         if match is None:
             raise RequestError("UNKNOWN_SHIPMENT_LINE", "The selected line is not a chase candidate", 404)
-        line.update({key: match[key] for key in ("purchaseOrderId", "supplierName", "quantity", "eta", "committedDate", "carrierName")})
+        line = {**line, **match}
+        line_sources = _dedupe([
+            {"type": "shipment", "id": line["shipmentLineId"], "label": f"{line['supplierName']} line · {line['quantity']} units"},
+            {"type": "supplier", "id": line["supplierId"], "label": line["supplierName"]},
+            {"type": "item", "id": line["itemId"], "label": line["itemName"]},
+            *[item for item in candy["evidence"] if item["type"] == "order"],
+        ])
     receipt = candy["receipt"]
 
     if kind == "standup-brief":
@@ -603,19 +615,38 @@ def build_artifact(api, kind, params=None, pick_day=None, weather_mode="demo"):
         eta = (line.get("eta") or "")[:10] or "the recorded ETA"
         committed = line.get("committedDate") or "the committed date"
         shortfall_units = today["situation"]["bottleneck"]["shortfall"] if today["situation"]["bottleneck"] else 0
-        ask_qty = receipt.get("minimumToClearAll") or shortfall_units
+        default_qty = min(shortfall_units or int(line["quantity"]), int(line["quantity"]))
+        raw_qty = params.get("askQty")
+        if raw_qty in (None, ""):
+            ask_qty = default_qty
+        else:
+            try:
+                ask_qty = int(raw_qty)
+            except (TypeError, ValueError) as error:
+                raise RequestError("INVALID_QUANTITY", "askQty must be a whole number") from error
+            if ask_qty <= 0 or ask_qty > int(line["quantity"]):
+                raise RequestError("INVALID_QUANTITY", f"askQty must be between 1 and {int(line['quantity'])}")
+        raw_available = params.get("availableDate")
+        if raw_available in (None, ""):
+            available_date = date.fromisoformat(pick)
+        else:
+            try:
+                available_date = date.fromisoformat(str(raw_available))
+            except ValueError as error:
+                raise RequestError("INVALID_DATE", "availableDate must be YYYY-MM-DD") from error
+        timing = "today" if available_date.isoformat() == pick else f"on {available_date.isoformat()}"
         sections = [
             {"heading": "Message", "blocks": [
                 {"type": "p", "text": f"To: {line['supplierName']}"},
-                {"type": "p", "text": f"Subject: Past-due PO {po} — {ask_qty}+ units of {line['itemName']} needed today"},
+                {"type": "p", "text": f"Subject: Past-due PO {po} — {ask_qty}+ units of {line['itemName']} needed {timing}"},
                 {"type": "p", "text": (
                     f"Hello {line['supplierName']} team, I am following up on PO {po} / shipment {line['shipmentId']}, "
                     f"committed for {committed}. The line is still showing in transit with ETA {eta}."
                 )},
                 {"type": "p", "text": (
                     f"We have {today['situation']['blocked']} gift-basket orders blocked on {line['itemName']}. "
-                    f"This line can clear all of them. Can you confirm {ask_qty} units can be delivered today, "
-                    f"with the balance this week?"
+                    f"This line can clear all of them. Can you confirm {ask_qty} units can be delivered {timing}, "
+                    f"with the balance confirmed?"
                 )},
                 {"type": "p", "text": (
                     f"If {ask_qty} units are not possible, tell me the earliest partial quantity and time. "
@@ -627,7 +658,9 @@ def build_artifact(api, kind, params=None, pick_day=None, weather_mode="demo"):
                 ["PO", po],
                 ["Shipment", line["shipmentId"]],
                 ["Shipment line", line["shipmentLineId"]],
-                ["Quantity", f"{line['quantity']} units"],
+                ["Line quantity", f"{line['quantity']} units"],
+                ["Ask quantity", f"{ask_qty} units"],
+                ["Requested arrival", available_date.isoformat()],
                 ["ETA", eta],
                 ["Committed", committed],
                 ["Carrier", line.get("carrierName") or "not recorded"],
@@ -639,7 +672,7 @@ def build_artifact(api, kind, params=None, pick_day=None, weather_mode="demo"):
             )}]},
         ]
         return _artifact(kind, f"Supplier chase — {line['supplierName']}",
-                         f"holiday-rush-chase-{pick}.md", sections, candy["evidence"], context)
+                         f"holiday-rush-chase-{pick}.md", sections, line_sources, context)
 
     if kind == "hold-notice":
         lot = hold["lot"]
@@ -756,329 +789,6 @@ def focus_context(api, focus, pick_day=None):
     }
 
 
-def _norm_question(question):
-    text = str(question or "").lower()
-    text = "".join(character if character.isalnum() else " " for character in text)
-    return " ".join(text.split())
-
-
-def _partner_answer(headline, summary, actions, metrics, assumptions, caveats, confidence, scenario, context):
-    return {
-        "headline": headline,
-        "summary": summary,
-        "actions": actions,
-        "metrics": metrics,
-        "assumptions": assumptions,
-        "caveats": caveats,
-        "confidence": confidence,
-        "mode": "deterministic",
-        "provider": "Holiday Rush rules engine",
-        "grounding": "deterministic",
-        "scenario": scenario,
-        "context": context,
-        "sessionId": None,
-        "contextUsed": False,
-    }
-
-
-def _selected_line(today, focus):
-    candy = today["decisions"][0]
-    if isinstance(focus, dict) and focus.get("type") == "shipment":
-        match = next((row for row in candy["options"] if row["shipmentLineId"] == focus.get("id")), None)
-        if match:
-            return match
-    return candy["line"]
-
-
-def _chase_answer(today, line):
-    candy = today["decisions"][0]
-    options = candy["options"]
-    rate = next((row["otdRate"] for row in options if row["shipmentLineId"] == line["shipmentLineId"]), 0.0)
-    minimum = candy["receipt"]["minimumToClearAll"]
-    blocked = today["situation"]["blocked"]
-    swap = candy["receipt"]["scenarios"][1]
-    summary = (
-        f"{len(options)} in-transit lines map to the {blocked} blocked orders, and each unlocks all {blocked}. "
-        f"{today['situation']['pastEtaLines']} are already past ETA at the snapshot. "
-        f"The {line['supplierName']} {line['quantity']}-unit line is one of them, with {rate}% supplier OTD. "
-        f"Ask for the full line; {minimum} units already clears the queue, so a partial drop is worth accepting."
-    )
-    actions = [
-        {
-            "title": f"Call {line['supplierName']} first",
-            "detail": (
-                f"Reference PO {line.get('purchaseOrderId') or line['shipmentId']} / shipment {line['shipmentId']}. "
-                f"The line is {line['quantity']} units with ETA {(line.get('eta') or '')[:10]}."
-            ),
-            "priority": "now",
-            "evidence": [
-                {"type": "shipment", "id": line["shipmentLineId"], "label": f"{line['supplierName']} line"},
-                {"type": "supplier", "id": line["supplierId"], "label": line["supplierName"]},
-            ],
-        },
-        {
-            "title": f"Ask for {minimum}+ units today",
-            "detail": (
-                f"{minimum} units is the smallest receipt that clears all {blocked} blocked orders; "
-                f"the full line is {line['quantity']} units."
-            ),
-            "priority": "now",
-            "evidence": [{"type": "item", "id": line["itemId"], "label": line["itemName"]}],
-        },
-        {
-            "title": "Protect the promise swap at the margin",
-            "detail": (
-                "If only 2 units arrive, rank 92 enters and rank 98 leaves. "
-                "Decide explicitly which promise wins if the full line does not land."
-            ),
-            "priority": "next",
-            "evidence": [
-                *[{"type": "order", "id": row["orderId"], "label": f"Rank {row['rank']} · {row['customerName']}"}
-                  for row in swap["entered"] + swap["displaced"]],
-            ],
-        },
-    ]
-    return _partner_answer(
-        f"Chase {line['supplierName']} first",
-        summary,
-        actions,
-        [
-            {"label": "Blocked orders", "value": blocked, "detail": "All need Candy Canes"},
-            {"label": "Unlocked by this line", "value": line["unlockableOrders"], "detail": "Order-ID union"},
-            {"label": "Minimum to clear all", "value": minimum, "detail": "Units"},
-            {"label": "Supplier OTD", "value": f"{rate}%", "detail": "Committed-date basis"},
-        ],
-        ["The inbound line is assumed receivable on the pick day and its shelf life clears the 21-day cutoff."],
-        ["Read-only simulation; ETA, PO and quantity come from the pinned December 11 snapshot."],
-        "high", today["scenario"], today["context"],
-    )
-
-
-def _receipt_answer(today, dispatch, line, pick, quantity):
-    from datetime import timedelta
-    candy = today["decisions"][0]
-    receipt = dispatch.receipt(line["targetOrderId"], line["shipmentLineId"], line["itemId"], pick,
-                               pick + timedelta(days=31))
-    compare = 1 if quantity == 2 else 0
-    simulation = dispatch.simulate(line["targetOrderId"], receipt, quantity, compare)
-    summary = simulation["summary"]
-    entered = [_order_brief(row) for row in simulation["enteredOrders"]]
-    displaced = [_order_brief(row) for row in simulation["displacedOrders"]]
-    minimum = candy["receipt"]["minimumToClearAll"]
-    full_ready = candy["receipt"]["fullReady"]
-    headline = (
-        f"{quantity} units leave {summary['simulatedReady']} orders ready"
-        + (f"; rank {entered[0]['rank']} takes the slot from rank {displaced[0]['rank']}." if displaced else ".")
-    )
-    text = (
-        (
-            f"{quantity} units leave the queue at {summary['simulatedReady']}, entering {summary['enteredCount']} "
-            f"and displacing {summary['displacedCount']}. The queue size does not grow; the promise does change. "
-        )
-        if quantity == 2 else
-        (
-            f"{quantity} units change the ready queue from {summary['comparisonReady']} to {summary['simulatedReady']}, "
-            f"entering {summary['enteredCount']} and displacing {summary['displacedCount']}. "
-        )
-    ) + (
-        f"The minimum to clear rank 92 is {candy['receipt']['scenarios'][1]['quantity']}; "
-        f"the minimum to clear all {today['situation']['blocked']} blocked orders is {minimum}. "
-        f"The full {line['quantity']}-unit line reaches {full_ready}."
-    )
-    actions = [
-        {
-            "title": f"Confirm the {quantity}-unit quantity with {line['supplierName']}",
-            "detail": (
-                f"{quantity} units is enough to move the queue to {summary['simulatedReady']}, "
-                "but it is not enough to clear the whole blockage."
-            ),
-            "priority": "now",
-            "evidence": [{"type": "shipment", "id": line["shipmentLineId"], "label": f"{line['supplierName']} line"}],
-        },
-        {
-            "title": f"Ask for at least {minimum} units",
-            "detail": f"{minimum} units clears all {today['situation']['blocked']} blocked orders on the full-line simulation.",
-            "priority": "now",
-            "evidence": [{"type": "item", "id": line["itemId"], "label": line["itemName"]}],
-        },
-        {
-            "title": "If only 2 units land, choose the promise",
-            "detail": (
-                "Rank 92 (Main Street Market, commit December 11) enters; rank 98 (Snowcap Outfitters, "
-                "commit December 12) leaves."
-            ),
-            "priority": "watch",
-            "evidence": [{"type": "order", "id": row["orderId"], "label": f"Rank {row['rank']} · {row['customerName']}"}
-                         for row in candy["receipt"]["scenarios"][1]["entered"] + candy["receipt"]["scenarios"][1]["displaced"]],
-        },
-    ]
-    return _partner_answer(
-        headline,
-        text,
-        actions,
-        [
-            {"label": "Ready", "value": summary["simulatedReady"], "detail": f"from {summary['comparisonReady']}"},
-            {"label": "Entered", "value": summary["enteredCount"], "detail": "orders"},
-            {"label": "Displaced", "value": summary["displacedCount"], "detail": "orders"},
-            {"label": "Minimum to clear all", "value": minimum, "detail": "units"},
-        ],
-        ["Receipt is assumed available on the pick day and the lot clears the 21-day shelf-life cutoff."],
-        ["Read-only simulation; the receipt is not recorded in SCO."],
-        "high", today["scenario"], today["context"],
-    )
-
-
-def _policy_answer(today):
-    decision = today["decisions"][2]
-    return _partner_answer(
-        "Keep promise-date; protected is the count-first fallback",
-        decision["recommendationDetail"],
-        [
-            {"title": "Keep promise-date as the default", "detail": "It protects the already-overdue promises.",
-             "priority": "now", "evidence": decision["evidence"][0:1]},
-            {"title": "If a count-first push is required, use Protected Promise",
-             "detail": f"It reaches {decision['impact'][1]['value']} ready with 0 overdue displaced; the unprotected maximum is {decision['impact'][2]['value']} with 1.",
-             "priority": "next", "evidence": decision["evidence"][1:2]},
-        ],
-        [
-            {"label": "Promise-date", "value": decision["impact"][0]["value"], "detail": "ready"},
-            {"label": "Protected", "value": decision["impact"][1]["value"], "detail": "ready"},
-            {"label": "Maximum", "value": decision["impact"][2]["value"], "detail": "ready"},
-            {"label": "Overdue displaced", "value": decision["impact"][3]["value"], "detail": "promise-date"},
-        ],
-        ["All plans use the same stock-only allocation assumptions."],
-        ["Precomputed policy plans; the application does not switch the plan automatically."],
-        "high", today["scenario"], today["context"],
-    )
-
-
-def _humidity_answer(api, pick, weather_mode, today):
-    impact = DeskTools(api).tool_assess_humidity_impact(mode=weather_mode, pickDay=pick.isoformat())
-    state = impact.get("state")
-    issue = impact.get("issueId")
-    lots = impact.get("lots") or []
-    items = impact.get("items") or []
-    exposed = impact.get("affectedOrders") or 0
-    headline = {
-        "high": "The outdoor humidity signal is high; keep it as an inspection trigger",
-        "awaitingSecondObservation": "One high reading; wait for the second observation",
-        "belowThreshold": "Humidity is below the inspection threshold",
-        "stale": "The humidity source is stale",
-    }.get(state, f"Humidity state: {state}")
-    summary = (
-        f"State {state}; {len(lots)} soft-goods lots and {exposed} orders depend on them. "
-        f"{'A native SCO issue is linked.' if issue else 'No native SCO issue is linked in this environment.'} "
-        "This is an outdoor advisory inspection trigger, not an indoor sensor reading."
-    )
-    return _partner_answer(
-        headline, summary,
-        [
-            {"title": "Keep the inspection trigger open",
-             "detail": "The rule is two consecutive hourly readings at or above 85% RH within the freshness window.",
-             "priority": "now" if state == "high" else "watch",
-             "evidence": [{"type": "issue", "id": issue, "label": "SCO inspection issue"}] if issue else []},
-            {"title": "Review the exposed soft-goods lots",
-             "detail": f"{len(lots)} eligible lots; {exposed} orders consume them.",
-             "priority": "next",
-             "evidence": [{"type": "item", "id": row["itemId"], "label": row["itemName"]} for row in items[:4]]},
-        ],
-        [
-            {"label": "Exposed orders", "value": exposed, "detail": "soft-goods dependency"},
-            {"label": "Eligible lots", "value": len(lots), "detail": "FEFO eligible"},
-            {"label": "State", "value": state, "detail": "outdoor advisory"},
-        ],
-        ["Outdoor humidity is an advisory inspection trigger; it is not measured indoor exposure."],
-        ["The candidate scope lists soft-goods lots and their dependent orders; it does not claim indoor conditions."],
-        "medium" if state == "high" else "low", today["scenario"], today["context"],
-    )
-
-
-def _hold_answer(today):
-    hold = today["decisions"][1]
-    blocked = hold["evidence"][1] if len(hold["evidence"]) > 1 else None
-    return _partner_answer(
-        "Hold the 50-unit gingerbread lot",
-        hold["recommendationDetail"],
-        [
-            {"title": "Place the quality hold", "detail": f"Lot {hold['lot']['lotId']}, expires {hold['lot']['expirationDate']}.",
-             "priority": "now", "evidence": hold["evidence"][0:1]},
-            {"title": "Let the engine reassign the 41 orders",
-             "detail": "The 41 orders move to other eligible lots; native stock is unchanged in this simulation.",
-             "priority": "now", "evidence": []},
-            {"title": "Call customer service about the one blocked order",
-             "detail": blocked["label"] if blocked else "One order loses coverage.",
-             "priority": "next", "evidence": [blocked] if blocked else []},
-        ],
-        [
-            {"label": "Ready before", "value": hold["impact"][0]["value"], "detail": "orders"},
-            {"label": "Ready after", "value": hold["impact"][1]["value"], "detail": "orders"},
-            {"label": "Reassigned", "value": hold["impact"][2]["value"], "detail": "orders"},
-            {"label": "Blocked", "value": hold["impact"][3]["value"], "detail": "orders"},
-        ],
-        ["The hold is simulated in memory; no inventory quantity is changed."],
-        ["The physical hold and the customer call are actions for the floor and CS, not writes from this app."],
-        "high", today["scenario"], today["context"],
-    )
-
-
-def _priority_answer(today):
-    line = today["decisions"][0]["line"]
-    return _partner_answer(
-        f"Chase {line['supplierName']} first, then protect the 2-unit promise",
-        (
-            f"The single most important action is to chase the {line['quantity']}-unit {line['supplierName']} line. "
-            f"It unlocks all {today['situation']['blocked']} blocked orders and is already past ETA. "
-            f"Ask for at least {today['decisions'][0]['receipt']['minimumToClearAll']} units today; "
-            "the full line clears the queue."
-        ),
-        [
-            {"title": f"Call {line['supplierName']} now",
-             "detail": f"PO {line.get('purchaseOrderId') or line['shipmentId']}, {line['quantity']} units, ETA {(line.get('eta') or '')[:10]}.",
-             "priority": "now",
-             "evidence": [{"type": "shipment", "id": line["shipmentLineId"], "label": "Recommended line"},
-                          {"type": "supplier", "id": line["supplierId"], "label": line["supplierName"]}]},
-            {"title": "Do not accept a token receipt silently",
-             "detail": "If only 2 units land, rank 92 enters and rank 98 leaves; decide which promise wins.",
-             "priority": "next", "evidence": []},
-        ],
-        [
-            {"label": "Blocked", "value": today["situation"]["blocked"], "detail": "orders"},
-            {"label": "Unlocked", "value": line["unlockableOrders"], "detail": "orders"},
-            {"label": "Minimum ask", "value": today["decisions"][0]["receipt"]["minimumToClearAll"], "detail": "units"},
-        ],
-        ["The line is assumed receivable on the pick day with eligible shelf life."],
-        ["Read-only simulation over the pinned snapshot."],
-        "high", today["scenario"], today["context"],
-    )
-
-
-def deterministic_partner_answer(api, question, pick_day=None, weather_mode="demo", focus=None):
-    text = _norm_question(question)
-    if not text:
-        return None
-    pick = _pick_day(pick_day)
-    mode = _weather_mode(weather_mode)
-    today = build_today(api, pick, mode)
-    dispatch = api.dispatch_for({"pickDay": pick.isoformat()})
-    if "humidity" in text or "soft goods" in text:
-        return _humidity_answer(api, pick, mode, today)
-    if "receipt" in text and ("25" in text or "twenty five" in text):
-        return _receipt_answer(today, dispatch, _selected_line(today, focus), pick, 25)
-    if "2 unit" in text or "two unit" in text or "only 2" in text:
-        return _receipt_answer(today, dispatch, _selected_line(today, focus), pick, 2)
-    if "smaller" in text or "policy" in text or "fulfillment" in text and "promise" in text:
-        return _policy_answer(today)
-    if "hold" in text and ("affected" in text or "impact" in text or "lot" in text):
-        return _hold_answer(today)
-    if "most important" in text or "single most" in text or "priority" in text:
-        return _priority_answer(today)
-    if "this line" in text or "why this" in text:
-        return _chase_answer(today, _selected_line(today, focus))
-    if "chase" in text or "supplier" in text:
-        return _chase_answer(today, _selected_line(today, focus))
-    return None
-
-
 def partner_ask(api, question, pick_day=None, weather_mode="demo", session_id=None, focus=None, client=None):
     pick = _pick_day(pick_day)
     mode = _weather_mode(weather_mode)
@@ -1086,21 +796,43 @@ def partner_ask(api, question, pick_day=None, weather_mode="demo", session_id=No
     service = api.agent_service()
     from .agent import live_available
     if not live_available():
-        prepared = deterministic_partner_answer(api, question, pick, mode, focus)
-        if prepared is not None:
-            return prepared
+        return {
+            "headline": "Live AI is not configured",
+            "summary": (
+                "The deterministic workspace is fully available. Configure a server-side model key "
+                "to enable free-form contextual questions in this workspace."
+            ),
+            "actions": [],
+            "metrics": [],
+            "assumptions": [],
+            "caveats": [
+                "Recorded answers are not reused in this workspace; the decision, artifacts and simulations "
+                "are computed by the deterministic engine."
+            ],
+            "confidence": "low",
+            "mode": "disabled",
+            "sessionId": None,
+            "contextUsed": False,
+            "scenario": {
+                "pickDay": pick.isoformat(),
+                "weatherMode": mode,
+                "humidityLabel": WEATHER_LABELS.get(mode, mode),
+            },
+        }
     context_line = focus_info["contextLine"] if focus_info else None
-    if live_available():
-        today = build_today(api, pick, mode)
-        line = today["decisions"][0]["line"]
-        prepared_line = (
-            f"Prepared partner context: all candidate lines unlock the same "
-            f"{today['situation']['blocked']} blocked orders; the partner recommends "
-            f"{line['supplierName']} {line['quantity']} because it has the highest supplier OTD "
-            f"({next(row['otdRate'] for row in today['decisions'][0]['options'] if row['shipmentLineId'] == line['shipmentLineId'])}%). "
-            "Treat this as prepared context, not as a tool result."
-        )
-        context_line = (context_line + " " + prepared_line) if context_line else prepared_line
+    today = build_today(api, pick, mode)
+    line = today["decisions"][0]["line"]
+    rate = next(
+        (row["otdRate"] for row in today["decisions"][0]["options"] if row["shipmentLineId"] == line["shipmentLineId"]),
+        0.0,
+    )
+    prepared_line = (
+        f"Prepared partner context: all candidate lines unlock the same "
+        f"{today['situation']['blocked']} blocked orders; the partner recommends "
+        f"{line['supplierName']} {line['quantity']} because it has the highest supplier OTD "
+        f"({rate}%). Treat this as prepared context, not as a tool result."
+    )
+    context_line = (context_line + " " + prepared_line) if context_line else prepared_line
     return service.ask(
         question, pick.isoformat(), client,
         session_id=session_id, weather_mode=mode,

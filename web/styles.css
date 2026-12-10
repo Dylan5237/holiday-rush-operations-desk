@@ -135,7 +135,7 @@ kbd {
 /* App Shell */
 .app-shell {
   width: 100%;
-  max-width: 1440px;
+  max-width: 1600px;
   margin: 0 auto;
   padding: 16px 24px 40px;
 }

@@ -261,3 +261,15 @@ export function fetchAgentBrief({ pickDay, weatherMode } = {}, channel = 'agent-
 export function askAgent({ question, pickDay, weatherMode, sessionId } = {}, channel = 'agent-ask') {
   return postJson('/agent/ask', { question, pickDay, weatherMode, sessionId }, channel);
 }
+
+export function fetchPartnerToday({ pickDay, weatherMode } = {}, channel = 'partner-today') {
+  return requestJson('/partner/today', { pickDay, weatherMode }, channel);
+}
+
+export function fetchPartnerArtifact({ kind, params, pickDay, weatherMode } = {}, channel = 'partner-artifact') {
+  return postJson('/partner/artifact', { kind, params, pickDay, weatherMode }, channel);
+}
+
+export function askPartner({ question, pickDay, weatherMode, sessionId, focus } = {}, channel = 'partner-ask') {
+  return postJson('/partner/ask', { question, pickDay, weatherMode, sessionId, focus }, channel);
+}

@@ -68,6 +68,21 @@ class PartnerTest(unittest.TestCase):
         chase = build_artifact(self.api, "chase-message", {}, "2026-12-14", "demo")
         self.assertIn("50", chase["body"])
         self.assertIn("Cocoa Ridge", chase["body"])
+        custom = build_artifact(
+            self.api, "chase-message", {"askQty": 25, "availableDate": "2026-12-15"}, "2026-12-14", "demo")
+        self.assertIn("25 units", custom["body"])
+        self.assertIn("2026-12-15", custom["body"])
+        self.assertIn("needed on 2026-12-15", custom["body"])
+        harvest = next(
+            row for row in self.today["decisions"][0]["options"] if "Harvest Hollow" in row["supplierName"])
+        selected = build_artifact(
+            self.api, "chase-message", {"lineId": harvest["shipmentLineId"]}, "2026-12-14", "demo")
+        self.assertIn(harvest["shipmentId"], selected["body"])
+        self.assertIn(harvest["purchaseOrderId"], selected["body"])
+        self.assertNotIn(self.today["decisions"][0]["line"]["shipmentId"], selected["body"])
+        source_ids = {item["id"] for item in selected["sources"]}
+        self.assertIn(harvest["shipmentLineId"], source_ids)
+        self.assertNotIn(self.today["decisions"][0]["line"]["shipmentLineId"], source_ids)
         standup = build_artifact(self.api, "standup-brief", {}, "2026-12-14", "demo")
         for number in ("140", "117", "23", "50", "41"):
             self.assertIn(number, standup["body"])
@@ -85,24 +100,6 @@ class PartnerTest(unittest.TestCase):
         with self.assertRaises(Exception):
             focus_context(self.api, {"type": "shipment", "id": "not-a-line"}, "2026-12-14")
 
-    def test_deterministic_partner_answers(self):
-        from rush.partner import deterministic_partner_answer
-        chase = deterministic_partner_answer(
-            self.api, "Which supplier should we chase first, and which orders does it unlock?", "2026-12-14", "demo")
-        self.assertEqual(chase["mode"], "deterministic")
-        self.assertIn("Cocoa Ridge", chase["headline"])
-        self.assertEqual(chase["metrics"][0]["value"], 23)
-        receipt = deterministic_partner_answer(self.api, "What happens if only 2 units arrive?", "2026-12-14", "demo")
-        self.assertIn("rank 92", receipt["headline"])
-        self.assertIn("rank 98", receipt["headline"])
-        policy = deterministic_partner_answer(
-            self.api, "Would smaller-orders-first improve fulfillment without hurting overdue promises?", "2026-12-14", "demo")
-        self.assertIn("Protected", policy["headline"] + str(policy["metrics"]))
-        humidity = deterministic_partner_answer(
-            self.api, "Which soft-goods lots are exposed if humidity stays high?", "2026-12-14", "demo")
-        self.assertIn("advisory", humidity["summary"].lower())
-        self.assertIsNone(deterministic_partner_answer(self.api, "hello there", "2026-12-14", "demo"))
-
     def test_api_endpoints(self):
         status, today = self.api.response("/api/holiday-rush/partner/today", "pickDay=2026-12-14&weatherMode=demo")
         self.assertEqual(status, 200)
@@ -113,17 +110,18 @@ class PartnerTest(unittest.TestCase):
         )
         self.assertEqual(status, 200)
         self.assertEqual(artifact["kind"], "chase-message")
-        status, answer = self.api.response_post(
-            "/api/holiday-rush/partner/ask",
-            json.dumps({
-                "question": "Which supplier should we chase first, and which orders does it unlock?",
-                "pickDay": "2026-12-14", "weatherMode": "demo",
-                "focus": {"type": "shipment", "id": self.today["decisions"][0]["line"]["shipmentLineId"]},
-            }).encode(),
-        )
+        with patch.object(agent, "live_available", return_value=False):
+            status, answer = self.api.response_post(
+                "/api/holiday-rush/partner/ask",
+                json.dumps({
+                    "question": "Which supplier should we chase first, and which orders does it unlock?",
+                    "pickDay": "2026-12-14", "weatherMode": "demo",
+                    "focus": {"type": "shipment", "id": self.today["decisions"][0]["line"]["shipmentLineId"]},
+                }).encode(),
+            )
         self.assertEqual(status, 200)
-        self.assertEqual(answer["mode"], "deterministic")
-        self.assertIn("Cocoa Ridge", answer["headline"])
+        self.assertEqual(answer["mode"], "disabled")
+        self.assertIn("Live AI is not configured", answer["headline"])
 
     def test_agent_focus_line_is_sent_to_the_model(self):
         calls = []

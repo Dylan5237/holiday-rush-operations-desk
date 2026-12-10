@@ -12,7 +12,7 @@ import {
   renderErrorBanner,
 } from './format.js';
 import { createLotHoldDemoModal } from './views/lot-hold-demo.js';
-import { createBriefView } from './views/brief.js';
+import { createTodayView } from './views/today.js';
 import { createDispatchView } from './views/dispatch.js';
 import { createFefoView } from './views/fefo.js';
 import { createHumidityView } from './views/humidity.js';
@@ -162,7 +162,7 @@ function handleEvidenceNavigation({ type, id }) {
 }
 
 const views = {
-  brief: createBriefView({
+  brief: createTodayView({
     panel: document.getElementById('panel-brief'),
     getPickDay: () => state.pickDay,
     getWeatherMode: () => state.weatherMode,

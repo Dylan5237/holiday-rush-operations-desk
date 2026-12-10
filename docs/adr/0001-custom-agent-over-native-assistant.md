@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-08
-- Context: Holiday Rush Operations Desk, InterSystems Supply Chain Orchestrator Community Edition `2026.1-1.7.3`
+- Context: Holiday Rush AI Operations Desk, InterSystems Supply Chain Orchestrator Community Edition `2026.1-1.7.3`
 
 ## Context
 

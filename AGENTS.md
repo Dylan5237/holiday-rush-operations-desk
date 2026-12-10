@@ -1,4 +1,4 @@
-# Holiday Rush Operations Desk
+# Holiday Rush AI Operations Desk
 
 A warehouse decision workbench for the InterSystems Holiday Rush contest. It uses IRIS Embedded Python and native SCO data with a same-origin HTML, CSS and JavaScript frontend.
 

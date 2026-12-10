@@ -1,16 +1,16 @@
 <p align="center">
-  <img src="https://github.com/Dylan5237/holiday-rush-operations-desk/raw/main/docs/logo-badge.png" width="112" alt="Holiday Rush Operations Desk icon">
+  <img src="https://github.com/Dylan5237/holiday-rush-operations-desk/raw/main/docs/logo-badge.png" width="112" alt="Holiday Rush AI Operations Desk icon">
 </p>
 
-# Holiday Rush Operations Desk
+# Holiday Rush AI Operations Desk
 
-**TL;DR** — Holiday Rush Operations Desk helps Sam decide which orders to pack or pause after a batch hold, and which overdue shipment to chase. The default **AI Briefing** turns the pinned SCO snapshot into a Monday-morning decision brief; **Ask the desk** plans over read-only tools while the deterministic engine computes every number. Read-only SCO simulations show which orders switch lots, become ready or leave the ready queue. Try the [SCO-backed online demo](https://43.139.159.100/holiday-rush/), watch the [application walkthrough on YouTube](https://www.youtube.com/watch?v=LfanntUNMYc) or follow [the local setup](#run-locally-with-sco).
+**TL;DR** — Holiday Rush AI Operations Desk helps Sam decide which orders to pack or pause after a batch hold, and which overdue shipment to chase. The default **AI Briefing** turns the pinned SCO snapshot into a Monday-morning decision brief; **Ask the desk** plans over read-only tools while the deterministic engine computes every number. Read-only SCO simulations show which orders switch lots, become ready or leave the ready queue. Try the [SCO-backed online demo](https://43.139.159.100/holiday-rush/), watch the [application walkthrough on YouTube](https://www.youtube.com/watch?v=LfanntUNMYc) or follow [the local setup](#run-locally-with-sco).
 
 ![AI Briefing: live model headline, metrics, chase actions and policy comparison over the pinned SCO snapshot](https://github.com/Dylan5237/holiday-rush-operations-desk/raw/main/docs/screenshot-brief.png)
 
 ## Demo
 
-[![Watch the demo — Holiday Rush Operations Desk](https://github.com/Dylan5237/holiday-rush-operations-desk/raw/main/docs/video-thumbnail.jpg)](https://www.youtube.com/watch?v=LfanntUNMYc)
+[![Watch the demo — Holiday Rush AI Operations Desk](https://github.com/Dylan5237/holiday-rush-operations-desk/raw/main/docs/video-thumbnail.jpg)](https://www.youtube.com/watch?v=LfanntUNMYc)
 
 A 3:49 walkthrough: Sam's Monday morning with 140 gift-basket orders, the AI Briefing and its order-ID unions, the supplier question with its verified record chips and read-only tool trace, a follow-up that resolves "January 14" to 2027, Protected Promise Optimization, the advisory humidity signal with its native SCO inspection issue, and the grounding and native evidence chain behind the answer.
 
@@ -90,7 +90,7 @@ For more review cases, compare the eligible PART004 lots for December 11 and 14 
 
 In **Humidity & Alerts**, select **Synthetic Demo Replay** to see two hourly observations at or above 85% RH and the linked native SCO inspection issue. Open **Weather Poll Reliability** to see four controlled IRIS Production polls, including two missing-input failures and one stale-input failure. The live panel shows the last 24 hours and the last successful poll.
 
-The same path works at 390px; the tab bar scrolls horizontally. <img src="https://github.com/Dylan5237/holiday-rush-operations-desk/raw/main/docs/screenshot-mobile.png" width="260" alt="Holiday Rush Operations Desk on a 390px mobile viewport">
+The same path works at 390px; the tab bar scrolls horizontally. <img src="https://github.com/Dylan5237/holiday-rush-operations-desk/raw/main/docs/screenshot-mobile.png" width="260" alt="Holiday Rush AI Operations Desk on a 390px mobile viewport">
 
 ## Contest tasks to features
 

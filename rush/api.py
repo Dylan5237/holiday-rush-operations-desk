@@ -77,6 +77,9 @@ class Api:
     def get(self, route, query):
         if route == "/health":
             return {"status": "ok", "source": self.source, "datasetVersion": DATASET_VERSION}
+        if route == "/partner/today":
+            from .partner import build_today
+            return build_today(self, date_param(query, "pickDay", PICK_DAY), query.get("weatherMode", "demo"))
         if route == "/agent/status":
             return self.agent_service().status()
         if route == "/weather/humidity":
@@ -127,6 +130,12 @@ class Api:
 
     def post(self, route, body, client=None):
         started = time.perf_counter()
+        if route == "/partner/artifact":
+            from .partner import build_artifact
+            return build_artifact(
+                self, body.get("kind"), body.get("params") or {},
+                body.get("pickDay"), body.get("weatherMode", "demo"),
+            )
         service = self.agent_service()
         try:
             if route == "/agent/ask":
@@ -137,6 +146,12 @@ class Api:
             elif route == "/agent/brief":
                 result = service.brief(
                     body.get("pickDay"), client, weather_mode=body.get("weatherMode", "demo"),
+                )
+            elif route == "/partner/ask":
+                from .partner import partner_ask
+                result = partner_ask(
+                    self, body.get("question"), body.get("pickDay"), body.get("weatherMode", "demo"),
+                    body.get("sessionId"), body.get("focus"), client,
                 )
             else:
                 raise RequestError("NOT_FOUND", "Endpoint was not found", 404)

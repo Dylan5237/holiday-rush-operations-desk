@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Holiday Rush — Operations Partner</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="stylesheet" href="./partner.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to today's decisions</a>
+
+  <div class="page">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Holiday Rush Operations Partner">
+        <span class="brand-mark" aria-hidden="true"><img src="../icon-192.png" alt="" width="32" height="32"></span>
+        <span class="brand-copy">
+          <strong>Holiday Rush</strong>
+          <span>Operations Partner</span>
+        </span>
+      </a>
+
+      <div class="topbar-meta">
+        <span class="topbar-day" id="topbar-day">Monday, December 14</span>
+        <span class="pill pill-quiet" id="health-pill" title="Backend health">
+          <span class="dot"></span><span id="health-text">Connecting…</span>
+        </span>
+        <a class="topbar-link" href="../" title="Open the full read-only workbench">Workbench</a>
+      </div>
+    </header>
+
+    <div class="scenario-bar" role="group" aria-label="Scenario context">
+      <div class="scenario-item">
+        <span class="scenario-label">ERP snapshot</span>
+        <strong class="mono" id="snapshot-date">—</strong>
+        <span class="tag tag-frozen">Frozen</span>
+      </div>
+      <div class="scenario-item">
+        <label class="scenario-label" for="pick-day">Pick day</label>
+        <select id="pick-day" class="select mono">
+          <option value="2026-12-11">2026-12-11</option>
+          <option value="2026-12-14" selected>2026-12-14</option>
+          <option value="2026-12-15">2026-12-15</option>
+          <option value="2026-12-18">2026-12-18</option>
+        </select>
+      </div>
+      <div class="scenario-item">
+        <label class="scenario-label" for="weather-mode">Humidity basis</label>
+        <select id="weather-mode" class="select">
+          <option value="demo" selected>Synthetic Demo Replay</option>
+          <option value="recorded">Recorded Observation</option>
+          <option value="live">Live NWS Observation</option>
+        </select>
+      </div>
+      <div class="scenario-spacer"></div>
+      <span class="pill pill-readonly" title="Every simulation is read-only; no SCO data is written">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        Read-only
+      </span>
+    </div>
+
+    <main class="layout" id="main">
+      <section class="main-column" aria-label="Today's operating picture">
+        <div class="first-run" id="first-run" hidden>
+          <div class="first-run-copy">
+            <strong>Your morning, already thought through.</strong>
+            <span>Read the situation, open the one decision that matters, then take the prepared message with you.</span>
+          </div>
+          <ol class="first-run-steps">
+            <li><span>1</span> Situation</li>
+            <li><span>2</span> Decision</li>
+            <li><span>3</span> Artifact</li>
+          </ol>
+          <button class="btn btn-ghost btn-sm" type="button" id="dismiss-first-run">Got it</button>
+        </div>
+
+        <section class="hero" id="hero" aria-live="polite">
+          <div class="skeleton skeleton-line w-40"></div>
+          <div class="skeleton skeleton-title"></div>
+          <div class="skeleton skeleton-line w-70"></div>
+        </section>
+
+        <section class="section" aria-labelledby="decisions-title">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Today's decisions</p>
+              <h2 id="decisions-title">Three things worth your attention</h2>
+            </div>
+            <div class="morning-check" id="morning-check" hidden>
+              <span id="reviewed-count">0 of 3 reviewed</span>
+              <span class="morning-track"><span id="reviewed-bar"></span></span>
+            </div>
+          </div>
+          <div class="decisions" id="decisions">
+            <div class="skeleton skeleton-card"></div>
+            <div class="skeleton skeleton-card"></div>
+            <div class="skeleton skeleton-card"></div>
+          </div>
+        </section>
+
+        <section class="section" aria-labelledby="prepared-title">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Prepared for you</p>
+              <h2 id="prepared-title">Take the work, not just the answer</h2>
+            </div>
+            <p class="section-note">Drafts generated from the pinned snapshot. Nothing is sent.</p>
+          </div>
+          <div class="prepared-grid" id="prepared"></div>
+        </section>
+
+        <section class="section watch-section" aria-labelledby="watch-title">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Keep an eye on</p>
+              <h2 id="watch-title">Signals, not noise</h2>
+            </div>
+          </div>
+          <div class="watch-grid" id="watch"></div>
+        </section>
+      </section>
+
+      <aside class="partner" id="partner" aria-label="Partner conversation">
+        <div class="partner-head">
+          <div class="partner-title">
+            <span class="partner-orb" aria-hidden="true"></span>
+            <div>
+              <strong>Partner</strong>
+              <span id="partner-mode">Preparing…</span>
+            </div>
+          </div>
+          <div class="partner-actions">
+            <button class="icon-btn" type="button" id="clear-chat" title="Clear this conversation" aria-label="Clear this conversation">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M9 7V5h6v2m-8 0 1 13h8l1-13"/></svg>
+            </button>
+            <button class="icon-btn partner-close" type="button" id="close-chat" title="Close partner" aria-label="Close partner">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="focus-chip" id="focus-chip" hidden>
+          <span class="focus-dot" aria-hidden="true"></span>
+          <span class="focus-text" id="focus-text"></span>
+          <button class="focus-clear" type="button" id="clear-focus" aria-label="Clear context">✕</button>
+        </div>
+
+        <div class="chat" id="chat" aria-live="polite">
+          <div class="chat-empty" id="chat-empty">
+            <p class="chat-empty-title">Ask about what you are looking at.</p>
+            <p>I use the same deterministic engine as the cards, keep the current order or lot in context, and show the records behind the answer.</p>
+          </div>
+        </div>
+
+        <div class="suggestions" id="suggestions" aria-label="Suggested questions"></div>
+
+        <form class="ask-form" id="ask-form">
+          <label class="sr-only" for="ask-input">Ask the partner</label>
+          <textarea id="ask-input" class="ask-input" rows="1" maxlength="500"
+                    placeholder="Ask about this decision, order or lot…"></textarea>
+          <button class="send-btn" type="submit" id="send-btn" aria-label="Send question">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 14-7-5 14-2-6-7-1Z"/></svg>
+          </button>
+        </form>
+        <p class="partner-note" id="partner-note">Read-only. Every number comes from the pinned snapshot.</p>
+      </aside>
+    </main>
+
+    <footer class="footer">
+      <span>Holiday Rush Operations Partner · candidate build · <a href="../">Open the full read-only workbench</a></span>
+      <span>Snapshot <span class="mono" id="footer-snapshot">2026-12-11</span> · Read-only simulations · No write path</span>
+    </footer>
+  </div>
+
+  <button class="mobile-ask" type="button" id="mobile-ask" aria-label="Open the partner conversation">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-6a8 8 0 0 1 8-8h2a8 8 0 0 1 8 3Z"/></svg>
+    Ask the partner
+  </button>
+
+  <div class="modal" id="artifact-modal" hidden>
+    <div class="modal-backdrop" data-close-artifact></div>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="artifact-title" tabindex="-1">
+      <header class="modal-head">
+        <div>
+          <p class="eyebrow" id="artifact-kicker">Prepared artifact</p>
+          <h2 id="artifact-title">Preparing…</h2>
+          <p class="modal-subtitle mono" id="artifact-filename"></p>
+        </div>
+        <button class="icon-btn" type="button" data-close-artifact aria-label="Close artifact">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <div class="modal-body" id="artifact-body"></div>
+      <footer class="modal-foot">
+        <span class="modal-hint" id="artifact-hint">Generated from the pinned snapshot · read-only</span>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" type="button" id="download-artifact">Download .md</button>
+          <button class="btn btn-primary" type="button" id="copy-artifact">Copy markdown</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="./partner.js"></script>
+</body>
+</html>

@@ -50,13 +50,14 @@ First-view facts that differ:
 
 - v0.4.1 already names the 23 blocked orders, the Candy Canes bottleneck and the promise-date policy; it names Harvest Hollow as the first chase action.
 - The candidate adds the **50-unit shortfall** and the **gingerbread hold decision** to the first view; it names **Cocoa Ridge** as the chase recommendation because of the OTD tie-breaker.
+- The Cocoa Ridge vs Harvest Hollow difference is deliberate: all ten candidate lines unlock the same 23 orders, so the partner uses supplier OTD (67.0% vs 61.8%) to break the tie. It is not a data difference.
 - Neither version names the standup artifact in the first viewport; the candidate’s prepared row is one scroll below the decisions.
 
 What this supports, and what it does not:
 
 | Goal | Evidence | Limit |
 | --- | --- | --- |
-| 1. Understand today’s risk faster | The first view adds the shortfall and the hold decision; the three-decision queue is visible before scrolling | Load time is comparable, not faster; this is a coverage/hierarchy result, not a measured human-speed result |
+| 1. Understand today’s risk faster | The first view adds the shortfall and the hold decision; the three-decision queue is visible before scrolling | Scripted load time was slightly slower (495 vs 444 ms); this is a coverage/hierarchy result, not a measured human-speed gain |
 | 2. Form a morning action plan | Standup brief is a one-click, copyable artifact with the three sentences and the decisions needed back | The old brief already contains actions; the difference is the ready-to-use artifact |
 | 3. Continuous business decisions | The focused follow-up keeps the order/line context and returns the rank 92/98 swap in 2 steps | In the offline preview the old workbench returns “No recorded answer” for the same natural-language question; a live-key comparison is still pending |
 | 4. Directly executable outcomes | Four artifacts: standup, supplier message, hold notice, customer-impact list | They are drafts; there is no send, post or write action |
@@ -64,7 +65,7 @@ What this supports, and what it does not:
 
 ## Honest limitations
 
-- **No live key in this preview.** The built-in questions use deterministic partner answers, clearly labelled. Free-form questions may return a recorded walkthrough or “No live AI”. The live-model path exists but was not measured here.
+- **No live key in this preview.** The built-in questions use deterministic partner answers, clearly labelled. Free-form questions may return a recorded walkthrough or “No live AI”. The live-model path is covered by a mocked unit test only; it was not measured against a live provider here.
 - **No human study.** The timings are scripted browser time. The candidate is ready for Sam/ChatGPT experience review; it is not a proven productivity gain.
 - **The old brief is good.** v0.4.1 already surfaces the top blockage and a chase action. The candidate’s differentiation is the decision queue, the prepared artifacts, context carrying, and resume — not a claim that the old brief is unusable.
 - **One scenario.** The full task comparison uses the December 14 pick day and the synthetic humidity replay. The page loads other pick days, but all five tasks were not repeated for each.

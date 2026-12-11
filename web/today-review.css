@@ -1,0 +1,334 @@
+/* Today — optional in-place morning review */
+
+.btn-icon svg { display: block; }
+
+/* Queue review entry and active header */
+.today-review-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border-soft);
+  background: #FBFDFF;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+.today-review-entry:hover { background: var(--brand-soft); }
+.today-review-entry-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--brand-border);
+  border-radius: 7px;
+  background: var(--brand-soft);
+  color: var(--brand-accent);
+}
+.today-review-entry-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
+.today-review-entry-copy b { font-size: 10.5px; font-weight: 650; line-height: 1.25; color: var(--brand-accent); }
+.today-review-entry-copy small { font-size: 8.5px; line-height: 1.3; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.today-review-entry-arrow { flex: 0 0 auto; color: var(--brand-accent); font-size: 12px; line-height: 1; }
+
+.today-review-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px 7px;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--brand-soft);
+}
+.today-review-head-copy { min-width: 0; }
+.today-review-head-copy strong { display: block; font-size: 11.5px; line-height: 1.3; font-weight: 650; color: var(--text-primary); }
+.today-review-head .today-kicker { color: var(--brand-accent); }
+.today-review-progress { display: flex; align-items: center; gap: 3px; padding: 0 12px 9px; background: var(--brand-soft); border-bottom: 1px solid var(--border-soft); }
+.today-review-seg {
+  display: block;
+  height: 4px;
+  flex: 1 1 0;
+  border-radius: 999px;
+  background: #E2E8F0;
+}
+.today-review-seg.is-reviewed { background: var(--status-ready-fg); }
+.today-review-seg.is-deferred { background: #FDE68A; }
+.today-review-seg.is-needs_recheck { background: var(--status-warn-fg); }
+.today-review-seg.is-pending { background: #E2E8F0; }
+.today-review-seg.is-current { background: var(--brand-accent); box-shadow: 0 0 0 2px #99F6E4; }
+
+/* Queue item review state */
+.today-review-step-label {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--brand-accent);
+}
+.today-queue-top { gap: 5px; }
+.today-queue-object { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.today-queue-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: 0 0 auto; margin-left: auto; }
+.today-queue-side .today-queue-impact { white-space: nowrap; }
+.today-review-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 5px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.today-review-flag.is-reviewed { color: var(--status-ready-fg); background: var(--status-ready-bg); border-color: var(--status-ready-border); }
+.today-review-flag.is-deferred { color: var(--status-warn-fg); background: var(--status-warn-bg); border-color: var(--status-warn-border); }
+.today-review-flag.is-needs_recheck { color: var(--status-warn-fg); background: var(--status-warn-bg); border-color: var(--status-warn-border); }
+.today-review-flag.is-needs_recheck::before { content: '!'; font-weight: 800; }
+
+/* Review chrome in the workspace */
+.today-review-stale-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--status-warn-border);
+  background: var(--status-warn-bg);
+  color: var(--status-warn-fg);
+}
+.today-review-stale-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--status-warn-border);
+  border-radius: 50%;
+  background: #FFFFFF;
+  color: var(--status-warn-fg);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+}
+.today-review-stale-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
+.today-review-stale-copy strong { font-size: 9.5px; font-weight: 700; line-height: 1.25; }
+.today-review-stale-copy span { font-size: 9px; line-height: 1.35; color: var(--text-secondary); }
+.today-review-stale-banner > .today-link { flex: 0 0 auto; font-size: 9.5px; }
+.today-review-stale-banner.is-inline { margin: 0 0 6px; border: 1px solid var(--status-warn-border); border-radius: 6px; padding: 6px 8px; }
+
+.today-review-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex: 0 0 auto;
+  min-height: 42px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border-soft);
+  background: var(--bg-surface);
+}
+.today-review-footer-left { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto; }
+.today-review-footer-right { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.today-review-step-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; line-height: 1.2; }
+.today-review-step-copy b { font-size: 8px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); }
+.today-review-step-copy span { font-size: 10.5px; font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.today-review-footer .btn { min-height: 28px; }
+.today-review-primary,
+.today-review-footer .today-review-primary {
+  background: var(--brand-accent);
+  border-color: var(--brand-accent);
+  color: #FFFFFF;
+}
+.today-review-primary:hover:not(:disabled),
+.today-review-footer .today-review-primary:hover:not(:disabled) {
+  background: var(--brand-hover);
+  border-color: var(--brand-hover);
+  color: #FFFFFF;
+}
+.today-review-primary:disabled { opacity: 0.55; cursor: wait; }
+.today-review-ask { color: var(--brand-accent); border-color: var(--brand-border); }
+.today-review-summary-state { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-size: 9.5px; line-height: 1.3; color: var(--text-secondary); }
+.today-review-summary-state b { color: var(--text-primary); font-weight: 650; }
+.today-review-summary-state.is-complete b { color: var(--status-ready-fg); }
+.today-review-summary-state-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 800;
+}
+.today-review-summary-state.is-complete .today-review-summary-state-mark { background: var(--status-ready-bg); color: var(--status-ready-fg); }
+.today-review-no-erp { flex: 0 0 auto; padding-left: 8px; border-left: 1px solid var(--border-soft); font-size: 8.5px; color: var(--text-secondary); white-space: nowrap; }
+
+/* Standup kit summary entry */
+.today-review-summary-link {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 6px 7px;
+  border: 1px solid var(--brand-border);
+  border-radius: 7px;
+  background: var(--brand-soft);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+.today-review-summary-link:hover { border-color: var(--brand-accent); }
+.today-review-summary-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--status-ready-bg);
+  color: var(--status-ready-fg);
+  font-size: 11px;
+  font-weight: 800;
+}
+.today-review-summary-copy { display: flex; flex-direction: column; gap: 1px; flex: 1 1 auto; min-width: 0; }
+.today-review-summary-copy b { font-size: 9.5px; font-weight: 650; color: var(--brand-accent); }
+.today-review-summary-copy small { font-size: 8px; color: var(--text-secondary); }
+
+/* Summary view */
+.today-review-summary-view { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.today-review-summary-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex: 0 0 auto;
+  padding: 11px 16px 9px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.today-review-summary-head-copy { min-width: 0; }
+.today-review-summary-head h2 { margin: 2px 0 5px; font-size: 18px; line-height: 1.2; letter-spacing: -0.02em; font-weight: 650; }
+.today-review-scope { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.today-review-scope span {
+  padding: 2px 7px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 8.5px;
+  line-height: 1.3;
+}
+.today-review-summary-badge {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border: 1px solid var(--status-warn-border);
+  border-radius: 999px;
+  background: var(--status-warn-bg);
+  color: var(--status-warn-fg);
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.today-review-summary-badge.is-complete { color: var(--status-ready-fg); background: var(--status-ready-bg); border-color: var(--status-ready-border); }
+.today-review-summary-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 10px;
+  padding: 10px 16px 12px;
+  overflow: hidden;
+}
+.today-review-summary-card {
+  min-height: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  overflow-y: auto;
+}
+.today-review-summary-section + .today-review-summary-section { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-soft); }
+.today-review-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+.today-review-card-head h3 { margin: 0; font-size: 9px; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary); }
+.today-review-card-head > span { flex: 0 0 auto; font-size: 9px; color: var(--text-secondary); }
+.today-review-item { padding: 7px 0 8px; border-bottom: 1px solid var(--border-soft); }
+.today-review-item:last-child { border-bottom: 0; padding-bottom: 2px; }
+.today-review-item-head { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.today-review-item-head strong { font-size: 11px; font-weight: 650; line-height: 1.3; }
+.today-review-item-head .today-review-flag { margin-left: auto; }
+.today-review-item p { margin: 3px 0 0; font-size: 9.5px; line-height: 1.4; color: var(--text-secondary); }
+.today-review-item p.is-warning { color: var(--status-warn-fg); font-weight: 600; }
+.today-review-item-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.today-review-item-actions .today-link { font-size: 9.5px; }
+.today-review-empty { margin: 4px 0; font-size: 9.5px; color: var(--text-secondary); }
+.today-review-brief-card { display: flex; flex-direction: column; overflow: hidden; }
+.today-review-brief-head { flex: 0 0 auto; align-items: flex-start; }
+.today-review-brief-head > div { min-width: 0; }
+.today-review-brief-head h3 { font-size: 10px; letter-spacing: 0.04em; text-transform: none; color: var(--text-primary); font-weight: 700; }
+.today-review-brief-head > div > span { display: block; margin-top: 1px; font-size: 8.5px; color: var(--text-secondary); }
+.today-review-brief-head .today-draft-status { flex: 0 0 auto; font-size: 8px; }
+.today-review-brief {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 160px;
+  margin: 6px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  background: #FBFDFF;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.55;
+  resize: none;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+.today-review-brief:focus { outline: 2px solid var(--focus-ring); outline-offset: 0; }
+.today-review-brief-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 0 0 auto; }
+.today-review-brief-actions .btn { min-height: 28px; }
+.today-review-boundary { flex: 0 0 auto; margin: 6px 0 0; font-size: 8.5px; line-height: 1.35; color: var(--text-secondary); }
+.today-review-brief-error { margin: 6px 0; padding: 7px 9px; border: 1px solid var(--status-blocked-border); border-radius: 6px; background: var(--status-blocked-bg); color: var(--status-blocked-fg); font-size: 9.5px; line-height: 1.4; }
+.today-review-brief-error .today-link { display: inline-block; margin-left: 6px; color: var(--status-blocked-fg); }
+
+/* Short desktop viewports keep natural flow: the review footer follows the
+   decision content instead of floating over the candidate table, simulator or
+   draft editor. The workspace remains scrollable and every control is reachable. */
+@media (min-width: 1024px) and (max-height: 860px),
+       (min-width: 1024px) and (max-width: 1400px) and (max-height: 920px) {
+  .today-review-footer { position: static; }
+}
+
+@media (max-width: 1360px) {
+  .today-review-summary-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; overflow-y: auto; }
+  .today-review-summary-card { overflow: visible; }
+  .today-review-brief-card { overflow: hidden; min-height: 300px; }
+}
+
+@media (max-width: 720px) {
+  .today-review-footer { flex-wrap: wrap; align-items: flex-start; }
+  .today-review-footer-left, .today-review-footer-right { width: 100%; justify-content: space-between; }
+  .today-review-footer-right { justify-content: flex-end; }
+  .today-review-footer-right .today-review-primary { flex: 1 1 auto; }
+  .today-review-summary-head { padding-inline: 12px; }
+  .today-review-summary-head h2 { font-size: 16px; }
+  .today-review-summary-grid { padding-inline: 12px; }
+}
+
+.today-review-summary-counts { font-size: 9px; color: var(--text-secondary); }
+.today-review-summary-counts::before { content: '·'; margin-right: 4px; color: var(--border-strong); }

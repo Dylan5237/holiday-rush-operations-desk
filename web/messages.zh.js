@@ -991,6 +991,141 @@ read-only simulation	只读模拟
 if held	若冻结
 simulated	模拟结果
 No order loses coverage under this hold.	此冻结下没有订单失去覆盖。
+Start Morning Review	开始晨间复核
+Resume Review	继续晨间复核
+Optional 3-step morning check	可选的 3 步晨间检查
+Morning Review	晨间复核
+Reviewed	已复核
+Deferred	已暂缓
+Needs re-check	需重新核对
+Pending	待复核
+View Standup Summary	查看早会汇总
+All 3 steps handled	3 步均已处理
+Review in progress	复核进行中
+Review complete	复核完成
+Reviewed decisions	已复核事项
+Needs re-check / pending	需重新核对 / 待复核
+No decisions reviewed yet.	尚未复核任何事项。
+Deferred; current queue retained (23 blocked); no chase sent.	已暂缓；维持当前队列（23 张受阻）；未发送催货。
+Deferred; no hold. Floor inspection remains the next check; native stock unchanged.	已暂缓；不执行冻结。下一步仍是现场检查；原生库存不变。
+Deferred; Promise-date baseline retained; no plan switched.	已暂缓；维持承诺日期基线；未切换方案。
+Not reviewed; the current queue and no-chase baseline remain.	尚未复核；维持当前队列与不催货基线。
+Not reviewed; no hold and floor inspection remains the next check.	尚未复核；不冻结，下一步仍是现场检查。
+Not reviewed; Promise-date baseline remains in effect.	尚未复核；承诺日期基线继续生效。
+Candy Canes chase	Candy Canes 催货
+Quality risk check	质量风险检查
+Fulfillment policy	履约策略
+Step {0}	第 {0} 步
+Step {0} of 3	第 {0} 步 / 共 3 步
+{0}/3 reviewed	已复核 {0}/3
+{0}/3 reviewed · {1} deferred	已复核 {0}/3 · 已暂缓 {1}
+{0}/3 reviewed · {1} needs re-check	已复核 {0}/3 · 需重新核对 {1}
+{0}/3 reviewed · {1} deferred · {2} needs re-check	已复核 {0}/3 · 已暂缓 {1} · 需重新核对 {2}
+{0}/3 reviewed · optional review	已复核 {0}/3 · 可选复核
+{0}/3 reviewed · {1} needs re-check · optional review	已复核 {0}/3 · 需重新核对 {1} · 可选复核
+Calculate & Review Impact	计算并复核影响
+Recalculate & Review Impact	重新计算并复核影响
+Review Chase Draft →	复核催货草稿 →
+Re-check Chase Draft →	重新核对催货草稿 →
+Review Hold Notice →	复核冻结通知 →
+Re-check Hold Notice →	重新核对冻结通知 →
+Review Policy Memo →	复核策略备忘 →
+Re-check Policy Memo →	重新核对策略备忘 →
+Confirm & View Standup Plan →	确认并查看早会计划 →
+Mark Reviewed & Next ({0}/3) →	标记已复核并进入下一步（{0}/3）→
+Mark Reviewed & View Summary →	标记已复核并查看汇总 →
+Next Step →	下一步 →
+View Standup Summary →	查看早会汇总 →
+Reopen & Review →	重新打开并复核 →
+Reopen	重新打开
+Defer	暂缓
+Prev	上一步
+← Prev	← 上一步
+Preparing Draft…	正在准备草稿…
+Retry Draft	重试草稿
+Prepare Draft	准备草稿
+Regenerate Chase Draft	重新生成催货草稿
+Regenerate Hold Notice	重新生成冻结通知
+Regenerate Policy Memo	重新生成策略备忘
+Confirm Regenerate	确认重新生成
+Assumptions changed — re-check this step	假设已变化，请重新核对本步
+The inputs changed after this step was reviewed.	本步复核后输入已变化。
+Re-check required: {0}	需要重新核对：{0}
+Previous review is not presented as current.	之前的复核不再作为当前结论。
+Morning Review Summary — Standup Action Plan	晨间复核汇总 — 早会行动计划
+Read-only	只读
+Drafts not sent	草稿未发送
+ERP unchanged	ERP 未改变
+8:00 AM Standup Brief	8:00 早会简报
+Editable draft · generated from the pinned snapshot	可编辑草稿 · 由固定快照生成
+Draft · not sent	草稿 · 未发送
+Copy Standup Brief	复制早会简报
+Open in Action Kit	在 Action Kit 打开
+Reset to generated	恢复为生成版本
+Read-only review. Drafts are not sent; ERP and SCO stock are unchanged.	只读复核。草稿未发送；ERP 与 SCO 库存未改变。
+Return to Step {0}	返回第 {0} 步
+Exit Review Mode	退出复核模式
+Morning review complete	晨间复核完成
+Morning review in progress	晨间复核进行中
+No ERP changes made	未对 ERP 做任何修改
+Review status changed after this brief was edited.	简报编辑后复核状态已变化。
+Regenerate to include the latest facts; your edits are preserved until then.	重新生成以纳入最新事实；在此之前保留你的编辑。
+Regenerate brief	重新生成简报
+Review decision →	查看决策 →
+The latest simulation uses different assumptions.	最新模拟使用了不同的假设。
+The assumptions changed since this draft was generated.	草稿生成后假设已变化。
+Regenerate draft	重新生成草稿
+{0} reviewed	已复核 {0}
+{0} reviewed · {1} deferred	已复核 {0} · 已暂缓 {1}
+{0} reviewed · {1} deferred · {2} needs re-check	已复核 {0} · 已暂缓 {1} · 需重新核对 {2}
+{0} reviewed · {1} needs re-check	已复核 {0} · 需重新核对 {1}
+Candidate line or assumptions changed; re-check the chase.	候选供应线或假设已变化；请重新核对催货。
+Candidate line changed; re-check the chase.	候选供应线已变化；请重新核对催货。
+Simulation assumptions changed; recalculate and re-check.	模拟假设已变化；请重新计算并核对。
+Simulation comparison changed; recalculate and re-check.	模拟对比条件已变化；请重新计算并核对。
+Draft assumptions changed; re-check the chase draft.	草稿假设已变化；请重新核对催货草稿。
+Hold simulation changed; re-check the conditional plan.	冻结模拟已变化；请重新核对条件性方案。
+Hold simulation reset; re-check the conditional plan.	冻结模拟已重置；请重新核对条件性方案。
+Policy plan changed; re-check the memo and promise-date impact.	策略方案已变化；请重新核对备忘与承诺日期影响。
+Extra stock sensitivity changed; re-check the memo.	额外库存敏感度已变化；请重新核对备忘。
+Pick Day changed; re-check this decision against the new pinned snapshot.	拣货日期已变化；请基于新的固定快照重新核对本项。
+Weather basis changed; re-check the outdoor humidity advisory.	天气口径已变化；请重新核对室外湿度提示。
+{0} {1}u line · minimum ask {2}u · clears {3} blocked orders.	{0} {1} 件供应线 · 最低询问 {2} 件 · 解锁 {3} 张受阻订单。
+Read-only what-if {0}u on {1}: ready {2} → {3}, {4} entered, {5} displaced.	只读试算 {0} 件、{1} 到货：可配齐 {2} → {3}，{4} 张进入，{5} 张挤出。
+Chase draft prepared for {0}u on {1}; not sent.	催货草稿已按 {0} 件、{1} 准备；未发送。
+Chase draft prepared for {0}u on {1} with manual edits; not sent.	催货草稿已按 {0} 件、{1} 准备（含手工修改）；未发送。
+No chase draft was attached to this review.	本次复核未附催货草稿。
+{0} · lot {1} · {2}u. Floor inspection first; outdoor humidity is advisory only; no confirmed lot defect; no hold executed.	{0} · 批次 {1} · {2} 件。先做现场检查；室外湿度只是提示；没有已确认的批次缺陷；未执行冻结。
+Conditional plan if QC confirms (read-only simulation): ready {0} → {1}, {2} reassigned and {3} blocked; no hold executed.	若 QC 确认，条件性方案（只读模拟）：可配齐 {0} → {1}，{2} 张改分配、{3} 张受阻；未执行冻结。
+Conditional plan if QC confirms (plan baseline): ready {0} → {1}, {2} reassigned and {3} blocked; no hold executed.	若 QC 确认，条件性方案（方案基线）：可配齐 {0} → {1}，{2} 张改分配、{3} 张受阻；未执行冻结。
+Conditional hold notice prepared; not sent.	条件性冻结通知已准备；未发送。
+Conditional hold notice prepared with manual edits; not sent.	条件性冻结通知已准备（含手工修改）；未发送。
+No hold notice was attached to this review.	本次复核未附冻结通知。
+{0} · {1} ready · {2} overdue promises displaced.	{0} · 可配齐 {1} · {2} 张逾期承诺被挤出。
+{0} · {1} ready · {2} overdue promise displaced.	{0} · 可配齐 {1} · {2} 张逾期承诺被挤出。
+{0} · {1} ready · {2} overdue promises displaced · +{3}u sensitivity.	{0} · 可配齐 {1} · {2} 张逾期承诺被挤出 · +{3} 件敏感度。
+{0} · {1} ready · {2} overdue promise displaced · +{3}u sensitivity.	{0} · 可配齐 {1} · {2} 张逾期承诺被挤出 · +{3} 件敏感度。
+Policy memo prepared; not sent. No plan was switched.	策略备忘已准备；未发送；未切换方案。
+Policy memo prepared with manual edits; not sent. No plan was switched.	策略备忘已准备（含手工修改）；未发送；未切换方案。
+No policy memo was attached to this review. No plan was switched.	本次复核未附策略备忘；未切换方案。
+Open chase draft →	打开催货草稿 →
+Open hold notice →	打开冻结通知 →
+Open policy memo →	打开策略备忘 →
+Reopen step →	重新打开本步 →
+Open step →	打开本步 →
+Re-check decision	重新核对决策
+Open Step →	打开本步 →
+View Standup Summary →	查看早会汇总 →
+The assumptions changed after this draft was prepared.	草稿准备后假设已变化。
+Your manual edits are preserved.	手工修改会被保留。
+The draft was generated for a different Pick Day.	草稿基于其他拣货日期生成。
+The draft was generated under a different weather basis.	草稿基于其他天气口径生成。
+The selected fulfillment policy changed.	已选履约策略已变化。
+The extra stock sensitivity changed.	额外库存敏感度已变化。
+The selected shipment line changed.	已选供应线已变化。
+The draft assumptions differ from the current inputs.	草稿假设与当前输入不同。
+Regenerating replaces the current text.	重新生成会替换当前文本。
+Regenerating replaces the current text and your manual edits.	重新生成会替换当前文本及手工修改。
 `;
 
 export const chineseMessages = rows.trim().split('\n').filter(Boolean).map((row) => row.split('\t'));

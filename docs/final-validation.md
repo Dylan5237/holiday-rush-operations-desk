@@ -37,6 +37,16 @@
 - UI 推荐行直接显示“only past-ETA line”，Why 展开完整规则；`rank_chase_priorities` 工具、prepared context 与 Live AI 使用同一规则。
 - Live AI 专项回答：“wins on supplier OTD, not quantity”，grounding full；不再出现 AI 推荐 Harvest Hollow 与 UI 推荐 Cocoa Ridge 的不一致。
 
+## In-place Morning Review（2026-12-11）
+
+- Today 左栏保留自由工作台，并增加可选的三步复核入口：`Start Morning Review` / `Resume Review`；进度、Reviewed、Deferred、needs-recheck 状态、3 段进度条与队列卡片 Step/状态均就位。Deferred 不计入 Reviewed。
+- 右栏 footer 只在复核激活时出现，按 Decision/Draft/status 切换主按钮：`Calculate & Review Impact` → `Review Chase Draft` → `Mark Reviewed & Next`；Step 2 `Review Hold Notice`；Step 3 `Review Policy Memo` → `Confirm & View Standup Plan`。Reviewed 项显示 `Next Step` / `View Standup Summary`，Deferred 可 Reopen。
+- 全局 Pick Day 或 Weather 口径、候选线、到货数量/日期、lot-hold 模拟开关、策略/敏感度、草稿参数变化后，受影响且已 Reviewed 的步骤自动降为 `needs_recheck`，队列/进度显示琥珀状态，工作区/草稿显示原因；不静默保留过期结论。
+- `View Standup Summary` 与最后一步打开 `Morning Review Summary — Standup Action Plan`：Reviewed 列表使用真实选线、最低 ask、条件性 hold 语义和所选策略；Deferred 单独列出；Pending/needs-recheck 保留基线。8:00 AM Standup Brief 复用现有 `/partner/artifact` standup-brief，可编辑、Copy、Open in Action Kit；无第二套文档/审批/任务系统。
+- 已验证：完整 P1→P2→P3→summary、上下步/Defer/Reopen、Reviewed 排除 Deferred、stale 降级（line、Pick Day、Weather）、Ask Partner footer focus、Exit 保留状态与草稿、跨页面返回保留、early summary、Copy Standup Brief、Open in Action Kit；1440×900/1920×1080 单屏，1280×900/1440×768/1440×800 自然滚动；低高度 footer 跟随内容、不覆盖候选表/模拟器/草稿编辑器；modal close 按钮可见。真实 SCO 工作台 smoke 通过，`scripts.verify --source sco --native` PASS。
+- 手工草稿按 `decisionId` 做前端会话缓存并回归通过：Step 1→2/3 切换、Summary `Open chase draft`、跨页面返回均保留编辑；`needs_recheck` 时手工编辑不被静默覆盖，草稿区与 footer 提示假设已变更，Regenerate 需确认后才替换。
+- 说明：复核状态是本会话前端状态，不写 ERP/SCO 库存、不发送邮件、不新建审批/任务。低高度视口为自然滚动布局，footer 位于决策内容之后而非浮层覆盖；1440×900 与 1920×1080 的 footer 固定在工作区底部。
+
 ## 独立 SCO 环境验证
 
 环境：Docker Compose `supplychainorchestrator-community:2026.1-1.7.3` + Web Gateway，独立于公网候选；datasetVersion `90f15b90705043aab2cd79092db925acc3604a62`，`source=sco`。

@@ -28,6 +28,31 @@ const RANK_BASES = [
   ['eta', 'Earliest ETA'],
 ];
 
+const REVIEW_STEPS = [
+  { id: 'candy-canes', label: 'Candy Canes chase' },
+  { id: 'gingerbread-hold', label: 'Quality risk check' },
+  { id: 'policy', label: 'Fulfillment policy' },
+];
+
+const REVIEW_STATUS = {
+  pending: { label: 'Pending' },
+  reviewed: { label: 'Reviewed' },
+  deferred: { label: 'Deferred' },
+  needs_recheck: { label: 'Needs re-check' },
+};
+
+function reviewStatusLabel(status) {
+  return REVIEW_STATUS[status]?.label || REVIEW_STATUS.pending.label;
+}
+
+function reviewStepNumber(id) {
+  return REVIEW_STEPS.findIndex((step) => step.id === id) + 1;
+}
+
+function reviewStepLabel(id) {
+  return REVIEW_STEPS.find((step) => step.id === id)?.label || 'Review step';
+}
+
 function formatRate(value) {
   const number = Number(value);
   return Number.isFinite(number) ? number.toFixed(1) : '—';
@@ -155,6 +180,27 @@ export function createTodayView({
     holdLoading: false,
     holdError: null,
     standup: { loading: false, error: null, artifact: null },
+    review: {
+      active: false,
+      statuses: {},
+      reasons: {},
+      reviewedInputs: {},
+      snapshots: {},
+      simResults: {},
+      holdSims: {},
+      drafts: {},
+      draftNeedsRegeneration: {},
+      currentIndex: 0,
+      summaryOpen: false,
+      summaryArtifact: null,
+      summaryLoading: false,
+      summaryError: null,
+      summaryBrief: '',
+      summaryEdited: false,
+      summarySignature: '',
+      summaryStale: false,
+      summaryFrom: null,
+    },
   };
 
   let els = {};
@@ -166,13 +212,7 @@ export function createTodayView({
         <section class="today-summary" id="today-summary" aria-live="polite"></section>
         <div class="today-grid">
           <aside class="today-queue" aria-label="Priority work queue">
-            <div class="today-queue-head">
-              <div>
-                <span class="today-kicker">Priority queue</span>
-                <strong>Today's work</strong>
-              </div>
-              <span class="today-queue-count" id="today-queue-count"></span>
-            </div>
+            <div id="today-queue-head"></div>
             <div class="today-queue-list" id="today-queue-list"></div>
             <div class="today-standup" id="today-standup"></div>
             <div class="today-signals" id="today-signals"></div>
@@ -183,7 +223,7 @@ export function createTodayView({
     `;
     els = {
       summary: panel.querySelector('#today-summary'),
-      queueCount: panel.querySelector('#today-queue-count'),
+      queueHead: panel.querySelector('#today-queue-head'),
       queueList: panel.querySelector('#today-queue-list'),
       standup: panel.querySelector('#today-standup'),
       signals: panel.querySelector('#today-signals'),
@@ -220,6 +260,328 @@ export function createTodayView({
     return options;
   }
 
+  function reviewDecisionById(id) {
+    return (state.data?.decisions || []).find((item) => item.id === id) || null;
+  }
+
+  function reviewStatus(id) {
+    return state.review.statuses[id] || 'pending';
+  }
+
+  function reviewIsHandled(id) {
+    return ['reviewed', 'deferred'].includes(reviewStatus(id));
+  }
+
+  function reviewCounts() {
+    const counts = { reviewed: 0, deferred: 0, needs_recheck: 0, pending: 0 };
+    REVIEW_STEPS.forEach((step) => {
+      const status = reviewStatus(step.id);
+      counts[status] = (counts[status] || 0) + 1;
+    });
+    return counts;
+  }
+
+  function reviewHasProgress() {
+    return REVIEW_STEPS.some((step) => reviewStatus(step.id) !== 'pending');
+  }
+
+  function reviewAllHandled() {
+    return REVIEW_STEPS.every((step) => reviewIsHandled(step.id));
+  }
+
+  function reviewProgressText() {
+    const counts = reviewCounts();
+    const parts = [`${counts.reviewed}/3 reviewed`];
+    if (counts.deferred) parts.push(`${counts.deferred} deferred`);
+    if (counts.needs_recheck) parts.push(`${counts.needs_recheck} needs re-check`);
+    return parts.join(' · ');
+  }
+
+  function reviewCurrentIndex() {
+    const selectedIndex = REVIEW_STEPS.findIndex((step) => step.id === state.selectedId);
+    if (selectedIndex >= 0) return selectedIndex;
+    return Math.min(Math.max(state.review.currentIndex || 0, 0), REVIEW_STEPS.length - 1);
+  }
+
+  function reviewFirstUnresolved() {
+    return REVIEW_STEPS.findIndex((step) => !reviewIsHandled(step.id));
+  }
+
+  function reviewNextUnresolved(afterIndex) {
+    for (let index = afterIndex + 1; index < REVIEW_STEPS.length; index += 1) {
+      if (!reviewIsHandled(REVIEW_STEPS[index].id)) return index;
+    }
+    for (let index = 0; index <= afterIndex; index += 1) {
+      if (!reviewIsHandled(REVIEW_STEPS[index].id)) return index;
+    }
+    return -1;
+  }
+
+  function reviewMaterialInputs(decision) {
+    if (!decision) return null;
+    const common = { pickDay: state.pickDay };
+    if (decision.id === 'candy-canes') {
+      return {
+        ...common,
+        lineId: selectedLine(decision)?.shipmentLineId || '',
+        sim: {
+          qty: Number(state.simParams.qty) || 0,
+          compare: Number(state.simParams.compare) || 0,
+          availableDate: state.simParams.availableDate || '',
+        },
+        draft: {
+          askQty: Number(state.draftParams.askQty) || 0,
+          availableDate: state.draftParams.availableDate || '',
+        },
+      };
+    }
+    if (decision.id === 'gingerbread-hold') {
+      return {
+        ...common,
+        weatherMode: state.weatherMode,
+        hold: state.holdSim ? 'simulated' : 'baseline',
+      };
+    }
+    return {
+      ...common,
+      policy: state.selectedPolicy,
+      sensitivity: Number(state.sensitivity) || 0,
+    };
+  }
+
+  function reviewHasDraft(id) {
+    return Boolean(state.review.drafts[id] || (state.selectedId === id && state.draft));
+  }
+
+  function reviewCheckDecision(id, reason) {
+    const decision = reviewDecisionById(id);
+    if (!decision) return false;
+    const status = reviewStatus(id);
+    if (status === 'needs_recheck') {
+      if (reason) state.review.reasons[id] = reason;
+      if (reviewHasDraft(id)) state.review.draftNeedsRegeneration[id] = true;
+      return false;
+    }
+    if (status !== 'reviewed') return false;
+    const reviewedInputs = state.review.reviewedInputs[id];
+    if (!reviewedInputs) return false;
+    if (JSON.stringify(reviewedInputs) !== JSON.stringify(reviewMaterialInputs(decision))) {
+      state.review.statuses[id] = 'needs_recheck';
+      state.review.reasons[id] = reason || 'The decision inputs changed.';
+      if (reviewHasDraft(id)) state.review.draftNeedsRegeneration[id] = true;
+      return true;
+    }
+    return false;
+  }
+
+  function reviewDowngradeAll(onlyId, reason) {
+    REVIEW_STEPS.forEach((step) => {
+      if (onlyId && step.id !== onlyId) return;
+      if (reviewStatus(step.id) !== 'reviewed') return;
+      state.review.statuses[step.id] = 'needs_recheck';
+      state.review.reasons[step.id] = reason;
+      if (reviewHasDraft(step.id)) state.review.draftNeedsRegeneration[step.id] = true;
+    });
+  }
+
+  function reviewSnapshot(decision) {
+    if (!decision) return null;
+    if (decision.id === 'candy-canes') {
+      const line = selectedLine(decision);
+      const receipt = decision.receipt || {};
+      const summary = state.sim?.result?.summary;
+      return {
+        kind: 'candy-canes',
+        lineId: line?.shipmentLineId || '',
+        supplier: line?.supplierName || '—',
+        quantity: Number(line?.quantity) || 0,
+        minAsk: Number(receipt.minimumToClearAll) || 0,
+        blocked: Number(state.data?.situation?.blocked) || 0,
+        sim: state.sim && summary ? {
+          qty: Number(state.sim.qty) || 0,
+          availableDate: state.sim.availableDate || '',
+          comparisonReady: Number(summary.comparisonReady) || 0,
+          simulatedReady: Number(summary.simulatedReady) || 0,
+          entered: Number(summary.enteredCount) || 0,
+          displaced: Number(summary.displacedCount) || 0,
+        } : null,
+        draftReady: state.draft?.kind === 'chase-message',
+        draftEdited: !!state.draft?.edited,
+        draftAskQty: Number(state.draft?.params?.askQty) || 0,
+        draftAvailableDate: state.draft?.params?.availableDate || '',
+      };
+    }
+    if (decision.id === 'gingerbread-hold') {
+      const impact = decision.impact || [];
+      const summary = state.holdSim?.summary;
+      return {
+        kind: 'gingerbread-hold',
+        lotId: decision.lot?.lotId || '',
+        itemName: decision.lot?.itemName || 'Gingerbread lot',
+        quantity: Number(decision.lot?.quantity) || 0,
+        baselineReady: Number(summary?.baselineReady ?? impact[0]?.value ?? 0),
+        simulatedReady: Number(summary?.simulatedReady ?? impact[1]?.value ?? 0),
+        reassigned: Number(summary?.reassignedCount ?? impact[2]?.value ?? 0),
+        blocked: Number(summary?.blockedCount ?? impact[3]?.value ?? 0),
+        simulated: !!state.holdSim,
+        draftReady: state.draft?.kind === 'hold-notice',
+        draftEdited: !!state.draft?.edited,
+      };
+    }
+    const plans = decision.options || [];
+    const plan = plans.find((row) => row.id === state.selectedPolicy) || plans.find((row) => row.recommended) || plans[0] || {};
+    return {
+      kind: 'policy',
+      planId: plan.id || '',
+      planName: plan.name || 'Promise-date',
+      ready: Number(plan.ready) || 0,
+      overdueDisplaced: Number(plan.overdueDisplaced) || 0,
+      sensitivity: Number(state.sensitivity) || 0,
+      draftReady: state.draft?.kind === 'policy-memo',
+      draftEdited: !!state.draft?.edited,
+    };
+  }
+
+  function reviewMarkReviewed(id) {
+    const decision = reviewDecisionById(id);
+    if (!decision) return;
+    state.review.statuses[id] = 'reviewed';
+    delete state.review.reasons[id];
+    state.review.reviewedInputs[id] = reviewMaterialInputs(decision);
+    state.review.snapshots[id] = reviewSnapshot(decision);
+    if (state.sim) state.review.simResults[id] = state.sim;
+    else delete state.review.simResults[id];
+    if (state.holdSim) state.review.holdSims[id] = state.holdSim;
+    else delete state.review.holdSims[id];
+    delete state.review.draftNeedsRegeneration[id];
+  }
+
+  function reviewMarkDeferred(id) {
+    if (!reviewDecisionById(id)) return;
+    state.review.statuses[id] = 'deferred';
+    delete state.review.reasons[id];
+    delete state.review.reviewedInputs[id];
+    delete state.review.snapshots[id];
+    delete state.review.simResults[id];
+    delete state.review.holdSims[id];
+  }
+
+  function reviewReopen(id) {
+    if (!reviewDecisionById(id)) return;
+    state.review.statuses[id] = 'pending';
+    delete state.review.reasons[id];
+    delete state.review.reviewedInputs[id];
+    delete state.review.snapshots[id];
+    delete state.review.simResults[id];
+    delete state.review.holdSims[id];
+  }
+
+  function reviewRestoreInputs(id) {
+    const decision = reviewDecisionById(id);
+    const inputs = state.review.reviewedInputs[id];
+    if (!decision || !inputs) return;
+    if (decision.id === 'candy-canes') {
+      if (inputs.lineId && (decision.options || []).some((row) => row.shipmentLineId === inputs.lineId)) {
+        state.selectedLineId = inputs.lineId;
+      }
+      state.draftParams = {
+        askQty: Number(inputs.draft?.askQty) || decision.receipt?.minimumToClearAll || 1,
+        availableDate: inputs.draft?.availableDate || state.data?.context?.pickDay || '',
+      };
+      state.simParams = {
+        qty: Number(inputs.sim?.qty) || 2,
+        compare: Number(inputs.sim?.compare) || 0,
+        availableDate: inputs.sim?.availableDate || state.data?.context?.pickDay || '',
+      };
+      state.sim = state.review.simResults[id] || null;
+      state.simError = null;
+      state.simLoading = false;
+      return;
+    }
+    if (decision.id === 'gingerbread-hold') {
+      state.holdSim = state.review.holdSims[id] || null;
+      state.holdError = null;
+      state.holdLoading = false;
+      return;
+    }
+    if ((decision.options || []).some((row) => row.id === inputs.policy)) state.selectedPolicy = inputs.policy;
+    state.sensitivity = Number(inputs.sensitivity) || 0;
+  }
+
+  function reviewDraftCurrent(decision) {
+    if (!decision || !state.draft) return false;
+    if (state.draftLoading || state.draftError) return false;
+    if (state.draft.kind !== artifactKind(decision)) return false;
+    if (state.review.draftNeedsRegeneration[decision.id]) return false;
+    return !draftStaleReason();
+  }
+
+  function reviewSimCurrent(line = selectedLine()) {
+    if (!state.sim || !line) return false;
+    return state.sim.lineId === line.shipmentLineId
+      && Number(state.sim.qty) === Number(state.simParams.qty)
+      && String(state.sim.availableDate) === String(state.simParams.availableDate)
+      && Number(state.sim.compare ?? 1) === Number(state.simParams.compare ?? 1);
+  }
+
+  function reviewReviewedFacts(snapshot) {
+    if (!snapshot) return [];
+    if (snapshot.kind === 'candy-canes') {
+      const facts = [
+        `${snapshot.supplier} ${formatInt(snapshot.quantity)}u line · minimum ask ${formatInt(snapshot.minAsk)}u · clears ${formatInt(snapshot.blocked)} blocked orders.`,
+      ];
+      if (snapshot.sim) {
+        facts.push(`Read-only what-if ${formatInt(snapshot.sim.qty)}u on ${snapshot.sim.availableDate}: ready ${formatInt(snapshot.sim.comparisonReady)} → ${formatInt(snapshot.sim.simulatedReady)}, ${formatInt(snapshot.sim.entered)} entered, ${formatInt(snapshot.sim.displaced)} displaced.`);
+      }
+      facts.push(snapshot.draftReady
+        ? `Chase draft prepared for ${formatInt(snapshot.draftAskQty || 0)}u on ${snapshot.draftAvailableDate || '—'}${snapshot.draftEdited ? ' with manual edits' : ''}; not sent.`
+        : 'No chase draft was attached to this review.');
+      return facts;
+    }
+    if (snapshot.kind === 'gingerbread-hold') {
+      return [
+        `${snapshot.itemName} · lot ${snapshot.lotId || '—'} · ${formatInt(snapshot.quantity)}u. Floor inspection first; outdoor humidity is advisory only; no confirmed lot defect; no hold executed.`,
+        `Conditional plan if QC confirms ${snapshot.simulated ? '(read-only simulation)' : '(plan baseline)'}: ready ${formatInt(snapshot.baselineReady)} → ${formatInt(snapshot.simulatedReady)}, ${formatInt(snapshot.reassigned)} reassigned and ${formatInt(snapshot.blocked)} blocked; no hold executed.`,
+        snapshot.draftReady
+          ? `Conditional hold notice prepared${snapshot.draftEdited ? ' with manual edits' : ''}; not sent.`
+          : 'No hold notice was attached to this review.',
+      ];
+    }
+    return [
+      `${snapshot.planName} · ${formatInt(snapshot.ready)} ready · ${formatInt(snapshot.overdueDisplaced)} overdue promise${snapshot.overdueDisplaced === 1 ? '' : 's'} displaced${snapshot.sensitivity ? ` · +${formatInt(snapshot.sensitivity)}u sensitivity` : ''}.`,
+      snapshot.draftReady
+        ? `Policy memo prepared${snapshot.draftEdited ? ' with manual edits' : ''}; not sent. No plan was switched.`
+        : 'No policy memo was attached to this review. No plan was switched.',
+    ];
+  }
+
+  function reviewDeferredLine(id) {
+    if (id === 'candy-canes') {
+      const blocked = state.data?.situation?.blocked;
+      return `Deferred; current queue retained${blocked != null ? ` (${formatInt(blocked)} blocked)` : ''}; no chase sent.`;
+    }
+    if (id === 'gingerbread-hold') {
+      return 'Deferred; no hold. Floor inspection remains the next check; native stock unchanged.';
+    }
+    return 'Deferred; Promise-date baseline retained; no plan switched.';
+  }
+
+  function reviewPendingLine(id) {
+    if (id === 'candy-canes') return 'Not reviewed; the current queue and no-chase baseline remain.';
+    if (id === 'gingerbread-hold') return 'Not reviewed; no hold and floor inspection remains the next check.';
+    return 'Not reviewed; Promise-date baseline remains in effect.';
+  }
+
+  function reviewSummarySignature() {
+    return JSON.stringify({
+      statuses: state.review.statuses,
+      reasons: state.review.reasons,
+      snapshots: state.review.snapshots,
+      pickDay: state.pickDay,
+      weatherMode: state.weatherMode,
+    });
+  }
+
   function resetContextState() {
     state.draft = null;
     state.draftError = null;
@@ -245,8 +607,33 @@ export function createTodayView({
     mount();
     const nextPick = pickDay || getPickDay?.() || state.pickDay;
     const nextWeather = weatherMode || getWeatherMode?.() || state.weatherMode;
-    const changed = (state.pickDay && state.pickDay !== nextPick) || (state.weatherMode && state.weatherMode !== nextWeather);
+    const pickChanged = Boolean(state.pickDay && state.pickDay !== nextPick);
+    const weatherChanged = Boolean(state.weatherMode && state.weatherMode !== nextWeather);
+    const changed = pickChanged || weatherChanged;
+    const reviewSelection = state.review.active ? { id: state.selectedId, tab: state.workspaceTab } : null;
     if (changed) {
+      if (pickChanged) {
+        reviewDowngradeAll(null, 'Pick Day changed; re-check this decision against the new pinned snapshot.');
+        state.review.reviewedInputs = {};
+        state.review.simResults = {};
+        state.review.holdSims = {};
+      } else if (weatherChanged) {
+        reviewDowngradeAll('gingerbread-hold', 'Weather basis changed; re-check the outdoor humidity advisory.');
+        delete state.review.reviewedInputs['gingerbread-hold'];
+        delete state.review.simResults['gingerbread-hold'];
+        delete state.review.holdSims['gingerbread-hold'];
+      }
+      state.review.summaryArtifact = null;
+      state.review.summaryLoading = false;
+      state.review.summaryError = null;
+      if (state.review.summaryOpen) state.review.summaryOpen = false;
+      if (state.review.summaryEdited) {
+        state.review.summaryStale = true;
+      } else {
+        state.review.summaryBrief = '';
+        state.review.summarySignature = '';
+        state.review.summaryStale = false;
+      }
       resetContextState();
       state.data = null;
     }
@@ -262,11 +649,17 @@ export function createTodayView({
       state.loading = false;
       if (data.context && typeof onContextUpdate === 'function') onContextUpdate(data.context);
       if (typeof onData === 'function') onData(data);
+      if (reviewSelection && data.decisions.some((item) => item.id === reviewSelection.id)) {
+        state.selectedId = reviewSelection.id;
+        state.workspaceTab = 'decision';
+        state.review.currentIndex = Math.max(0, REVIEW_STEPS.findIndex((step) => step.id === reviewSelection.id));
+      }
       if (!state.selectedId || !data.decisions.some((item) => item.id === state.selectedId)) {
         state.selectedId = data.decisions.some((item) => item.id === 'candy-canes')
           ? 'candy-canes'
           : data.decisions[0]?.id || '';
       }
+      if (!state.draft && state.review.drafts[state.selectedId]) restoreDraftForDecision(state.selectedId);
       const decision = selectedDecision();
       const optionIds = (decision?.options || []).map((item) => item.shipmentLineId);
       if (decision?.id === 'candy-canes' && (!state.selectedLineId || !optionIds.includes(state.selectedLineId))) {
@@ -310,7 +703,11 @@ export function createTodayView({
 
   function renderLoading() {
     els.summary.innerHTML = `<div class="today-summary-loading"><span class="today-loading-dot" aria-hidden="true"></span> Reading the pinned snapshot…</div>`;
-    els.queueCount.textContent = '';
+    els.queueHead.innerHTML = `
+      <div class="today-queue-head">
+        <div><span class="today-kicker">Priority queue</span><strong>Today's work</strong></div>
+        <span class="today-queue-count">Loading…</span>
+      </div>`;
     els.queueList.innerHTML = `
       <div class="today-queue-skeleton"></div>
       <div class="today-queue-skeleton"></div>
@@ -328,8 +725,12 @@ export function createTodayView({
 
   function renderError() {
     els.summary.innerHTML = '';
+    els.queueHead.innerHTML = `
+      <div class="today-queue-head">
+        <div><span class="today-kicker">Priority queue</span><strong>Today's work</strong></div>
+        <span class="today-queue-count">Unavailable</span>
+      </div>`;
     els.queueList.innerHTML = '';
-    els.queueCount.textContent = '';
     els.standup.innerHTML = '';
     els.signals.innerHTML = '';
     els.workspace.innerHTML = renderErrorBanner({
@@ -367,18 +768,73 @@ export function createTodayView({
     `;
   }
 
+  function renderQueueHead() {
+    const data = state.data;
+    if (!data) return;
+    if (state.review.active) {
+      const counts = reviewCounts();
+      const currentIndex = reviewCurrentIndex();
+      els.queueHead.innerHTML = `
+        <div class="today-review-head">
+          <div class="today-review-head-copy">
+            <span class="today-kicker">Morning Review</span>
+            <strong>${escapeHtml(reviewProgressText())}</strong>
+          </div>
+          <button type="button" class="btn btn-ghost btn-xs" data-action="review-exit">Exit</button>
+        </div>
+        <div class="today-review-progress" role="progressbar" aria-label="Morning review progress" aria-valuemin="0" aria-valuemax="3" aria-valuenow="${counts.reviewed}" aria-valuetext="${escapeHtml(reviewProgressText())}">
+          ${REVIEW_STEPS.map((step, index) => {
+            const status = reviewStatus(step.id);
+            return `<span class="today-review-seg is-${status}${index === currentIndex ? ' is-current' : ''}" title="Step ${index + 1} · ${escapeHtml(step.label)} — ${escapeHtml(reviewStatusLabel(status))}"></span>`;
+          }).join('')}
+        </div>
+      `;
+      return;
+    }
+    const progress = reviewHasProgress();
+    els.queueHead.innerHTML = `
+      <div class="today-queue-head">
+        <div>
+          <span class="today-kicker">Priority queue</span>
+          <strong>Today's work</strong>
+        </div>
+        <span class="today-queue-count">${formatInt(data.decisions.length)} items · ranked by impact</span>
+      </div>
+      <button type="button" class="today-review-entry" data-action="review-start">
+        <span class="today-review-entry-mark" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        </span>
+        <span class="today-review-entry-copy">
+          <b>${progress ? 'Resume Review' : 'Start Morning Review'}</b>
+          <small>${progress ? `${escapeHtml(reviewProgressText())} · optional review` : 'Optional 3-step morning check'}</small>
+        </span>
+        <span class="today-review-entry-arrow" aria-hidden="true">→</span>
+      </button>
+    `;
+  }
+
   function renderQueue() {
     const data = state.data;
     if (!data) return;
-    els.queueCount.textContent = `${data.decisions.length} items · ranked by impact`;
+    renderQueueHead();
     els.queueList.innerHTML = data.decisions
       .map((decision) => {
         const selected = decision.id === state.selectedId;
+        const status = reviewStatus(decision.id);
+        const stepIndex = REVIEW_STEPS.findIndex((step) => step.id === decision.id);
         return `
-          <button type="button" class="today-queue-item${selected ? ' is-selected' : ''}" data-decision-id="${escapeHtml(decision.id)}" aria-pressed="${selected}">
+          <button type="button" class="today-queue-item${selected ? ' is-selected' : ''}${status !== 'pending' ? ` has-review-${status}` : ''}" data-decision-id="${escapeHtml(decision.id)}" aria-pressed="${selected}">
             <span class="today-queue-marker today-queue-marker-${escapeHtml(decision.priority)}" aria-hidden="true"></span>
             <span class="today-queue-copy">
-              <span class="today-queue-top">${priorityBadge(decision)}<span class="today-queue-object">${escapeHtml(objectLabel(decision, data))}</span><span class="today-queue-impact" data-tone="${queueImpactTone(decision)}">${escapeHtml(queueImpact(decision))}</span></span>
+              <span class="today-queue-top">
+                ${state.review.active && stepIndex >= 0 ? `<span class="today-review-step-label">Step ${stepIndex + 1}</span>` : ''}
+                ${priorityBadge(decision)}
+                <span class="today-queue-object">${escapeHtml(objectLabel(decision, data))}</span>
+                <span class="today-queue-side">
+                  <span class="today-queue-impact" data-tone="${queueImpactTone(decision)}">${escapeHtml(queueImpact(decision))}</span>
+                  ${status !== 'pending' ? `<span class="today-review-flag is-${status}">${escapeHtml(reviewStatusLabel(status))}</span>` : ''}
+                </span>
+              </span>
               <span class="today-queue-title">${escapeHtml(decision.title)}</span>
               <span class="today-queue-sub">${escapeHtml(decision.subtitle || '')}</span>
             </span>
@@ -392,6 +848,7 @@ export function createTodayView({
     const data = state.data;
     if (!data) return;
     const { loading, error, artifact } = state.standup;
+    const showSummary = state.review.active || reviewHasProgress();
     els.standup.innerHTML = `
       <div class="today-standup-head">
         <span class="today-standup-icon" aria-hidden="true">▤</span>
@@ -404,6 +861,12 @@ export function createTodayView({
         <button type="button" class="btn btn-secondary btn-sm" data-action="standup-copy" ${loading ? 'disabled' : ''}>${loading ? 'Preparing…' : 'Copy standup brief'}</button>
         <button type="button" class="btn btn-secondary btn-sm" data-action="open-actions">Action Kit</button>
       </div>
+      ${showSummary ? `
+        <button type="button" class="today-review-summary-link" data-action="review-summary">
+          <span class="today-review-summary-mark" aria-hidden="true">✓</span>
+          <span class="today-review-summary-copy"><b>View Standup Summary</b><small>${reviewAllHandled() ? 'All 3 steps handled' : 'Review in progress'}</small></span>
+          <span class="today-review-entry-arrow" aria-hidden="true">→</span>
+        </button>` : ''}
     `;
   }
 
@@ -433,10 +896,20 @@ export function createTodayView({
       els.workspace.innerHTML = `<div class="today-empty">Select an item from the priority queue.</div>`;
       return;
     }
+    renderQueue();
+    renderStandup();
+    if (state.review.active && state.review.summaryOpen) {
+      els.workspace.classList.add('has-review-footer');
+      els.workspace.innerHTML = `${renderReviewSummary()}${renderReviewFooter()}`;
+      return;
+    }
     const tabs = workspaceTabs(decision);
     if (!tabs.some(([key]) => key === state.workspaceTab)) state.workspaceTab = 'decision';
     const data = state.data;
     const line = selectedLine(decision);
+    const decisionReviewStatus = state.review.active ? reviewStatus(decision.id) : 'pending';
+    const reviewReason = state.review.reasons[decision.id] || 'The inputs changed after this step was reviewed.';
+    els.workspace.classList.toggle('has-review-footer', state.review.active);
     els.workspace.innerHTML = `
       <div class="today-ws-head">
         <div class="today-ws-copy">
@@ -474,10 +947,223 @@ export function createTodayView({
           )
           .join('')}
       </div>
+      ${state.review.active && decisionReviewStatus === 'needs_recheck' ? `
+        <div class="today-review-stale-banner" role="status">
+          <span class="today-review-stale-mark" aria-hidden="true">!</span>
+          <div class="today-review-stale-copy">
+            <strong>Assumptions changed — re-check this step</strong>
+            <span>${escapeHtml(reviewReason)}</span>
+          </div>
+          ${state.workspaceTab !== 'decision' ? '<button type="button" class="today-link" data-action="review-to-decision">Review decision →</button>' : ''}
+        </div>` : ''}
       <div class="today-ws-body ${state.workspaceTab === 'draft' ? 'is-draft' : state.workspaceTab === 'decision' && decision.id === 'candy-canes' ? 'is-candy' : 'is-scroll'}">
         ${renderWorkspaceBody(decision, line)}
       </div>
+      ${state.review.active ? renderReviewFooter() : ''}
     `;
+  }
+
+  function reviewPrimaryAction(decision, status) {
+    if (!decision) return { label: 'Next Step →', action: 'review-next' };
+    if (status === 'reviewed') {
+      const nextIndex = reviewNextUnresolved(reviewCurrentIndex());
+      return nextIndex >= 0
+        ? { label: 'Next Step →', action: 'review-next' }
+        : { label: 'View Standup Summary →', action: 'review-summary' };
+    }
+    if (status === 'deferred') return { label: 'Reopen & Review →', action: 'review-reopen' };
+    if (state.workspaceTab === 'draft') return reviewDraftPrimary(decision, status);
+    if (decision.id === 'candy-canes') {
+      if (state.simLoading) return { label: 'Calculating…', action: 'review-simulate', disabled: true };
+      if (state.simError) return { label: 'Retry Impact Calculation', action: 'review-simulate' };
+      if (reviewSimCurrent()) {
+        return {
+          label: status === 'needs_recheck' ? 'Re-check Chase Draft →' : 'Review Chase Draft →',
+          action: 'review-to-draft',
+        };
+      }
+      return {
+        label: status === 'needs_recheck' ? 'Recalculate & Review Impact' : 'Calculate & Review Impact',
+        action: 'review-simulate',
+      };
+    }
+    if (decision.id === 'gingerbread-hold') {
+      return {
+        label: status === 'needs_recheck' ? 'Re-check Hold Notice →' : 'Review Hold Notice →',
+        action: 'review-to-draft',
+      };
+    }
+    return {
+      label: status === 'needs_recheck' ? 'Re-check Policy Memo →' : 'Review Policy Memo →',
+      action: 'review-to-draft',
+    };
+  }
+
+  function reviewDraftPrimary(decision, status) {
+    if (state.draftLoading) return { label: 'Preparing Draft…', action: 'review-draft-regenerate', disabled: true };
+    if (state.draftError) return { label: 'Retry Draft', action: 'review-draft-regenerate' };
+    if (!state.draft) return { label: 'Prepare Draft', action: 'review-draft-generate' };
+    if (!reviewDraftCurrent(decision)) {
+      const label = decision.id === 'candy-canes'
+        ? 'Regenerate Chase Draft'
+        : decision.id === 'gingerbread-hold' ? 'Regenerate Hold Notice' : 'Regenerate Policy Memo';
+      return {
+        label: state.draftConfirmRegenerate ? 'Confirm Regenerate' : label,
+        action: 'review-draft-regenerate',
+      };
+    }
+    if (decision.id === 'policy') return { label: 'Confirm & View Standup Plan →', action: 'review-mark-summary' };
+    const nextIndex = reviewNextUnresolved(reviewCurrentIndex());
+    if (nextIndex < 0) return { label: 'Mark Reviewed & View Summary →', action: 'review-mark-summary' };
+    return {
+      label: `Mark Reviewed & Next (${nextIndex + 1}/3) →`,
+      action: 'review-mark',
+    };
+  }
+
+  function renderReviewFooter() {
+    if (!state.review.active) return '';
+    const counts = reviewCounts();
+    if (state.review.summaryOpen) {
+      const fromId = state.review.summaryFrom?.id || state.selectedId;
+      const fromIndex = Math.max(0, REVIEW_STEPS.findIndex((step) => step.id === fromId));
+      const complete = reviewAllHandled();
+      return `
+        <footer id="today-review-footer" class="today-review-footer is-summary" aria-label="Morning review summary actions">
+          <div class="today-review-footer-left">
+            <span class="today-review-summary-state${complete ? ' is-complete' : ''}">
+              <span class="today-review-summary-state-mark" aria-hidden="true">${complete ? '✓' : '·'}</span>
+              <b>${complete ? 'Morning review complete' : 'Morning review in progress'}</b>
+              <span class="today-review-summary-counts">${counts.reviewed} reviewed${counts.deferred ? ` · ${counts.deferred} deferred` : ''}${counts.needs_recheck ? ` · ${counts.needs_recheck} needs re-check` : ''}</span>
+            </span>
+            <span class="today-review-no-erp">No ERP changes made</span>
+          </div>
+          <div class="today-review-footer-right">
+            <button type="button" class="btn btn-secondary btn-sm" data-action="review-return">Return to Step ${fromIndex + 1}</button>
+            <button type="button" class="btn btn-primary btn-sm today-review-primary" data-action="review-exit">Exit Review Mode</button>
+          </div>
+        </footer>`;
+    }
+    const decision = selectedDecision();
+    if (!decision) return '';
+    const index = reviewCurrentIndex();
+    const status = reviewStatus(decision.id);
+    const primary = reviewPrimaryAction(decision, status);
+    const step = REVIEW_STEPS[index] || REVIEW_STEPS[0];
+    return `
+      <footer id="today-review-footer" class="today-review-footer" aria-label="Morning review step actions">
+        <div class="today-review-footer-left">
+          ${index > 0 ? '<button type="button" class="btn btn-ghost btn-sm" data-action="review-prev">← Prev</button>' : ''}
+          <span class="today-review-step-copy"><b>Step ${index + 1} of 3</b><span>${escapeHtml(step.label)}</span></span>
+          ${status === 'deferred'
+            ? '<button type="button" class="btn btn-ghost btn-sm" data-action="review-reopen">Reopen</button>'
+            : '<button type="button" class="btn btn-ghost btn-sm" data-action="review-defer">Defer</button>'}
+        </div>
+        <div class="today-review-footer-right">
+          <button type="button" class="btn btn-secondary btn-sm today-review-ask" data-action="review-ask">Ask Partner</button>
+          <button type="button" class="btn btn-primary btn-sm today-review-primary" data-action="${primary.action}" ${primary.disabled ? 'disabled' : ''}>${escapeHtml(primary.label)}</button>
+        </div>
+      </footer>`;
+  }
+
+  function renderReviewSummaryItem(id) {
+    const decision = reviewDecisionById(id);
+    if (!decision) return '';
+    const index = reviewStepNumber(id) - 1;
+    const status = reviewStatus(id);
+    const reason = state.review.reasons[id] || 'The inputs changed after this step was reviewed.';
+    const snapshot = state.review.snapshots[id];
+    const facts = status === 'reviewed' && snapshot ? reviewReviewedFacts(snapshot) : [];
+    const draftLabel = id === 'candy-canes' ? 'chase draft' : id === 'gingerbread-hold' ? 'hold notice' : 'policy memo';
+    const openTab = status === 'reviewed' ? 'draft' : 'decision';
+    const openLabel = status === 'reviewed' ? `Open ${draftLabel} →` : status === 'deferred' ? 'Reopen step →' : 'Open step →';
+    return `
+      <article class="today-review-item is-${status}">
+        <div class="today-review-item-head">
+          <span class="today-review-step-label">Step ${index + 1}</span>
+          <strong>${escapeHtml(reviewStepLabel(id))}</strong>
+          <span class="today-review-flag is-${status}">${escapeHtml(reviewStatusLabel(status))}</span>
+        </div>
+        ${status === 'reviewed'
+          ? facts.map((fact) => `<p>${escapeHtml(fact)}</p>`).join('')
+          : status === 'deferred'
+            ? `<p>${escapeHtml(reviewDeferredLine(id))}</p>`
+            : status === 'needs_recheck'
+              ? `<p class="is-warning">Re-check required: ${escapeHtml(reason)}</p><p>Previous review is not presented as current.</p>`
+              : `<p>${escapeHtml(reviewPendingLine(id))}</p>`}
+        <div class="today-review-item-actions">
+          <button type="button" class="today-link" data-action="review-open-item" data-review-id="${escapeHtml(id)}" data-review-tab="${openTab}">${openLabel}</button>
+          ${status === 'reviewed' ? `<button type="button" class="today-link" data-action="review-open-item" data-review-id="${escapeHtml(id)}" data-review-tab="decision">Re-check decision</button>` : ''}
+        </div>
+      </article>`;
+  }
+
+  function renderReviewSummary() {
+    const counts = reviewCounts();
+    const reviewed = REVIEW_STEPS.filter((step) => reviewStatus(step.id) === 'reviewed');
+    const deferred = REVIEW_STEPS.filter((step) => reviewStatus(step.id) === 'deferred');
+    const unresolved = REVIEW_STEPS.filter((step) => ['needs_recheck', 'pending'].includes(reviewStatus(step.id)));
+    const complete = reviewAllHandled();
+    const brief = state.review.summaryBrief;
+    return `
+      <div class="today-review-summary-view">
+        <header class="today-review-summary-head">
+          <div class="today-review-summary-head-copy">
+            <span class="today-kicker">Morning Review</span>
+            <h2>Morning Review Summary — Standup Action Plan</h2>
+            <div class="today-review-scope">
+              <span>Read-only</span><span>Drafts not sent</span><span>ERP unchanged</span>
+            </div>
+          </div>
+          <span class="today-review-summary-badge${complete ? ' is-complete' : ''}">${complete ? 'Review complete' : 'Review in progress'}</span>
+        </header>
+        <div class="today-review-summary-grid">
+          <section class="today-review-summary-card today-review-decisions">
+            <div class="today-review-summary-section">
+              <div class="today-review-card-head"><h3>Reviewed decisions</h3><span>${counts.reviewed}</span></div>
+              ${reviewed.length
+                ? reviewed.map((step) => renderReviewSummaryItem(step.id)).join('')
+                : '<p class="today-review-empty">No decisions reviewed yet.</p>'}
+            </div>
+            ${deferred.length ? `
+              <div class="today-review-summary-section">
+                <div class="today-review-card-head"><h3>Deferred</h3><span>${deferred.length}</span></div>
+                ${deferred.map((step) => renderReviewSummaryItem(step.id)).join('')}
+              </div>` : ''}
+            ${unresolved.length ? `
+              <div class="today-review-summary-section">
+                <div class="today-review-card-head"><h3>Needs re-check / pending</h3><span>${unresolved.length}</span></div>
+                ${unresolved.map((step) => renderReviewSummaryItem(step.id)).join('')}
+              </div>` : ''}
+          </section>
+          <section class="today-review-summary-card today-review-brief-card">
+            <div class="today-review-card-head today-review-brief-head">
+              <div>
+                <h3>8:00 AM Standup Brief</h3>
+                <span>Editable draft · generated from the pinned snapshot</span>
+              </div>
+              <span class="today-draft-status">Draft · not sent</span>
+            </div>
+            ${state.review.summaryLoading
+              ? '<div class="today-loading-panel"><span class="today-loading-dot" aria-hidden="true"></span><span>Preparing the standup brief from the pinned snapshot…</span></div>'
+              : state.review.summaryError
+                ? `<div class="today-review-brief-error">${escapeHtml(state.review.summaryError.message || 'The standup brief could not be prepared.')}<button type="button" class="today-link" data-action="review-summary-retry">Retry</button></div>`
+                : `<textarea class="today-review-brief" id="today-review-brief" spellcheck="true" aria-label="Editable standup brief">${escapeHtml(brief)}</textarea>`}
+            ${state.review.summaryStale ? `
+              <div class="today-review-stale-banner is-inline">
+                <span class="today-review-stale-mark" aria-hidden="true">!</span>
+                <div class="today-review-stale-copy"><strong>Review status changed after this brief was edited.</strong><span>Regenerate to include the latest facts; your edits are preserved until then.</span></div>
+                <button type="button" class="today-link" data-action="review-summary-regenerate">Regenerate brief</button>
+              </div>` : ''}
+            <div class="today-review-brief-actions">
+              <button type="button" class="btn btn-secondary btn-sm" data-action="review-summary-copy" ${state.review.summaryLoading || state.review.summaryError || !brief ? 'disabled' : ''}>Copy Standup Brief</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-action="review-summary-actions">Open in Action Kit</button>
+              ${brief ? '<button type="button" class="btn btn-ghost btn-sm" data-action="review-summary-regenerate">Reset to generated</button>' : ''}
+            </div>
+            <p class="today-review-boundary">Read-only review. Drafts are not sent; ERP and SCO stock are unchanged.</p>
+          </section>
+        </div>
+      </div>`;
   }
 
   function impactCells(decision, data, line) {
@@ -848,7 +1534,14 @@ export function createTodayView({
   }
 
   function draftStaleReason() {
-    if (!state.draft || state.draft.kind !== 'chase-message') return '';
+    if (!state.draft) return '';
+    if (state.draft.pickDay && state.draft.pickDay !== state.pickDay) return 'The draft was generated for a different Pick Day.';
+    if (state.draft.kind === 'hold-notice' && state.draft.weatherMode && state.draft.weatherMode !== state.weatherMode) return 'The draft was generated under a different weather basis.';
+    if (state.draft.kind === 'policy-memo') {
+      if (state.draft.policyId !== state.selectedPolicy) return 'The selected fulfillment policy changed.';
+      if (Number(state.draft.sensitivity) !== Number(state.sensitivity)) return 'The extra stock sensitivity changed.';
+    }
+    if (state.draft.kind !== 'chase-message') return '';
     const line = selectedLine();
     if (state.draft.lineId && line && state.draft.lineId !== line.shipmentLineId) return 'The selected shipment line changed.';
     const draftQty = Number(state.draft.params?.askQty);
@@ -882,6 +1575,7 @@ export function createTodayView({
     const isChase = draft.kind === 'chase-message';
     const line = selectedLine(decision);
     const stale = draftStaleReason();
+    const reviewStale = Boolean(state.review.draftNeedsRegeneration[decision.id]);
     return `
       <div class="today-draft-layout">
         <div class="today-draft-main">
@@ -893,9 +1587,9 @@ export function createTodayView({
               <button type="button" class="btn btn-primary btn-xs" data-action="draft-copy">Copy</button>
             </div>
           </div>
-          ${stale ? `<div class="today-draft-stale ${draft.edited ? 'is-edited' : ''}">
-            <strong>${draft.edited ? 'Manual edits may not match the latest assumptions.' : 'The assumptions changed since this draft was generated.'}</strong>
-            <span>${escapeHtml(stale)} Regenerating replaces the current text${draft.edited ? ' and your manual edits' : ''}.</span>
+          ${stale || reviewStale ? `<div class="today-draft-stale ${draft.edited ? 'is-edited' : ''}">
+            <strong>${reviewStale ? 'The assumptions changed after this draft was prepared.' : draft.edited ? 'Manual edits may not match the latest assumptions.' : 'The assumptions changed since this draft was generated.'}</strong>
+            <span>${reviewStale && draft.edited ? 'Your manual edits are preserved. ' : ''}${stale ? escapeHtml(stale) + ' ' : ''}Regenerating replaces the current text${draft.edited ? ' and your manual edits' : ''}.</span>
             <button type="button" class="btn btn-secondary btn-xs" data-action="draft-regenerate">${state.draftConfirmRegenerate ? 'Confirm regenerate' : 'Regenerate draft'}</button>
           </div>` : ''}
           ${
@@ -1015,8 +1709,210 @@ export function createTodayView({
     `;
   }
 
+  function goToReviewStep(index, { tab = 'decision' } = {}) {
+    const step = REVIEW_STEPS[index];
+    if (!step) return;
+    const changedDecision = state.selectedId !== step.id;
+    if (changedDecision) rememberDraft();
+    state.selectedId = step.id;
+    state.review.currentIndex = index;
+    state.workspaceTab = tab;
+    state.review.summaryOpen = false;
+    if (changedDecision) {
+      state.draft = null;
+      state.draftError = null;
+      state.draftLoading = false;
+      state.draftConfirmRegenerate = false;
+      state.sim = null;
+      state.simError = null;
+      state.simLoading = false;
+      state.holdSim = null;
+      state.holdError = null;
+      state.holdLoading = false;
+      state.selectedLineId = reviewDecisionById(step.id)?.line?.shipmentLineId || '';
+      reviewRestoreInputs(step.id);
+      restoreDraftForDecision(step.id);
+    }
+    renderQueue();
+    renderStandup();
+    renderWorkspace();
+    if (tab === 'draft') ensureDraft();
+  }
+
+  function startReview() {
+    state.review.active = true;
+    state.review.summaryOpen = false;
+    if (reviewAllHandled()) {
+      openReviewSummary();
+      return;
+    }
+    const nextIndex = reviewFirstUnresolved();
+    goToReviewStep(nextIndex >= 0 ? nextIndex : 0, { tab: 'decision' });
+  }
+
+  function exitReview() {
+    const from = state.review.summaryOpen ? state.review.summaryFrom : null;
+    if (from?.id && REVIEW_STEPS.some((step) => step.id === from.id)) {
+      rememberDraft();
+      state.selectedId = from.id;
+      state.review.currentIndex = Math.max(0, REVIEW_STEPS.findIndex((step) => step.id === from.id));
+      state.workspaceTab = from.tab === 'draft' ? 'draft' : 'decision';
+      restoreDraftForDecision(from.id);
+    }
+    state.review.active = false;
+    state.review.summaryOpen = false;
+    renderQueue();
+    renderStandup();
+    renderWorkspace();
+    if (state.workspaceTab === 'draft') ensureDraft();
+  }
+
+  function buildReviewBrief(artifact) {
+    const counts = reviewCounts();
+    const lines = [
+      'Morning Review Summary — Standup Action Plan',
+      'Read-only · Drafts not sent · ERP unchanged',
+      `${counts.reviewed}/3 reviewed · ${counts.deferred} deferred${counts.needs_recheck ? ` · ${counts.needs_recheck} needs re-check` : ''}${counts.pending ? ` · ${counts.pending} pending` : ''}`,
+      '',
+    ];
+    const reviewed = REVIEW_STEPS.filter((step) => reviewStatus(step.id) === 'reviewed');
+    lines.push(`Reviewed decisions (${reviewed.length})`);
+    if (reviewed.length) {
+      reviewed.forEach((step) => {
+        lines.push(`- ${step.label}`);
+        (reviewReviewedFacts(state.review.snapshots[step.id]) || []).forEach((fact) => lines.push(`  ${fact}`));
+      });
+    } else {
+      lines.push('- None yet.');
+    }
+    const deferred = REVIEW_STEPS.filter((step) => reviewStatus(step.id) === 'deferred');
+    lines.push('', `Deferred (${deferred.length})`);
+    if (deferred.length) {
+      deferred.forEach((step) => lines.push(`- ${step.label} — ${reviewDeferredLine(step.id)}`));
+    } else {
+      lines.push('- None.');
+    }
+    const unresolved = REVIEW_STEPS.filter((step) => ['needs_recheck', 'pending'].includes(reviewStatus(step.id)));
+    if (unresolved.length) {
+      lines.push('', `Needs re-check / pending (${unresolved.length})`);
+      unresolved.forEach((step) => {
+        const status = reviewStatus(step.id);
+        lines.push(`- ${step.label} — ${status === 'needs_recheck' ? `needs re-check: ${state.review.reasons[step.id] || 'inputs changed'}` : reviewPendingLine(step.id)}`);
+      });
+    }
+    lines.push('', '8:00 AM Standup Brief (Editable Draft)', '');
+    lines.push(artifact?.body || 'The standup brief could not be generated from the pinned snapshot.');
+    lines.push('', 'No ERP changes were made. Drafts are not sent.');
+    return lines.join('\n');
+  }
+
+  function refreshReviewBrief() {
+    const artifact = state.review.summaryArtifact;
+    if (!artifact) return;
+    const signature = reviewSummarySignature();
+    if (state.review.summaryEdited) {
+      if (state.review.summaryBrief && state.review.summarySignature !== signature) state.review.summaryStale = true;
+      return;
+    }
+    state.review.summaryBrief = buildReviewBrief(artifact);
+    state.review.summarySignature = signature;
+    state.review.summaryStale = false;
+  }
+
+  async function loadReviewSummary() {
+    if (state.review.summaryLoading) return;
+    const pickDay = state.pickDay;
+    const weatherMode = state.weatherMode;
+    state.review.summaryLoading = true;
+    state.review.summaryError = null;
+    renderWorkspace();
+    try {
+      const artifact = await fetchPartnerArtifact({
+        kind: 'standup-brief',
+        params: {},
+        pickDay,
+        weatherMode,
+      }, 'today-review-standup');
+      if (state.pickDay !== pickDay || state.weatherMode !== weatherMode) return;
+      state.review.summaryArtifact = artifact;
+      state.review.summaryLoading = false;
+      refreshReviewBrief();
+    } catch (error) {
+      if (isAbortError(error)) return;
+      state.review.summaryLoading = false;
+      state.review.summaryError = error;
+    }
+    renderWorkspace();
+  }
+
+  function openReviewSummary() {
+    state.review.active = true;
+    state.review.summaryFrom = {
+      id: state.selectedId,
+      tab: state.workspaceTab === 'draft' ? 'draft' : 'decision',
+    };
+    state.review.summaryOpen = true;
+    if (!state.review.summaryArtifact && state.standup.artifact) {
+      state.review.summaryArtifact = state.standup.artifact;
+    }
+    if (state.review.summaryArtifact) refreshReviewBrief();
+    else state.review.summaryError = null;
+    renderQueue();
+    renderStandup();
+    renderWorkspace();
+    if (!state.review.summaryArtifact && !state.review.summaryLoading) loadReviewSummary();
+  }
+
+  function regenerateReviewBrief() {
+    const artifact = state.review.summaryArtifact || state.standup.artifact;
+    if (!artifact) {
+      state.review.summaryArtifact = null;
+      state.review.summaryError = null;
+      loadReviewSummary();
+      return;
+    }
+    state.review.summaryArtifact = artifact;
+    state.review.summaryBrief = buildReviewBrief(artifact);
+    state.review.summarySignature = reviewSummarySignature();
+    state.review.summaryEdited = false;
+    state.review.summaryStale = false;
+    renderWorkspace();
+  }
+
+  function copyReviewBrief() {
+    if (!state.review.summaryBrief) return;
+    copyText(state.review.summaryBrief).then((ok) => {
+      const button = panel.querySelector('[data-action="review-summary-copy"]');
+      if (button && ok) {
+        button.textContent = 'Copied';
+        window.setTimeout(() => {
+          if (button.isConnected) button.textContent = 'Copy Standup Brief';
+        }, 1600);
+      }
+    });
+  }
+
+  function refreshReviewChrome() {
+    renderQueue();
+    renderStandup();
+    if (!state.review.active || state.review.summaryOpen) return;
+    const footer = els.workspace.querySelector('.today-review-footer');
+    if (footer) footer.outerHTML = renderReviewFooter();
+  }
+
   function simQty() {
     return Number(state.simParams.qty) || 0;
+  }
+
+  function rememberDraft() {
+    if (state.selectedId && state.draft) state.review.drafts[state.selectedId] = state.draft;
+  }
+
+  function restoreDraftForDecision(id) {
+    state.draft = state.review.drafts[id] || null;
+    state.draftError = null;
+    state.draftLoading = false;
+    state.draftConfirmRegenerate = false;
   }
 
   function ensureDraft(force = false) {
@@ -1026,7 +1922,16 @@ export function createTodayView({
     if (!kind) return;
     const line = selectedLine(decision);
     const lineId = line?.shipmentLineId || '';
-    if (!force && state.draft && state.draft.kind === kind && state.draft.lineId === lineId) return;
+    if (!force && !state.draft && state.review.drafts[decision.id]) {
+      restoreDraftForDecision(decision.id);
+      if (state.workspaceTab === 'draft') renderWorkspace();
+    }
+    if (!force && state.draft && state.draft.kind !== kind) state.draft = null;
+    if (!force && state.draft) {
+      const needsRegeneration = Boolean(state.review.draftNeedsRegeneration[decision.id]);
+      if (state.draft.kind === kind && (state.draft.edited || needsRegeneration)) return;
+      if (state.draft.kind === kind && state.draft.lineId === lineId && !draftStaleReason()) return;
+    }
     if (state.draftLoading) return;
     loadDraft(kind, line, force);
   }
@@ -1034,6 +1939,10 @@ export function createTodayView({
   async function loadDraft(kind, line, force = false) {
     const decision = selectedDecision();
     if (!decision) return;
+    const requestPickDay = state.pickDay;
+    const requestWeatherMode = state.weatherMode;
+    const requestPolicy = state.selectedPolicy;
+    const requestSensitivity = Number(state.sensitivity) || 0;
     state.draftLoading = true;
     state.draftError = null;
     renderWorkspace();
@@ -1048,11 +1957,11 @@ export function createTodayView({
       const artifact = await fetchPartnerArtifact({
         kind,
         params,
-        pickDay: state.pickDay,
-        weatherMode: state.weatherMode,
+        pickDay: requestPickDay,
+        weatherMode: requestWeatherMode,
       }, 'today-artifact');
       const parsed = parseChaseArtifact(artifact);
-      state.draft = {
+      const nextDraft = {
         kind,
         artifact,
         lineId: line?.shipmentLineId || '',
@@ -1061,8 +1970,17 @@ export function createTodayView({
         subject: parsed.subject,
         body: parsed.body,
         edited: false,
+        pickDay: requestPickDay,
+        weatherMode: requestWeatherMode,
+        policyId: decision.id === 'policy' ? requestPolicy : '',
+        sensitivity: decision.id === 'policy' ? requestSensitivity : 0,
       };
-      state.draftConfirmRegenerate = false;
+      state.review.drafts[decision.id] = nextDraft;
+      delete state.review.draftNeedsRegeneration[decision.id];
+      if (selectedDecision()?.id === decision.id && state.pickDay === requestPickDay && state.weatherMode === requestWeatherMode) {
+        state.draft = nextDraft;
+        state.draftConfirmRegenerate = false;
+      }
       state.draftLoading = false;
     } catch (error) {
       state.draftLoading = false;
@@ -1085,6 +2003,7 @@ export function createTodayView({
     const qty = Math.max(1, Math.min(Math.trunc(Number.isFinite(quantity) ? quantity : 1), maxQty));
     const compareQty = compare === 1 ? 1 : 0;
     state.simParams = { qty, compare: compareQty, availableDate };
+    reviewCheckDecision('candy-canes', 'Simulation assumptions changed; recalculate and re-check.');
     state.simLoading = true;
     state.simError = null;
     renderWorkspace();
@@ -1123,6 +2042,7 @@ export function createTodayView({
       }, 'today-hold');
       state.holdSim = result;
       state.holdLoading = false;
+      reviewCheckDecision('gingerbread-hold', 'Hold simulation changed; re-check the conditional plan.');
     } catch (error) {
       state.holdLoading = false;
       state.holdError = error;
@@ -1230,18 +2150,26 @@ export function createTodayView({
     if (!route || !state.data) return;
     const decisionId = route.decision;
     if (decisionId && state.data.decisions.some((item) => item.id === decisionId)) {
+      rememberDraft();
       state.selectedId = decisionId;
+      restoreDraftForDecision(decisionId);
+      if (state.review.active) {
+        state.review.summaryOpen = false;
+        state.review.currentIndex = Math.max(0, REVIEW_STEPS.findIndex((step) => step.id === decisionId));
+      }
     }
     if (route.line) {
       const decision = selectedDecision();
       if (decision?.id === 'candy-canes' && (decision.options || []).some((row) => row.shipmentLineId === route.line)) {
         state.selectedLineId = route.line;
+        reviewCheckDecision('candy-canes', 'Candidate line changed; re-check the chase.');
       }
     }
     if (route.tab && ['decision', 'draft', 'evidence'].includes(route.tab)) {
       state.workspaceTab = route.tab;
     }
     renderQueue();
+    renderStandup();
     renderWorkspace();
     if (state.workspaceTab === 'draft') ensureDraft();
   }
@@ -1268,13 +2196,27 @@ export function createTodayView({
     if (queue) {
       const id = queue.getAttribute('data-decision-id');
       if (id && id !== state.selectedId) {
+        rememberDraft();
         state.selectedId = id;
         state.selectedLineId = selectedDecision()?.line?.shipmentLineId || '';
         state.workspaceTab = 'decision';
         state.draft = null;
         state.sim = null;
         state.holdSim = null;
+        if (state.review.active) {
+          state.review.summaryOpen = false;
+          const index = REVIEW_STEPS.findIndex((step) => step.id === id);
+          if (index >= 0) state.review.currentIndex = index;
+        }
+        reviewRestoreInputs(id);
+        restoreDraftForDecision(id);
         renderQueue();
+        renderStandup();
+        renderWorkspace();
+      } else if (id && state.review.active && state.review.summaryOpen) {
+        state.review.summaryOpen = false;
+        renderQueue();
+        renderStandup();
         renderWorkspace();
       }
       return;
@@ -1289,12 +2231,14 @@ export function createTodayView({
     const policyRow = event.target.closest('[data-policy-id]');
     if (policyRow) {
       state.selectedPolicy = policyRow.getAttribute('data-policy-id');
+      reviewCheckDecision('policy', 'Policy plan changed; re-check the memo and promise-date impact.');
       renderWorkspace();
       return;
     }
     const sensitivity = event.target.closest('[data-sensitivity]');
     if (sensitivity) {
       state.sensitivity = Number(sensitivity.getAttribute('data-sensitivity')) || 0;
+      reviewCheckDecision('policy', 'Extra stock sensitivity changed; re-check the memo.');
       renderWorkspace();
       return;
     }
@@ -1309,13 +2253,15 @@ export function createTodayView({
       const lineId = lineNode.getAttribute('data-line-id');
       if (lineId) {
         const changed = state.selectedLineId !== lineId;
+        const keepEditedDraft = changed && Boolean(state.draft?.edited);
         state.selectedLineId = lineId;
         if (changed) {
-          state.draft = null;
+          if (!keepEditedDraft) state.draft = null;
           state.sim = null;
         }
+        reviewCheckDecision('candy-canes', 'Candidate line or assumptions changed; re-check the chase.');
         renderWorkspace();
-        if (state.workspaceTab === 'draft') ensureDraft(changed);
+        if (state.workspaceTab === 'draft' && !keepEditedDraft) ensureDraft(changed);
       }
       return;
     }
@@ -1336,6 +2282,8 @@ export function createTodayView({
       const value = draftQty === 'full' ? Number(line?.quantity || 1) : Number(draftQty);
       if (input) input.value = String(value);
       state.draftParams.askQty = value;
+      reviewCheckDecision('candy-canes', 'Draft assumptions changed; re-check the chase draft.');
+      renderWorkspace();
       return;
     }
     const simQtyButton = event.target.closest('[data-sim-qty]')?.getAttribute('data-sim-qty');
@@ -1345,6 +2293,9 @@ export function createTodayView({
       const value = simQtyButton === 'full' ? Number(line?.quantity || 1) : Number(simQtyButton);
       if (input) input.value = String(value);
       state.simParams.qty = value;
+      if (state.sim) state.sim = null;
+      reviewCheckDecision('candy-canes', 'Simulation assumptions changed; recalculate and re-check.');
+      renderWorkspace();
     }
   }
 
@@ -1355,6 +2306,7 @@ export function createTodayView({
       askQty: qtyInput ? Number(qtyInput.value) : state.draftParams.askQty,
       availableDate: dateInput ? dateInput.value : state.draftParams.availableDate,
     };
+    reviewCheckDecision('candy-canes', 'Draft assumptions changed; re-check the chase draft.');
   }
 
   function requestDraftRegenerate() {
@@ -1370,6 +2322,130 @@ export function createTodayView({
 
   function onAction(action, node) {
     const decision = selectedDecision();
+    if (action === 'review-start') {
+      startReview();
+      return;
+    }
+    if (action === 'review-exit') {
+      exitReview();
+      return;
+    }
+    if (action === 'review-summary') {
+      openReviewSummary();
+      return;
+    }
+    if (action === 'review-prev') {
+      const index = reviewCurrentIndex();
+      if (index > 0) goToReviewStep(index - 1, { tab: 'decision' });
+      return;
+    }
+    if (action === 'review-next') {
+      const index = reviewNextUnresolved(reviewCurrentIndex());
+      if (index >= 0) goToReviewStep(index, { tab: 'decision' });
+      else openReviewSummary();
+      return;
+    }
+    if (action === 'review-defer') {
+      const id = decision?.id;
+      if (!id) return;
+      reviewMarkDeferred(id);
+      const index = reviewNextUnresolved(reviewCurrentIndex());
+      if (index >= 0) goToReviewStep(index, { tab: 'decision' });
+      else openReviewSummary();
+      return;
+    }
+    if (action === 'review-reopen') {
+      const id = decision?.id;
+      if (!id) return;
+      reviewReopen(id);
+      state.review.summaryOpen = false;
+      state.workspaceTab = 'decision';
+      renderQueue();
+      renderStandup();
+      renderWorkspace();
+      return;
+    }
+    if (action === 'review-mark') {
+      if (!decision || !reviewDraftCurrent(decision)) return;
+      reviewMarkReviewed(decision.id);
+      const index = reviewNextUnresolved(reviewCurrentIndex());
+      if (index >= 0) goToReviewStep(index, { tab: 'decision' });
+      else openReviewSummary();
+      return;
+    }
+    if (action === 'review-mark-summary') {
+      if (!decision || !reviewDraftCurrent(decision)) return;
+      reviewMarkReviewed(decision.id);
+      openReviewSummary();
+      return;
+    }
+    if (action === 'review-to-draft' || action === 'review-draft-generate') {
+      if (decision?.id === 'candy-canes' && state.sim) {
+        state.draftParams = { askQty: state.sim.qty, availableDate: state.sim.availableDate };
+      }
+      state.workspaceTab = 'draft';
+      renderWorkspace();
+      ensureDraft();
+      return;
+    }
+    if (action === 'review-to-decision') {
+      state.workspaceTab = 'decision';
+      renderWorkspace();
+      return;
+    }
+    if (action === 'review-simulate') {
+      runSimulation();
+      return;
+    }
+    if (action === 'review-draft-regenerate') {
+      requestDraftRegenerate();
+      return;
+    }
+    if (action === 'review-ask') {
+      if (typeof onAsk === 'function') onAsk(getAskFocus(), node);
+      return;
+    }
+    if (action === 'review-open-item') {
+      const id = node?.getAttribute('data-review-id');
+      const tab = node?.getAttribute('data-review-tab') === 'draft' ? 'draft' : 'decision';
+      const index = REVIEW_STEPS.findIndex((step) => step.id === id);
+      if (index >= 0) goToReviewStep(index, { tab });
+      return;
+    }
+    if (action === 'review-summary-copy') {
+      copyReviewBrief();
+      return;
+    }
+    if (action === 'review-summary-actions') {
+      if (typeof onOpenActions === 'function') onOpenActions('standup-brief');
+      return;
+    }
+    if (action === 'review-summary-regenerate') {
+      regenerateReviewBrief();
+      return;
+    }
+    if (action === 'review-summary-retry') {
+      state.review.summaryArtifact = null;
+      state.review.summaryError = null;
+      loadReviewSummary();
+      return;
+    }
+    if (action === 'review-return') {
+      const from = state.review.summaryFrom;
+      rememberDraft();
+      state.review.summaryOpen = false;
+      if (from?.id && REVIEW_STEPS.some((step) => step.id === from.id)) {
+        state.selectedId = from.id;
+        state.review.currentIndex = Math.max(0, REVIEW_STEPS.findIndex((step) => step.id === from.id));
+        state.workspaceTab = from.tab === 'draft' ? 'draft' : 'decision';
+        restoreDraftForDecision(from.id);
+      }
+      renderQueue();
+      renderStandup();
+      renderWorkspace();
+      if (state.workspaceTab === 'draft') ensureDraft();
+      return;
+    }
     if (action === 'ask') {
       if (typeof onAsk === 'function') onAsk(getAskFocus(), node);
       return;
@@ -1387,11 +2463,13 @@ export function createTodayView({
       return;
     }
     if (action === 'reset-line') {
+      const keepEditedDraft = Boolean(state.draft?.edited);
       state.selectedLineId = decision?.line?.shipmentLineId || '';
-      state.draft = null;
+      if (!keepEditedDraft) state.draft = null;
       state.sim = null;
+      reviewCheckDecision('candy-canes', 'Candidate line changed; re-check the chase.');
       renderWorkspace();
-      if (state.workspaceTab === 'draft') ensureDraft();
+      if (state.workspaceTab === 'draft' && !keepEditedDraft) ensureDraft();
       return;
     }
     if (action === 'draft-generate' || action === 'draft-reset' || action === 'draft-regenerate') {
@@ -1432,6 +2510,7 @@ export function createTodayView({
       if (state.sim) {
         state.draftParams = { askQty: state.sim.qty, availableDate: state.sim.availableDate };
         state.workspaceTab = 'draft';
+        reviewCheckDecision('candy-canes', 'Draft assumptions changed; re-check the chase draft.');
         if (state.draft?.edited) {
           renderWorkspace();
         } else {
@@ -1449,6 +2528,7 @@ export function createTodayView({
     if (action === 'hold-reset') {
       state.holdSim = null;
       state.holdError = null;
+      reviewCheckDecision('gingerbread-hold', 'Hold simulation reset; re-check the conditional plan.');
       renderWorkspace();
       return;
     }
@@ -1470,36 +2550,86 @@ export function createTodayView({
   }
 
   function onInput(event) {
+    const targetId = event.target.id;
+    if (targetId === 'today-review-brief') {
+      state.review.summaryBrief = event.target.value;
+      state.review.summaryEdited = true;
+      return;
+    }
+    if (targetId === 'today-sim-qty') {
+      const value = Number(event.target.value);
+      state.simParams.qty = Number.isFinite(value) ? value : 0;
+      if (state.sim) {
+        state.sim = null;
+        panel.querySelector('.today-sim-result')?.remove();
+      }
+      reviewCheckDecision('candy-canes', 'Simulation assumptions changed; recalculate and re-check.');
+      refreshReviewChrome();
+      return;
+    }
+    if (targetId === 'today-draft-qty') {
+      const value = Number(event.target.value);
+      if (Number.isFinite(value)) state.draftParams.askQty = value;
+      reviewCheckDecision('candy-canes', 'Draft assumptions changed; re-check the chase draft.');
+      refreshReviewChrome();
+      return;
+    }
     if (!state.draft) return;
     state.draftConfirmRegenerate = false;
-    if (event.target.id === 'today-draft-to') {
+    if (targetId === 'today-draft-to') {
       state.draft.to = event.target.value;
       state.draft.edited = true;
     }
-    if (event.target.id === 'today-draft-subject') {
+    if (targetId === 'today-draft-subject') {
       state.draft.subject = event.target.value;
       state.draft.edited = true;
     }
-    if (event.target.id === 'today-draft-body') {
+    if (targetId === 'today-draft-body') {
       state.draft.body = event.target.value;
       state.draft.edited = true;
     }
+    rememberDraft();
   }
 
   function onChange(event) {
+    if (event.target.id === 'today-sim-qty') {
+      const value = Number(event.target.value);
+      state.simParams.qty = Number.isFinite(value) ? value : state.simParams.qty;
+      if (state.sim) state.sim = null;
+      reviewCheckDecision('candy-canes', 'Simulation assumptions changed; recalculate and re-check.');
+      renderWorkspace();
+      return;
+    }
+    if (event.target.id === 'today-draft-qty') {
+      const value = Number(event.target.value);
+      if (Number.isFinite(value)) state.draftParams.askQty = value;
+      reviewCheckDecision('candy-canes', 'Draft assumptions changed; re-check the chase draft.');
+      renderWorkspace();
+      return;
+    }
     if (event.target.id === 'today-sim-date') {
       state.simParams.availableDate = event.target.value;
       if (state.sim) state.sim = null;
+      reviewCheckDecision('candy-canes', 'Simulation assumptions changed; recalculate and re-check.');
       renderWorkspace();
+      return;
     }
     if (event.target.id === 'today-sim-compare') {
       state.simParams.compare = Number(event.target.value) === 1 ? 1 : 0;
       if (state.sim) state.sim = null;
+      reviewCheckDecision('candy-canes', 'Simulation comparison changed; recalculate and re-check.');
       renderWorkspace();
+      return;
     }
     if (event.target.id === 'today-draft-date') {
       state.draftParams.availableDate = event.target.value;
+      reviewCheckDecision('candy-canes', 'Draft assumptions changed; re-check the chase draft.');
       renderWorkspace();
+      return;
+    }
+    if (event.target.id === 'today-review-brief') {
+      state.review.summaryBrief = event.target.value;
+      state.review.summaryEdited = true;
     }
   }
 

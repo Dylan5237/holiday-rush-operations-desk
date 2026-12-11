@@ -25,6 +25,16 @@
 - 1440×900 候选表默认完整露出 3–4 行，Receipt what-if 固定贴底，Ready/Entered/Displaced/Target 结果与订单明细/带入草稿紧凑同一行；1920×1080 可露出约 8 行。1280×900 与 1440×768 不再压缩候选表，而是展开全部候选并由页面滚动；推荐、候选与模拟器仍可顺序到达。
 - 推荐行明确显示“唯一已过 ETA 的 Cocoa Ridge 线”；Why 中给出真实规则：past-ETA 池 → 可解锁订单数 → 供应商 OTD → ETA → 订单顺位 → 数量。同供应商的 160/151/250 件线虽同 OTD 但 ETA 更晚，不在首选池；数量只是最后一级并列处理。
 
+## In-place Morning Review
+
+- Today 左栏 `PRIORITY QUEUE` 顶部提供可选入口：无进度时为 `Start Morning Review`，有 Reviewed/Deferred/needs-recheck 时为 `Resume Review`；不会新增左侧一级导航，也不改变自由工作台。
+- 进入后左栏切换为 `Morning Review` 标题、Reviewed/Deferred/needs-recheck 计数与 3 段进度；当前步骤深青绿，Reviewed 绿、Deferred 浅琥珀、Pending 浅灰。队列卡片显示 Step 与状态；Deferred 不计入 Reviewed。
+- 右栏底部在 1440×900/1920×1080 固定为紧凑 footer：Prev（Step 2/3 起）、当前步骤、Defer/Reopen、Ask Partner 与深青绿上下文主按钮。主按钮按 Decision/Draft/status 切换为 Calculate & Review Impact、Review Chase Draft、Review Hold Notice、Review Policy Memo、Mark Reviewed & Next、Confirm & View Standup Plan 等；不伪造已完成动作。
+- 复核结论只保存在当前会话的前端状态。全局 Pick Day、天气口径或关键输入（候选线、到货数量/日期、lot-hold 模拟开关、策略/敏感度、草稿参数）变化后，已 Reviewed 的受影响步骤自动降为 `needs_recheck`，显示琥珀标记与原因；不静默保留过期结论。
+- `View Standup Summary` / 最后一步可打开 `Morning Review Summary — Standup Action Plan`：Reviewed 项列出真实选线、最低 ask、条件性 hold 语义与所选策略；Deferred 单独汇总；Needs re-check/Pending 诚实保留基线。右侧可编辑 8:00 AM Standup Brief 复用 `/partner/artifact?kind=standup-brief`，支持 Copy Standup Brief 与 Open in Action Kit；没有第二套文档、审批或任务系统。
+- `Exit` / `Exit Review Mode` 只隐藏 footer 并回到自由浏览，保留状态和草稿；可继续点击队列、Evidence 或其他页面。低高度视口允许工作区自然滚动，footer 跟随内容，不覆盖候选表、模拟器或草稿编辑器。
+- 草稿正文按 `decisionId` 在会话内缓存；Step 1→2/3 切换、Summary `Open chase draft`、跨页面返回后仍保留手工编辑。触发 `needs_recheck` 时不会静默重建或覆盖草稿，草稿区与 footer 显示“假设已变更”，Regenerate 需用户明确确认后才替换。
+
 ## 三条决策闭环
 
 - 供应商催货：候选线可按 Balanced、Best OTD、Largest line、Earliest ETA 排序；推荐线固定，不因排序改变。Order-ID 并集单独说明。真实推荐规则为 past-ETA 池优先，再按可解锁订单数、供应商 OTD、ETA、订单顺位、数量排序；AI 工具 `rank_chase_priorities` 与 UI 使用同一规则。Receipt what-if 调 `/dispatch/simulate`，显示 Ready、Entered、Displaced、Target 与订单明细。草稿侧栏显示最新试算；仅在草稿未手工修改时自动重建，否则保留编辑并提示；重新生成需二次确认。

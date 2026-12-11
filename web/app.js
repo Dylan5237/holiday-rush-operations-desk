@@ -554,6 +554,8 @@ function activateView(viewId, { route = {}, historyMode = 'push', focusPanel = f
   state.activeView = viewId;
   setNavigationState(viewId);
   updateViewHeading();
+  const workspaceEl = document.getElementById('main-workspace');
+  if (workspaceEl) workspaceEl.scrollTop = 0;
   closeMobileNav();
   const targetHash = routeForView(viewId, route);
   if (historyMode === 'push') {

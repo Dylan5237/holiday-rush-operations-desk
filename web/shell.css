@@ -691,7 +691,6 @@ body {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  scrollbar-width: thin;
 }
 
 .app-main > .context-alert { flex-shrink: 0; }
@@ -832,7 +831,29 @@ body {
   #panel-humidity .humidity-production .diff-order-list { max-height: 54px; overflow-y: auto; }
 }
 
+
+/* Visible local scrollbars: desktop keeps the page fixed, panes show where content continues */
+@media (min-width: 1024px) {
+  .workspace *::-webkit-scrollbar,
+  .ask-drawer *::-webkit-scrollbar { width: 10px; height: 10px; }
+  .workspace *::-webkit-scrollbar-track,
+  .ask-drawer *::-webkit-scrollbar-track { background: #EEF2F7; border-radius: 8px; }
+  .workspace *::-webkit-scrollbar-thumb,
+  .ask-drawer *::-webkit-scrollbar-thumb { background: #94A3B8; border-radius: 8px; border: 2px solid #EEF2F7; }
+  .workspace *::-webkit-scrollbar-thumb:hover,
+  .ask-drawer *::-webkit-scrollbar-thumb:hover { background: #64748B; }
+}
+@supports not selector(::-webkit-scrollbar) {
+  @media (min-width: 1024px) {
+    .workspace *,
+    .ask-drawer * { scrollbar-width: thin; scrollbar-color: #94A3B8 #EEF2F7; }
+  }
+}
+
 /* Overview single-viewport */
+@media (min-width: 1024px) {
+  #panel-overview .overview-content { overflow-y: auto; }
+}
 @media (min-width: 1024px) {
   #panel-overview #overview-content-mount { flex: 1 1 auto; min-height: 0; }
   #panel-overview .overview-content { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -857,4 +878,24 @@ body {
 @media (min-width: 1024px) {
   #panel-dispatch .dispatch-split { grid-template-columns: minmax(0, 62%) minmax(0, 38%); }
   #suppliers-main-mount .otd-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+
+
+/* Short desktop viewports: page content grows and the workspace scrolls instead of clipping */
+@media (min-width: 1024px) and (max-height: 860px) {
+  .workspace { overflow-y: auto; }
+  #panel-fefo .view-fill { height: auto; }
+  #panel-fefo #fefo-result-mount { flex: 0 0 auto; overflow: visible; }
+  #panel-fefo .fefo-result-stack { height: auto; min-height: 0; }
+  #panel-fefo .fefo-audit { flex: 0 0 auto; overflow: visible; }
+  #panel-fefo .fefo-audit-table { flex: 0 0 auto; overflow: visible; }
+  #panel-fefo #fefo-lot-hold-mount { max-height: none; overflow: visible; }
+  #panel-suppliers .view-fill { height: auto; }
+  #panel-suppliers #suppliers-summary-mount,
+  #panel-suppliers #suppliers-main-mount { flex: 0 0 auto; }
+  #suppliers-main-mount .otd-split { height: auto; }
+  #suppliers-main-mount .section-card { height: auto; overflow: visible; }
+  #suppliers-main-mount .bar-chart-list,
+  #suppliers-main-mount .table-wrap { flex: 0 0 auto; overflow: visible; }
+  #suppliers-drilldown-mount { max-height: 320px; overflow-y: auto; }
 }

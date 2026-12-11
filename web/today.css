@@ -415,7 +415,6 @@
   top: 0;
   max-height: calc(100vh - 80px);
   overflow-y: auto;
-  scrollbar-width: thin;
 }
 .today-queue-head { padding: 10px 12px; }
 .today-queue-count { font-size: 9px; }
@@ -955,7 +954,7 @@ tbody tr.is-focused-lot td { background: #EFF6FF !important; box-shadow: inset 2
   }
   .today-ws-body.is-candy {
     display: grid;
-    grid-template-rows: minmax(0, 1fr) minmax(0, 285px) auto;
+    grid-template-rows: minmax(0, 1fr) auto auto;
     gap: 7px;
     overflow: hidden;
   }
@@ -1004,4 +1003,23 @@ tbody tr.is-focused-lot td { background: #EFF6FF !important; box-shadow: inset 2
   .today-impact { border-top: 1px solid var(--border-soft); }
   .today-impact-cell { padding: 6px 10px; }
   .today-impact-cell:first-child { padding-left: 12px; }
+}
+
+
+/* Short desktop viewports: let the decision page grow and scroll, never clip content */
+@media (min-width: 1024px) and (max-height: 860px) {
+  .today-view { height: auto; min-height: 0; }
+  .today-grid { flex: 0 0 auto; height: auto; min-height: 0; }
+  .today-queue { height: auto; max-height: none; overflow: visible; }
+  .today-workspace { height: auto; overflow: visible; }
+  .today-ws-body.is-candy { display: flex; flex-direction: column; overflow: visible; }
+  .today-ws-body.is-candy .today-candidates { flex: 0 0 auto; }
+  .today-ws-body.is-candy .today-candidates .today-table-wrap { flex: 0 0 auto; max-height: none; overflow: visible; }
+  .today-whatif { max-height: none; overflow: visible; }
+  .today-ws-body.is-scroll { overflow: visible; }
+  .today-draft-layout,
+  .today-draft-main,
+  .today-draft-side,
+  .today-draft-body { height: auto; overflow: visible; }
+  .today-evidence-grid { height: auto; overflow: visible; }
 }

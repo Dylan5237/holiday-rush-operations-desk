@@ -131,6 +131,20 @@ class GroundingTest(unittest.TestCase):
         self.assertEqual(answer["grounding"], "partial")
         self.assertTrue(answer["groundingReport"]["failedClaims"])
 
+    def test_one_unit_comparison_zero_displacement_is_grounded(self):
+        text = (
+            "1 unit gives the same deltaReady (+1) with zero displacement, "
+            "clearing Snowcap Outfitters instead."
+        )
+        claims = agent._claims(
+            [text],
+            {"comparisonDisplacedCount": {"0"}, "displacedCount": {"1"}},
+            set(),
+        )
+        no_displacement = [claim for claim in claims if claim["kind"] == "no-displacement"]
+        self.assertTrue(no_displacement)
+        self.assertTrue(all(claim["ok"] for claim in no_displacement))
+
 
 if __name__ == "__main__":
     unittest.main()

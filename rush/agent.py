@@ -635,7 +635,7 @@ def _claims(texts, fields, ranks, current_fields=None):
         if re.search(r"\b(?:no|zero)\s+(?:orders?\s+)?(?:were\s+)?(?:displaced|displacement)\b", scan, re.I):
             displaced = set()
             source = current_fields or fields
-            comparison_context = bool(re.search(r"(?:one|1|single|previous|comparison)[\s-]+unit", scan, re.I))
+            comparison_context = bool(re.search(r"\b(?:one|1|single|previous|comparison)[\s-]+unit", scan, re.I))
             if comparison_context:
                 displaced.update(fields.get("comparisonDisplacedCount", set()))
             else:

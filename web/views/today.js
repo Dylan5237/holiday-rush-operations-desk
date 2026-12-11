@@ -344,37 +344,25 @@ export function createTodayView({
     if (!data) return;
     const situation = data.situation || {};
     const stats = situation.stats || [];
-    const detailFor = (label) => {
-      if (label === 'Ready') return `of ${formatInt(situation.due)} due`;
-      if (label === 'Blocked') return situation.bottleneck?.itemName || '';
-      if (label === 'Units short') {
-        return situation.bottleneck
-          ? `${formatInt(situation.bottleneck.eligibleOnHand)} eligible vs ${formatInt(situation.bottleneck.demand)} demand`
-          : '';
-      }
-      if (label === 'Inbound OTD') return 'all suppliers · committed basis';
-      return '';
-    };
+    const valueOf = (label, fallback) => stats.find((row) => row.label === label)?.value ?? fallback;
+    const ready = Number(valueOf('Ready', situation.ready)) || 0;
+    const blocked = Number(valueOf('Blocked', situation.blocked)) || 0;
+    const short = Number(valueOf('Units short', 0)) || 0;
+    const otd = String(valueOf('Inbound OTD', '—'));
+    const otdPct = Number.parseFloat(otd);
+    const otdTone = Number.isFinite(otdPct) ? (otdPct < 58 ? 'is-danger' : otdPct < 63 ? 'is-warning' : 'is-positive') : '';
+    const readyPct = situation.due ? ((ready / situation.due) * 100).toFixed(1) : '—';
     els.summary.innerHTML = `
       <div class="today-summary-main">
-        <div class="today-summary-head">
-          <span class="today-date">${escapeHtml(data.greeting?.dayLabel || formatDateLabel(state.pickDay))}</span>
-          <span class="today-context">Pick ${escapeHtml(data.context?.pickDay || state.pickDay)} · Snapshot ${escapeHtml(data.context?.snapshotDate || '—')} · ${escapeHtml(data.scenario?.humidityLabel || '')}</span>
-        </div>
+        <span class="today-date">${escapeHtml(data.greeting?.dayLabel || formatDateLabel(state.pickDay))}</span>
+        <span class="today-context">Pick ${escapeHtml(data.context?.pickDay || state.pickDay)} · Snapshot ${escapeHtml(data.context?.snapshotDate || '—')} · ${escapeHtml(data.scenario?.humidityLabel || '')}</span>
         <div class="today-summary-metrics">
-          ${stats
-            .map((stat) => `
-              <div class="today-summary-metric${stat.tone === 'risk' ? ' is-risk' : ''}${stat.tone === 'warn' ? ' is-warn' : ''}">
-                <span>${escapeHtml(stat.label)}</span>
-                <strong>${escapeHtml(String(stat.value))}</strong>
-                <small>${escapeHtml(detailFor(stat.label))}</small>
-              </div>`)
-            .join('')}
+          <span class="today-kpi">Ready <b>${formatInt(ready)}</b><small>/${formatInt(situation.due)} · ${readyPct}%</small></span>
+          <span class="today-kpi">Blocked <b class="is-danger">${formatInt(blocked)}</b></span>
+          <span class="today-kpi">Short <b class="is-warning">-${formatInt(short)}</b></span>
+          <span class="today-kpi">OTD <b class="${otdTone}">${escapeHtml(otd)}</b></span>
         </div>
-      </div>
-      <div class="today-summary-side">
-        <span class="today-readonly-note"><span class="today-readonly-dot" aria-hidden="true"></span>Read-only engine · no ERP writes</span>
-        ${data.situation?.bottleneck ? `<span class="today-bottleneck">Only bottleneck: <strong>${escapeHtml(data.situation.bottleneck.itemName)}</strong></span>` : ''}
+        <span class="today-readonly-note"><span class="today-readonly-dot" aria-hidden="true"></span>Read-only</span>
       </div>
     `;
   }
@@ -414,7 +402,7 @@ export function createTodayView({
       ${error ? `<div class="today-standup-error">${escapeHtml(error.message || 'The brief could not be prepared.')}</div>` : ''}
       <div class="today-standup-actions">
         <button type="button" class="btn btn-secondary btn-sm" data-action="standup-copy" ${loading ? 'disabled' : ''}>${loading ? 'Preparing…' : 'Copy standup brief'}</button>
-        <button type="button" class="btn btn-ghost btn-sm" data-action="open-actions">Action Kit</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="open-actions">Action Kit</button>
       </div>
     `;
   }
@@ -462,18 +450,21 @@ export function createTodayView({
           ${state.workspaceTab === 'draft' ? '' : `<button type="button" class="btn btn-secondary btn-sm" data-action="primary">${escapeHtml(primaryLabel(decision))}</button>`}
         </div>
       </div>
-      ${renderRecommendation(decision, data, line)}
-      <div class="today-impact" role="list">
-        ${impactCells(decision, data, line)
-          .map(
-            (item) => `
-            <div class="today-impact-cell" role="listitem">
-              <span>${escapeHtml(item.label)}</span>
-              <strong>${renderImpactValue(item)}</strong>
-              <small>${escapeHtml(item.detail || '')}</small>
-            </div>`,
-          )
-          .join('')}
+      <div class="today-hero">
+        ${renderRecommendation(decision, data, line)}
+        <div class="today-impact" role="list">
+          ${impactCells(decision, data, line)
+            .map(
+              (item) => `
+              <div class="today-impact-cell" role="listitem">
+                <span>${escapeHtml(item.label)}</span>
+                <strong>${renderImpactValue(item)}</strong>
+                <small>${escapeHtml(item.detail || '')}</small>
+              </div>`,
+            )
+            .join('')}
+        </div>
+        <div class="today-rec-evidence"><span>Verified evidence</span>${mainEvidence(decision, line).map((item) => evidenceChip(item)).join('')}</div>
       </div>
       <div class="today-ws-tabs" role="tablist" aria-label="Decision workspace">
         ${tabs
@@ -483,7 +474,7 @@ export function createTodayView({
           )
           .join('')}
       </div>
-      <div class="today-ws-body">
+      <div class="today-ws-body ${state.workspaceTab === 'draft' ? 'is-draft' : state.workspaceTab === 'decision' && decision.id === 'candy-canes' ? 'is-candy' : 'is-scroll'}">
         ${renderWorkspaceBody(decision, line)}
       </div>
     `;
@@ -554,7 +545,6 @@ export function createTodayView({
   }
 
   function renderRecommendation(decision, data, line) {
-    const chips = mainEvidence(decision, line).map((item) => evidenceChip(item)).join('');
     if (decision.id === 'candy-canes') {
       const recommended = decision.line;
       const rate = (decision.options || []).find((item) => item.shipmentLineId === recommended?.shipmentLineId)?.otdRate;
@@ -570,7 +560,6 @@ export function createTodayView({
           </div>
           <button type="button" class="today-link" data-action="compare-lines">Compare candidates →</button>
         </div>
-        ${chips ? `<div class="today-rec-evidence"><span>Verified evidence</span>${chips}</div>` : ''}
       `;
     }
     if (decision.id === 'gingerbread-hold') {
@@ -583,7 +572,6 @@ export function createTodayView({
             <span class="today-rec-basis">Outdoor humidity is an advisory trigger. The hold below is a read-only simulation; no confirmed lot defect is recorded in this snapshot.</span>
           </div>
         </div>
-        ${chips ? `<div class="today-rec-evidence"><span>Verified evidence</span>${chips}</div>` : ''}
       `;
     }
     return `
@@ -594,7 +582,6 @@ export function createTodayView({
           <span>${escapeHtml(decision.recommendationDetail || '')}</span>
         </div>
       </div>
-      ${chips ? `<div class="today-rec-evidence"><span>Verified evidence</span>${chips}</div>` : ''}
     `;
   }
 
@@ -610,7 +597,7 @@ export function createTodayView({
     const options = rankedOptions(decision);
     const receipt = decision.receipt || {};
     return `
-      <div class="today-block">
+      <div class="today-block today-candidates">
         <div class="today-block-head">
           <h3>Candidate lines</h3>
           <div class="today-rank" role="group" aria-label="Candidate line sorting">
@@ -715,26 +702,24 @@ export function createTodayView({
         </div>
         <p class="today-sim-note">${escapeHtml(result.swapNote || summary.note || (simQty() === line?.quantity ? 'Full line simulated.' : 'Partial receipt simulated.'))} The receipt is not recorded; SCO stock is unchanged.</p>
         ${state.sim.availableDate > state.data.context.pickDay ? `<p class="today-note is-warning">This receipt becomes available after the pick day; the pick-day queue is unchanged. Use it to test delayed arrival.</p>` : ''}
-        ${rows.length
-          ? `<details class="today-sim-orders" open>
-              <summary>Entered and displaced orders · ${formatInt(rows.length)}</summary>
-              <ul>
-                ${rows.slice(0, 10).map((row) => `
-                  <li>
-                    <span class="today-effect today-effect-${row.effect}">${row.effect}</span>
-                    <span class="mono">#${formatInt(row.rank ?? 0)}</span>
-                    <span class="mono">${escapeHtml(String(row.orderId || '').slice(0, 8))}</span>
-                    <span>${escapeHtml(row.customerName || '—')}</span>
-                    <span class="mono">${escapeHtml(row.committedShipDate || '')}</span>
-                  </li>`).join('')}
-              </ul>
-              ${rows.length > 10 ? `<p class="today-note">${formatInt(rows.length - 10)} more orders are in the full result.</p>` : ''}
-            </details>`
-          : '<p class="today-note">No orders enter or leave the ready queue under these assumptions.</p>'}
-        <div class="today-sim-actions">
+        <div class="today-sim-foot">
+          ${rows.length
+            ? `<details class="today-sim-orders">
+                <summary>Entered and displaced orders · ${formatInt(rows.length)}</summary>
+                <ul>
+                  ${rows.slice(0, 10).map((row) => `
+                    <li>
+                      <span class="today-effect today-effect-${row.effect}">${row.effect}</span>
+                      <span class="mono">#${formatInt(row.rank ?? 0)}</span>
+                      <span class="mono">${escapeHtml(String(row.orderId || '').slice(0, 8))}</span>
+                      <span>${escapeHtml(row.customerName || '—')}</span>
+                      <span class="mono">${escapeHtml(row.committedShipDate || '')}</span>
+                    </li>`).join('')}
+                </ul>
+                ${rows.length > 10 ? `<p class="today-note">${formatInt(rows.length - 10)} more orders are in the full result.</p>` : ''}
+              </details>`
+            : '<p class="today-note">No orders enter or leave the ready queue under these assumptions.</p>'}
           <button type="button" class="btn btn-secondary btn-sm" data-action="sim-use-draft">Use these assumptions in the chase draft</button>
-          ${evidenceChip({ type: 'shipment', id: line?.shipmentLineId, label: `${line?.supplierName} line` })}
-          ${result.target?.orderId ? evidenceChip({ type: 'order', id: result.target.orderId, label: 'Target order' }) : ''}
         </div>
       </div>
     `;

@@ -1,4 +1,4 @@
-import { fetchHealth, fetchWeatherHumidity, getApiBase, isAbortError } from './api.js';
+import { fetchHealth, fetchPartnerToday, fetchWeatherHumidity, getApiBase, isAbortError } from './api.js';
 import { initializeLanguage } from './i18n.js';
 import {
   copyText,
@@ -420,7 +420,7 @@ async function loadHealth() {
 function updateGlobalContext(ctx) {
   if (!ctx) return;
   state.context = ctx;
-  if (ctx.snapshotDate) dom.snapshotValue.textContent = formatDateLabel(ctx.snapshotDate);
+  if (ctx.snapshotDate) dom.snapshotValue.textContent = ctx.snapshotDate;
 }
 
 function renderTopSimIndicator() {
@@ -485,10 +485,10 @@ function viewSubtitle(viewId) {
   if (viewId === 'brief' && partner?.greeting) {
     return `${partner.greeting.dayLabel} · ${formatInt(partner.situation.ready)} ready · ${formatInt(partner.situation.blocked)} blocked`;
   }
-  if (viewId === 'dispatch') return `Whole-order allocation · Pick Day ${state.pickDay}`;
-  if (viewId === 'fefo') return `Strict cutoff > ${state.pickDay} + 21 days`;
-  if (viewId === 'suppliers') return `Deduplicated delivered shipments · committed-date basis`;
-  if (viewId === 'humidity') return `${state.partner?.scenario?.humidityLabel || state.weatherMode} · outdoor advisory only`;
+  if (viewId === 'dispatch') return `Whole-order allocation · ${state.pickDay}`;
+  if (viewId === 'fefo') return `Strict cutoff · Pick Day + 21d`;
+  if (viewId === 'suppliers') return `Delivered OTD · committed basis`;
+  if (viewId === 'humidity') return `${state.partner?.scenario?.humidityLabel || state.weatherMode} · outdoor advisory`;
   if (viewId === 'overview') return 'Shelf-life health, demand plan and thresholds';
   if (viewId === 'actions') return `${formatInt((state.partner?.artifacts || []).length || 5)} prepared materials · draft only`;
   return meta.subtitle;
@@ -583,6 +583,7 @@ async function loadPartnerSummary() {
   try {
     const data = await fetchPartnerToday({ pickDay: state.pickDay, weatherMode: state.weatherMode }, 'partner-summary');
     state.partner = data;
+    updateGlobalContext(data.context);
     updateSidebarBadges();
     updateViewHeading();
   } catch (error) {

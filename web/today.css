@@ -817,3 +817,191 @@ tbody tr.is-focused-lot td { background: #EFF6FF !important; box-shadow: inset 2
   text-transform: uppercase;
   color: var(--brand-accent);
 }
+
+/* Single-viewport Today workspace (desktop) */
+@media (min-width: 1024px) {
+  .today-view {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .today-summary {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+  }
+  .today-summary-main {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+  }
+  .today-date { flex: 0 0 auto; font-size: 12px; }
+  .today-context {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 9.5px;
+  }
+  .today-summary-metrics {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-left: auto;
+    flex: 0 0 auto;
+  }
+  .today-kpi {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 3px;
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+  .today-kpi b { font-size: 13px; font-weight: 700; letter-spacing: -0.01em; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+  .today-kpi small { font-size: 8.5px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text-secondary); }
+  .today-readonly-note { flex: 0 0 auto; font-size: 9px; }
+  .today-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    grid-template-columns: 272px minmax(0, 1fr);
+    gap: 10px;
+    align-items: stretch;
+  }
+  .today-queue {
+    position: static;
+    top: auto;
+    height: 100%;
+    max-height: none;
+    overflow-y: auto;
+  }
+  .today-queue-item { padding-block: 8px; }
+  .today-standup { padding: 8px 11px; }
+  .today-standup p { margin: 4px 0 5px; }
+  .today-signals { padding: 6px 11px 8px; }
+  .today-workspace {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .today-ws-head {
+    flex: 0 0 auto;
+    padding: 8px 12px 6px;
+    gap: 10px;
+  }
+  .today-ws-head h2 { font-size: 17px; margin: 2px 0 1px; }
+  .today-ws-head p { font-size: 10px; }
+  .today-ws-actions { gap: 5px; }
+  .today-hero {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
+    border-top: 1px solid var(--border-soft);
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .today-recommendation {
+    margin: 0;
+    padding: 7px 12px;
+    border: 0;
+    border-radius: 0;
+    background: var(--brand-soft);
+    min-width: 0;
+  }
+  .today-rec-copy { gap: 1px; }
+  .today-rec-copy strong { font-size: 12px; }
+  .today-rec-copy > span { font-size: 9.5px; line-height: 1.35; }
+  .today-rec-basis { display: none; }
+  .today-impact {
+    margin: 0;
+    border: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .today-impact-cell { padding: 6px 8px; border-left: 1px solid var(--border-soft); }
+  .today-impact-cell:first-child { padding-left: 8px; border-left: 0; }
+  .today-impact-cell span { font-size: 8px; }
+  .today-impact-cell strong { font-size: 14px; }
+  .today-impact-cell small { font-size: 8px; line-height: 1.25; }
+  .today-rec-evidence {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 3px 12px;
+    border-top: 1px solid var(--border-soft);
+    background: var(--bg-surface);
+    min-height: 24px;
+  }
+  .today-rec-evidence > span:first-child { font-size: 8px; }
+  .today-rec-evidence .evidence-chip { padding: 1px 6px; font-size: 9px; }
+  .today-ws-tabs { flex: 0 0 auto; padding: 0 12px; }
+  .today-ws-tab { min-height: 30px; padding: 5px 9px; }
+  .today-ws-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 8px 12px 10px;
+  }
+  .today-ws-body.is-candy {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 285px) auto;
+    gap: 7px;
+    overflow: hidden;
+  }
+  .today-ws-body.is-scroll { overflow-y: auto; }
+  .today-ws-body.is-draft { display: flex; flex-direction: column; overflow: hidden; }
+  .today-candidates {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .today-candidates .today-block-head,
+  .today-candidates .today-union,
+  .today-candidates .today-note { flex: 0 0 auto; }
+  .today-candidates .today-table-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow: auto;
+  }
+  .today-candidates .today-table thead th { position: sticky; top: 0; z-index: 1; }
+  .today-whatif { min-height: 0; max-height: 285px; overflow-y: auto; padding: 7px 9px; }
+  .today-whatif-controls { gap: 8px; }
+  .today-whatif .today-quick-row { margin-top: 3px; }
+  .today-whatif-empty { margin-top: 5px; padding: 5px 8px; }
+  .today-ws-body.is-candy .today-block:last-child { flex: 0 0 auto; margin-top: 0; }
+  .today-sim-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-top: 4px; }
+  .today-sim-foot .today-sim-orders { flex: 1 1 auto; min-width: 0; margin-top: 0; }
+  .today-sim-foot .today-note { margin: 0; }
+  .today-sim-foot > .btn { flex: 0 0 auto; }
+  .today-sim-orders { max-height: 84px; overflow-y: auto; }
+  .today-draft-layout {
+    height: 100%;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr) 258px;
+    gap: 10px;
+  }
+  .today-draft-main { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+  .today-draft-body { flex: 1 1 auto; min-height: 0; height: auto; overflow-y: auto; }
+  .today-draft-side { height: 100%; max-height: none; overflow-y: auto; }
+  .today-evidence-grid { height: 100%; overflow: auto; }
+}
+
+@media (min-width: 1024px) and (max-width: 1360px) {
+  .today-hero { grid-template-columns: minmax(0, 1fr); }
+  .today-impact { border-top: 1px solid var(--border-soft); }
+  .today-impact-cell { padding: 6px 10px; }
+  .today-impact-cell:first-child { padding-left: 12px; }
+}

@@ -60,7 +60,7 @@ export function createFefoView({ panel, announcePolite, onJumpToDispatch, getCon
       return;
     }
     panel.innerHTML = `
-      <div class="stack-md">
+      <div class="stack-md view-fill">
         <section class="section-card" aria-label="FEFO query controls">
           <div class="sim-row">
             <div>
@@ -427,12 +427,12 @@ export function createFefoView({ panel, announcePolite, onJumpToDispatch, getCon
       const lotId = btn.getAttribute('data-lot-hold-btn');
       const isHeld = Boolean(state.holdLotId && lotId === state.holdLotId);
       if (isHeld) {
-        btn.textContent = 'Restore Plan';
+        btn.textContent = 'Restore';
         btn.setAttribute('data-restore-lot-hold', '1');
         btn.removeAttribute('data-simulate-hold');
         btn.className = 'btn btn-sim btn-xs';
       } else {
-        btn.textContent = 'Simulate Hold';
+        btn.textContent = 'Hold Sim';
         btn.setAttribute('data-simulate-hold', lotId);
         btn.removeAttribute('data-restore-lot-hold');
         btn.className = 'btn btn-secondary btn-xs';
@@ -595,10 +595,10 @@ export function createFefoView({ panel, announcePolite, onJumpToDispatch, getCon
       : renderNoEligibleLotCard(itemId, itemName, resultPickDay, effectiveCutoff, auditLots);
 
     els.resultMount.innerHTML = `
-      <div class="stack-md">
+      <div class="stack-md fefo-result-stack">
         ${showPrevious ? `<p class="section-subtitle" role="status">Showing the previous results for ${escapeHtml(itemId)} on ${escapeHtml(formatDateLabel(resultPickDay))}.</p>` : ''}
         ${recommendedHtml}
-        <section class="section-card" aria-label="Full lot audit table">
+        <section class="section-card fefo-audit" aria-label="Full lot audit table">
           <div class="sim-row" style="margin-bottom: 10px;">
             <div>
               <h3 class="section-title">Warehouse Lot Audit — ${escapeHtml(itemId)} ${itemName ? `(${escapeHtml(itemName)})` : ''}</h3>
@@ -622,7 +622,7 @@ export function createFefoView({ panel, announcePolite, onJumpToDispatch, getCon
     const isHeld = Boolean(state.holdLotId && lot.lotId === state.holdLotId);
 
     return `
-      <section class="fefo-result-card" aria-label="Recommended FEFO lot">
+      <section class="fefo-result-card fefo-recommended" aria-label="Recommended FEFO lot">
         <div class="sim-row">
           <div class="sim-group">
             ${renderBadge('ready', '✓', 'Pick First (FEFO)')}
@@ -637,7 +637,7 @@ export function createFefoView({ panel, announcePolite, onJumpToDispatch, getCon
               data-lot-hold-btn="${escapeHtml(lot.lotId)}"
               ${isHeld ? 'data-restore-lot-hold="1"' : `data-simulate-hold="${escapeHtml(lot.lotId)}"`}
               ${canHoldCurrentLots() ? '' : 'disabled'}
-            >${isHeld ? 'Restore Plan' : 'Simulate Hold'}</button>
+            >${isHeld ? 'Restore' : 'Hold Sim'}</button>
           </div>
         </div>
 
@@ -672,7 +672,7 @@ export function createFefoView({ panel, announcePolite, onJumpToDispatch, getCon
     const zeroCount = auditLots.filter((l) => Number(l.quantity) <= 0 || l.status === 'SKIPPED_ZERO_QTY').length;
 
     return `
-      <section class="fefo-result-card is-empty" role="status" aria-label="No eligible FEFO lot">
+      <section class="fefo-result-card is-empty fefo-recommended" role="status" aria-label="No eligible FEFO lot">
         <div class="sim-row">
           <div class="sim-group">
             ${renderBadge('blocked', '✕', 'No Eligible Lot Available')}
@@ -690,8 +690,17 @@ export function createFefoView({ panel, announcePolite, onJumpToDispatch, getCon
 
   function renderAuditTable(auditLots, pickDay, cutoffDate) {
     return `
-      <div class="table-wrap">
-        <table class="data-table data-table-static">
+      <div class="table-wrap fefo-audit-table">
+        <table class="data-table data-table-static fefo-audit-grid">
+          <colgroup>
+            <col style="width: 22%">
+            <col style="width: 7%">
+            <col style="width: 12%">
+            <col style="width: 12%">
+            <col style="width: 14%">
+            <col style="width: 17%">
+            <col style="width: 16%">
+          </colgroup>
           <thead>
             <tr>
               <th>Inventory Row UID (Lot ID)</th>
@@ -725,7 +734,7 @@ export function createFefoView({ panel, announcePolite, onJumpToDispatch, getCon
                     <td class="mono">${escapeHtml(lot.expirationDate || 'Missing')}</td>
                     <td class="mono">${days !== null ? `${days}d` : '—'}</td>
                     <td class="mono">${margin !== null ? (margin > 0 ? `+${margin}d eligible` : `${margin}d (excluded)`) : '—'}</td>
-                    <td>${renderBadge(meta.variant, meta.icon, meta.label)}</td>
+                    <td>${renderBadge(meta.variant, meta.icon, meta.label, 'badge-wrap')}</td>
                     <td>
                       <button
                         type="button"
@@ -733,7 +742,7 @@ export function createFefoView({ panel, announcePolite, onJumpToDispatch, getCon
                         data-lot-hold-btn="${escapeHtml(lot.lotId)}"
                         ${isHeld ? 'data-restore-lot-hold="1"' : `data-simulate-hold="${escapeHtml(lot.lotId)}"`}
                         ${canHoldCurrentLots() ? '' : 'disabled'}
-                      >${isHeld ? 'Restore Plan' : 'Simulate Hold'}</button>
+                      >${isHeld ? 'Restore' : 'Hold Sim'}</button>
                     </td>
                   </tr>
                 `;

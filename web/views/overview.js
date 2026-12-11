@@ -130,7 +130,7 @@ export function createOverviewView({ panel, onJumpToFefo, onJumpToSuppliers, onO
     const thresholdRows = references.thresholdRows;
 
     els.contentMount.innerHTML = `
-      <div class="stack-md">
+      <div class="stack-md view-fill overview-content">
         <div class="kpi-grid" aria-label="Executive warehouse summary KPIs">
           <article class="kpi-card">
             <div class="kpi-label"><span>Open &amp; PartialShip Due</span><span class="mono">${escapeHtml(formatDateLabel(context.pickDay || state.pickDay))}</span></div>

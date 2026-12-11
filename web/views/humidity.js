@@ -57,8 +57,8 @@ export function createHumidityView({ panel, getWeatherMode, onWeatherModeChange,
       return;
     }
     panel.innerHTML = `
-      <div class="stack-md">
-        <div class="alert-box alert-warn" role="note" aria-label="Outdoor weather disclaimer">
+      <div class="stack-md view-fill humidity-view">
+        <div class="alert-box alert-warn humidity-alert" role="note" aria-label="Outdoor weather disclaimer">
           <div class="cell-primary">
             <span aria-hidden="true">⚠</span>
             Outdoor Weather Signal (Advisory Only) — Not an Indoor Warehouse Sensor Reading
@@ -68,7 +68,7 @@ export function createHumidityView({ panel, getWeatherMode, onWeatherModeChange,
           </span>
         </div>
 
-        <section class="section-card" aria-label="Humidity signal source controls">
+        <section class="section-card humidity-controls" aria-label="Humidity signal source controls">
           <div class="sim-row">
             <div>
               <h2 class="section-title">Humidity Signal &amp; Indoor Inspection Alerts</h2>
@@ -90,7 +90,7 @@ export function createHumidityView({ panel, getWeatherMode, onWeatherModeChange,
 
         <div id="humidity-error-mount"></div>
         <div id="humidity-content-mount"></div>
-        <section class="section-card" aria-labelledby="weather-production-title">
+        <section class="section-card humidity-production" aria-labelledby="weather-production-title">
           <h3 class="section-title" id="weather-production-title">Weather Poll Reliability</h3>
           <div id="weather-production-mount" aria-live="polite"></div>
         </section>
@@ -277,7 +277,7 @@ export function createHumidityView({ panel, getWeatherMode, onWeatherModeChange,
     const issueState = state.data.issueState || '';
 
     els.contentMount.innerHTML = `
-      <div class="stack-md">
+      <div class="stack-md humidity-content-stack">
         <section class="section-card" aria-label="Weather observation summary">
           <div class="sim-row">
             <div class="sim-group">
@@ -404,9 +404,9 @@ export function createHumidityView({ panel, getWeatherMode, onWeatherModeChange,
   function renderReplay(replay) {
     if (!replay?.checkpoints?.length) return '';
     return `
-      <section class="section-card" aria-label="Synthetic shift replay checkpoints">
-        <h3 class="section-title">Synthetic shift replay</h3>
-        <p class="section-subtitle">${formatNumber(replay.observationCount)} authored hourly observations. These checkpoints preview how the rule responds during the shift. The issue above belongs to the first sustained high.</p>
+      <details class="section-card humidity-replay" aria-label="Synthetic shift replay checkpoints">
+        <summary class="section-title">Synthetic shift replay · ${formatNumber(replay.observationCount)} checkpoints</summary>
+        <p class="section-subtitle">These checkpoints preview how the rule responds during the shift. The issue above belongs to the first sustained high.</p>
         <div class="table-wrap">
           <table class="data-table data-table-static">
             <thead><tr><th>Time (${escapeHtml(replay.timezone)})</th><th>Checkpoint</th><th>Last readings</th><th>Decision</th></tr></thead>
@@ -420,7 +420,7 @@ export function createHumidityView({ panel, getWeatherMode, onWeatherModeChange,
             </tbody>
           </table>
         </div>
-      </section>`;
+      </details>`;
   }
 
   function renderEvaluationBadge(evalState) {
@@ -447,7 +447,7 @@ export function createHumidityView({ panel, getWeatherMode, onWeatherModeChange,
       return renderBadge('info', '≡', 'SCO Inspection Issue Linked');
     }
     if (raw === 'eligible') {
-      return renderBadge('warn', '◷', 'Meets Threshold · Awaiting SCO Issue');
+      return renderBadge('warn', '◷', 'Meets threshold · awaiting issue', 'badge-wrap badge-compact');
     }
     if (raw === 'notTriggered') {
       return renderBadge('neutral', '•', 'No Issue Triggered');

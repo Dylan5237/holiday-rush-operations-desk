@@ -79,7 +79,7 @@ export function createDispatchView({
       return;
     }
     panel.innerHTML = `
-      <div class="stack-md">
+      <div class="stack-md view-fill">
         <div id="dispatch-error-mount"></div>
         <div id="dispatch-kpi-mount"></div>
 
@@ -1538,14 +1538,23 @@ export function createDispatchView({
 
     els.queueBody.innerHTML = `
       <div class="table-wrap queue-table-wrap">
-        <table class="data-table">
+        <table class="data-table dispatch-queue-table">
+          <colgroup>
+            <col style="width: 6%">
+            <col style="width: 14%">
+            <col style="width: 16%">
+            <col style="width: 15%">
+            <col style="width: 11%">
+            <col style="width: 22%">
+            <col style="width: 16%">
+          </colgroup>
           <thead>
             <tr>
               <th>Rank</th>
               <th>Order ID</th>
               <th>Customer</th>
               <th>Commit Ship</th>
-              <th>Remaining</th>
+              <th>Baskets</th>
               <th>Shortage / Need</th>
               <th>Sim Status</th>
             </tr>

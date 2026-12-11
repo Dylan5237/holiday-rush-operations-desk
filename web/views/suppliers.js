@@ -33,7 +33,7 @@ export function createSuppliersView({ panel, announcePolite }) {
       return;
     }
     panel.innerHTML = `
-      <div class="stack-md">
+      <div class="stack-md view-fill">
         <section class="section-card" aria-label="Supplier OTD basis controls">
           <div class="sim-row">
             <div>
@@ -306,7 +306,7 @@ export function createSuppliersView({ panel, announcePolite }) {
         <article class="kpi-card">
           <div class="kpi-label"><span>In-Transit / Pending Verification</span></div>
           <div class="kpi-value mono">${formatInt(overall.inTransit)}</div>
-          <div class="kpi-meta">${renderBadge('info', '⛟', 'Excluded from Delivered OTD Denominator')}</div>
+          <div class="kpi-meta">${renderBadge('info', '⛟', 'Excluded from OTD denominator', 'badge-wrap badge-compact')}</div>
         </article>
 
         <article class="kpi-card">
@@ -416,13 +416,7 @@ export function createSuppliersView({ panel, announcePolite }) {
 
   function renderDrilldown() {
     if (!state.selectedSupplierId) {
-      els.drilldownMount.innerHTML = `
-        <section class="section-card">
-          <div class="empty-state">
-            Select a supplier row or chart bar above to load deduplicated shipment evidence (including multi-line counts and in-transit exceptions).
-          </div>
-        </section>
-      `;
+      els.drilldownMount.innerHTML = '';
       return;
     }
 

@@ -51,9 +51,8 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
     panel.innerHTML = `
       <div class="actions-view">
         <header class="actions-head">
-          <div>
+          <div class="actions-head-copy">
             <span class="actions-kicker">Prepared materials</span>
-            <h2>Action Kit</h2>
             <p>Partner-prepared materials from the pinned snapshot and the selected decision. Drafts only — nothing is sent or executed.</p>
           </div>
           <div class="actions-head-side" id="actions-head-side"></div>

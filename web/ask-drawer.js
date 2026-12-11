@@ -108,7 +108,9 @@ export function createAskDrawer({
         </div>
         <p class="cell-secondary ask-subtitle" id="global-ask-subtitle">Contextual questions over read-only tools. The current business object and scenario are attached.</p>
       </div>
-      <button type="button" class="btn-icon ask-close" id="global-ask-close" aria-label="Close Ask Partner">✕</button>
+      <button type="button" class="btn-icon ask-close" id="global-ask-close" aria-label="Close Ask Partner">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
     </header>
     <div class="today-ask-context" id="global-ask-context" hidden></div>
     <div class="ask-thread" id="global-ask-thread"></div>

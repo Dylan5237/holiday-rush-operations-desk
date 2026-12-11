@@ -172,6 +172,7 @@
   align-items: center;
   gap: 12px;
   min-height: 52px;
+  flex-shrink: 0;
   margin: 0;
   padding: 7px 18px;
   border: 0;
@@ -669,3 +670,28 @@ tbody tr.is-focused-shipment td { background: #EFF6FF !important; box-shadow: in
 .order-card.is-selected { border-color: var(--brand-accent); background: rgb(240 253 250 / 0.8); }
 
 .stack-md > :empty { display: none; }
+
+/* Keep the application shell fixed; only the content column scrolls. */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+.app-shell {
+  height: 100vh;
+  min-height: 0;
+}
+.app-main {
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
+}
+.workspace {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+}
+
+.app-main > .context-alert { flex-shrink: 0; }

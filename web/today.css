@@ -412,8 +412,8 @@
 .today-grid { grid-template-columns: 286px minmax(0, 1fr); gap: 12px; }
 .today-queue {
   position: sticky;
-  top: 64px;
-  max-height: calc(100vh - 78px);
+  top: 0;
+  max-height: calc(100vh - 80px);
   overflow-y: auto;
   scrollbar-width: thin;
 }

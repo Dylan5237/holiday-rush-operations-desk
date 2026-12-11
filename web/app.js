@@ -5,6 +5,7 @@ import {
   escapeHtml,
   formatDateLabel,
   formatInt,
+  formatShortDateLabel,
   formatNumber,
   formatTimestamp,
   normalizeStation,
@@ -483,7 +484,8 @@ function viewSubtitle(viewId) {
   const meta = VIEW_META[viewId];
   const partner = state.partner;
   if (viewId === 'brief' && partner?.greeting) {
-    return `${partner.greeting.dayLabel} · ${formatInt(partner.situation.ready)} ready · ${formatInt(partner.situation.blocked)} blocked`;
+    const day = partner.context?.pickDay ? formatShortDateLabel(partner.context.pickDay) : partner.greeting.dayLabel;
+    return `${day} · ${formatInt(partner.situation.ready)} ready · ${formatInt(partner.situation.blocked)} blocked`;
   }
   if (viewId === 'dispatch') return `Whole-order allocation · ${state.pickDay}`;
   if (viewId === 'fefo') return `Strict cutoff · Pick Day + 21d`;

@@ -1,4 +1,5 @@
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function escapeHtml(value) {
@@ -62,6 +63,15 @@ export function formatDateLabel(iso) {
   }
   const day = WEEKDAYS[new Date(ms).getUTCDay()];
   return `${iso} (${day})`;
+}
+
+export function formatShortDateLabel(iso) {
+  const ms = parseIsoDateUtc(iso);
+  if (ms === null) {
+    return iso ? String(iso) : '—';
+  }
+  const date = new Date(ms);
+  return `${WEEKDAYS[date.getUTCDay()]}, ${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}`;
 }
 
 export function formatTimestamp(ts) {

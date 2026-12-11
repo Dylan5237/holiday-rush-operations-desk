@@ -1968,7 +1968,7 @@ export function createTodayView({
         params,
         to: parsed.to,
         subject: parsed.subject,
-        body: parsed.body,
+        body: kind === 'chase-message' ? parsed.body : String(artifact.body || ''),
         edited: false,
         pickDay: requestPickDay,
         weatherMode: requestWeatherMode,

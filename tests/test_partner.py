@@ -39,6 +39,49 @@ class PartnerTest(unittest.TestCase):
         self.assertIn("Cocoa Ridge", candy["recommendation"])
         self.assertEqual(candy["options"][0]["recommended"], True)
         self.assertEqual(candy["options"][0]["otdRate"], 67.0)
+        self.assertEqual(candy["options"][0]["quantity"], 440)
+        self.assertTrue(candy["options"][0]["etaPastSnapshot"])
+        future_same_supplier = [
+            row for row in candy["options"][1:]
+            if row["supplierId"] == candy["options"][0]["supplierId"]
+        ]
+        self.assertTrue(future_same_supplier)
+        self.assertTrue(all(not row["etaPastSnapshot"] for row in future_same_supplier))
+        self.assertIn("past ETA", candy["lineBasisShort"])
+        self.assertIn("future-dated", candy["lineBasisShort"])
+        self.assertIn("440", candy["lineBasisShort"])
+        hold = decisions["gingerbread-hold"]
+        self.assertIn("Inspect", hold["title"])
+        self.assertIn("conditional hold", hold["recommendation"])
+        self.assertIn("No quality defect is confirmed", hold["recommendationDetail"])
+        self.assertIn("No hold is executed", hold["recommendationDetail"])
+        self.assertNotIn("execute the reassignment", hold["recommendation"])
+        self.assertIn("If inspection holds", hold["why"][0])
+
+    def test_chase_tool_matches_partner_recommendation(self):
+        from rush.tools import DeskTools
+        chase = DeskTools(self.api).tool_rank_chase_priorities("2026-12-14", 10)
+        top = chase["priorities"][0]
+        self.assertEqual(top["supplierName"], "Cocoa Ridge Chocolatiers")
+        self.assertEqual(top["quantity"], 440)
+        self.assertTrue(top["recommended"])
+        self.assertTrue(chase["suppliers"][0]["recommended"])
+        self.assertIn("past ETA", chase["recommendationBasis"])
+        self.assertIn("OTD is the first differentiator", chase["recommendationBasis"])
+        self.assertIn("quantity is the final tie-break", chase["recommendationBasis"])
+        self.assertIn("Cocoa Ridge", chase["_summary"])
+        self.assertEqual(chase["recommendedLineId"], top["shipmentLineId"])
+
+    def test_lot_hold_tool_uses_counts_not_sample_totals(self):
+        from rush.tools import DeskTools
+        hold = self.today["decisions"][1]
+        result = DeskTools(self.api).tool_simulate_lot_hold(hold["lot"]["lotId"], "2026-12-14")
+        self.assertEqual(result["reassignedCount"], 41)
+        self.assertEqual(result["blockedCount"], 1)
+        self.assertEqual(result["newlyReadyCount"], 0)
+        self.assertLessEqual(len(result["sample"]["reassignedOrders"]), 8)
+        self.assertIn("use the count fields for totals", result["_summary"])
+        self.assertIn("reassignedCount 41 orders", result["_summary"])
 
     def test_receipt_tradeoff(self):
         receipt = self.today["decisions"][0]["receipt"]
@@ -100,6 +143,13 @@ class PartnerTest(unittest.TestCase):
         standup = build_artifact(self.api, "standup-brief", {}, "2026-12-14", "demo")
         for number in ("140", "117", "23", "50", "41"):
             self.assertIn(number, standup["body"])
+        self.assertIn("gingerbread lot inspection", standup["body"])
+        self.assertIn("conditional hold", standup["body"])
+        hold_notice = build_artifact(self.api, "hold-notice", {}, "2026-12-14", "demo")
+        self.assertIn("Conditional instruction", hold_notice["body"])
+        self.assertIn("does not execute a hold", hold_notice["body"])
+        self.assertIn("No confirmed lot defect", hold_notice["body"])
+        self.assertIn("Prepared draft only", hold_notice["body"])
 
     def test_focus_context_and_validation(self):
         from rush.partner import focus_context
@@ -184,6 +234,10 @@ class PartnerTest(unittest.TestCase):
         self.assertIn("Prepared partner context", context)
         self.assertIn("Cocoa Ridge", context)
         self.assertIn("highest supplier OTD", context)
+        self.assertIn("past-ETA", context)
+        self.assertIn("future-dated", context)
+        self.assertIn("first differentiator", context)
+        self.assertIn("final tie-break", context)
 
 
 if __name__ == "__main__":

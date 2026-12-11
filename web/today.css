@@ -1007,7 +1007,8 @@ tbody tr.is-focused-lot td { background: #EFF6FF !important; box-shadow: inset 2
 
 
 /* Short desktop viewports: let the decision page grow and scroll, never clip content */
-@media (min-width: 1024px) and (max-height: 860px) {
+@media (min-width: 1024px) and (max-height: 860px),
+       (min-width: 1024px) and (max-width: 1400px) and (max-height: 920px) {
   .today-view { height: auto; min-height: 0; }
   .today-grid { flex: 0 0 auto; height: auto; min-height: 0; }
   .today-queue { height: auto; max-height: none; overflow: visible; }

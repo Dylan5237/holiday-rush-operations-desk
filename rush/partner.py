@@ -177,23 +177,46 @@ def _candy_decision(dispatch, chase, rates, receipt):
             "recommended": detail["shipmentLineId"] == line["shipmentLineId"],
         })
     options.sort(key=lambda row: (not row["recommended"], -row["otdRate"], row["eta"] or "9999", -row["quantity"]))
-    rates_seen = [row["otdRate"] for row in options]
-    other_rates = [value for value in rates_seen if value != rates.get(line["supplierId"])]
-    rate_text = (
-        f"{rates.get(line['supplierId'], 0.0)}% OTD"
-        + (f" vs {min(other_rates)}-{max(other_rates)}% for the other candidates" if other_rates else "")
-    )
+    past_pool = [row for row in options if row["etaPastSnapshot"]]
+    same_supplier_future = [
+        row for row in options
+        if row["supplierId"] == line["supplierId"]
+        and row["shipmentLineId"] != line["shipmentLineId"]
+        and not row["etaPastSnapshot"]
+    ]
     shortfall = next(
         (row for row in dispatch.overview()["bottlenecks"] if row["itemId"] == line["itemId"]),
         None,
     )
     blocked = len(dispatch.ids) - len(dispatch.baseline)
+    same_supplier_text = ""
+    if same_supplier_future:
+        specs = ", ".join(f"{row['quantity']} units ETA {row['eta']}" for row in same_supplier_future)
+        same_supplier_text = (
+            f" The other {line['supplierName']} lines ({specs}) share the same OTD "
+            f"but are future-dated, so they sit outside the first pool."
+        )
+    line_basis = (
+        f"{len(past_pool)} of {len(options)} in-transit lines are already past ETA. "
+        f"All {len(options)} unlock the same {blocked} blocked orders, so the engine considers the past-ETA pool first, "
+        f"then sorts by supplier OTD, ETA, order rank and quantity. {line['supplierName']} at "
+        f"{rates.get(line['supplierId'], 0.0)}% OTD leads that pool; the {line['quantity']}-unit line is its only past-ETA line."
+        + same_supplier_text
+    )
+    line_basis_short = (
+        f"{len(past_pool)} of {len(options)} lines are past ETA; the {line['quantity']}-unit line is "
+        f"the only past-ETA line from {line['supplierName']}. Other {line['supplierName']} lines share its OTD but are future-dated."
+    )
     why = [
         f"{shortfall['itemName']} is the only bottleneck: {shortfall['demand']} demanded, "
         f"{shortfall['eligibleOnHand']} eligible, {shortfall['shortfall']} units short."
         if shortfall else f"{blocked} orders are blocked by {line['itemName']}.",
         f"{len(candidates)} in-transit lines map to the blocked orders; each unlocks all {blocked}.",
-        f"Impact is identical across the candidates, so supplier reliability breaks the tie: {line['supplierName']} at {rate_text}.",
+        (
+            f"The engine prefers lines already past ETA, then supplier OTD, ETA, order rank and quantity. "
+            f"{line['supplierName']} at {rates.get(line['supplierId'], 0.0)}% OTD leads the past-ETA pool; "
+            f"its {line['quantity']}-unit line is its only past-ETA line." + same_supplier_text
+        ),
         f"The line is already past its ETA ({line.get('eta', '')[:10]}), so the question is not whether to chase, but what to ask for.",
     ]
     evidence = _dedupe([
@@ -213,10 +236,14 @@ def _candy_decision(dispatch, chase, rates, receipt):
         "subtitle": f"{blocked} orders · {shortfall['shortfall'] if shortfall else 0} units short · {len(candidates)} candidate lines",
         "recommendation": f"Chase {line['supplierName']} first.",
         "recommendationDetail": (
-            f"The {line['quantity']}-unit line (ETA {line.get('eta', '')[:10]}) "
-            f"unlocks all {blocked} blocked orders. {line['supplierName']} is at {rate_text}. "
+            f"The {line['quantity']}-unit line (ETA {line.get('eta', '')[:10]}) is the only "
+            f"{line['supplierName']} line already past the snapshot ETA; its other lines are future-dated. "
+            f"All {len(options)} unlock the same {blocked} blocked orders, so the engine takes the past-ETA pool first "
+            f"and {line['supplierName']} leads it with {rates.get(line['supplierId'], 0.0)}% OTD. "
             f"Ask for the full line, or at least {receipt['minimumToClearAll'] or 'enough'} units today."
         ),
+        "lineBasis": line_basis,
+        "lineBasisShort": line_basis_short,
         "impact": [
             {"label": "Ready now", "value": len(dispatch.baseline)},
             {"label": "Blocked", "value": blocked},
@@ -257,24 +284,31 @@ def _hold_decision(hold):
     summary = hold["summary"]
     blocked = hold["blockedOrders"][0] if hold["blockedOrders"] else None
     why = [
-        f"Holding {lot['quantity']} units of {lot['itemName']} removes {summary['eligibleQtyRemoved']} eligible units from allocation.",
-        f"{summary['reassignedCount']} orders can move to other eligible lots; {summary['blockedCount']} order becomes blocked.",
-        f"The lot expires {lot['expirationDate']}; this is a quality hold, not a stock write.",
+        f"If inspection holds {lot['quantity']} units of {lot['itemName']}, {summary['eligibleQtyRemoved']} eligible units would leave allocation.",
+        f"{summary['reassignedCount']} orders would move to other eligible lots; {summary['blockedCount']} order would become blocked.",
+        f"The lot expires {lot['expirationDate']}; a quality hold would be a decision, not a stock write. No confirmed defect is recorded.",
     ]
     if blocked:
-        why.append(f"Rank {blocked['rank']} ({blocked['customerName']}) is the order that loses coverage.")
+        why.append(f"Rank {blocked['rank']} ({blocked['customerName']}) is the order that would lose coverage if a hold is confirmed.")
     return {
         "id": "gingerbread-hold",
         "priority": "next",
         "eyebrow": "Next",
-        "title": "Hold the gingerbread lot?",
-        "subtitle": f"{lot['quantity']} units · {summary['reassignedCount']} orders reassign · {summary['blockedCount']} blocked",
-        "recommendation": "Hold the lot and execute the reassignment.",
+        "title": "Inspect the gingerbread lot",
+        "subtitle": (
+            f"{lot['quantity']} units · if held: {summary['reassignedCount']} orders would reassign · "
+            f"{summary['blockedCount']} would be blocked"
+        ),
+        "recommendation": "Complete the quality inspection; prepare a conditional hold plan.",
         "recommendationDetail": (
-            f"Quality risk outweighs one ready order. The engine moves {summary['reassignedCount']} orders to other lots; "
-            f"rank {blocked['rank']} ({blocked['customerName']}) needs a customer-service follow-up."
+            f"No quality defect is confirmed. Outdoor humidity is an advisory trigger only. "
+            f"If inspection decides to hold, the read-only simulation would move {summary['reassignedCount']} orders "
+            f"to other eligible lots and leave rank {blocked['rank']} ({blocked['customerName']}) without coverage; "
+            f"prepare the customer-service follow-up. No hold is executed."
             if blocked else
-            f"Quality risk outweighs the ready-order impact; {summary['reassignedCount']} orders can be reassigned."
+            f"No quality defect is confirmed. Outdoor humidity is an advisory trigger only. "
+            f"If inspection decides to hold, the read-only simulation would reassign {summary['reassignedCount']} orders. "
+            f"No hold is executed."
         ),
         "impact": [
             {"label": "Ready before", "value": summary["baselineReady"]},
@@ -473,8 +507,8 @@ def _artifact_catalog(receipt, line, shortfall_units):
         },
         {
             "kind": "hold-notice",
-            "title": "Lot hold notice",
-            "description": "Quality and floor instruction with the reassignment scope.",
+            "title": "Conditional hold notice",
+            "description": "Inspection checklist and prepared hold/reassignment plan; not executed.",
         },
         {
             "kind": "customer-impact",
@@ -644,7 +678,7 @@ def build_artifact(api, kind, params=None, pick_day=None, weather_mode="demo"):
             ]}]},
             {"heading": "What I need back", "blocks": [{"type": "ul", "items": [
                 f"Procurement: confirm {_possessive(line['supplierName'])} delivery time for PO {line.get('purchaseOrderId') or line['shipmentId']}.",
-                "Quality: approve or reject the gingerbread hold by 08:30.",
+                "Quality: complete the gingerbread lot inspection by 08:30; if a defect is confirmed, use the prepared conditional hold and reassignment plan.",
                 f"Customer service: follow up on {hold_blocked['label'] if hold_blocked else 'the order that loses coverage'} if the hold proceeds.",
             ]}]},
             {"heading": "Boundary", "blocks": [{"type": "note", "text": (
@@ -730,26 +764,27 @@ def build_artifact(api, kind, params=None, pick_day=None, weather_mode="demo"):
         lot = hold["lot"]
         blocked = hold["evidence"][1] if len(hold["evidence"]) > 1 else None
         sections = [
-            {"heading": "Instruction", "blocks": [{"type": "p", "text": (
-                f"Place a quality hold on {lot['quantity']} units of {lot['itemName']} "
-                f"(lot {lot['lotId']}, expires {lot['expirationDate']}). Do not pick from this lot until quality releases it."
+            {"heading": "Conditional instruction", "blocks": [{"type": "p", "text": (
+                f"Inspect the lot first. If a quality defect is confirmed, place a quality hold on "
+                f"{lot['quantity']} units of {lot['itemName']} (lot {lot['lotId']}, expires {lot['expirationDate']}). "
+                f"Do not pick from this lot until quality releases it. This draft does not execute a hold."
             )}]},
-            {"heading": "Impact", "blocks": [{"type": "ul", "items": [
-                f"Ready orders: {hold['impact'][0]['value']} before, {hold['impact'][1]['value']} after.",
-                f"{hold['impact'][2]['value']} orders reassign to other eligible lots.",
-                f"{hold['impact'][3]['value']} order becomes blocked: {blocked['label'] if blocked else 'see the workbench'}.",
+            {"heading": "Impact if held", "blocks": [{"type": "ul", "items": [
+                f"Ready orders would move from {hold['impact'][0]['value']} to {hold['impact'][1]['value']}.",
+                f"{hold['impact'][2]['value']} orders would reassign to other eligible lots.",
+                f"{hold['impact'][3]['value']} order would become blocked: {blocked['label'] if blocked else 'see the workbench'}.",
             ]}]},
             {"heading": "What to do", "blocks": [{"type": "ol", "items": [
-                "Hold the physical lot and mark it unavailable to picking.",
-                "Let the allocation engine reassign the affected orders to the next eligible FEFO lots.",
-                "Notify customer service about the one order that loses coverage.",
+                "Complete the physical quality inspection and record the result.",
+                "Only if a defect is confirmed, hold the physical lot and mark it unavailable to picking.",
+                "Use the read-only reassignment plan for affected orders; notify customer service about the order that would lose coverage.",
             ]}]},
             {"heading": "Boundary", "blocks": [{"type": "note", "text": (
-                "Read-only simulation over the pinned December 11 snapshot. Native SCO stock is unchanged; "
-                "this is a draft notice, not a posted hold."
+                "Prepared from the pinned December 11 snapshot. Prepared draft only. No confirmed lot defect is recorded; "
+                "outdoor humidity is advisory. Native SCO stock is unchanged and no hold has been executed."
             )}]},
         ]
-        return _artifact(kind, "Gingerbread lot hold notice",
+        return _artifact(kind, "Conditional gingerbread lot hold notice (draft)",
                          f"holiday-rush-hold-{pick}.md", sections, hold["evidence"], context,
                          today["scenario"], params)
 
@@ -889,15 +924,13 @@ def partner_ask(api, question, pick_day=None, weather_mode="demo", session_id=No
     context_line = focus_info["contextLine"] if focus_info else None
     today = build_today(api, pick, mode)
     line = today["decisions"][0]["line"]
-    rate = next(
-        (row["otdRate"] for row in today["decisions"][0]["options"] if row["shipmentLineId"] == line["shipmentLineId"]),
-        0.0,
-    )
+    candy = today["decisions"][0]
     prepared_line = (
-        f"Prepared partner context: all candidate lines unlock the same "
-        f"{today['situation']['blocked']} blocked orders; the partner recommends "
-        f"{line['supplierName']} {line['quantity']} because it has the highest supplier OTD "
-        f"({rate}%). Treat this as prepared context, not as a tool result."
+        f"Prepared partner context: all {len(candy['options'])} lines unlock {today['situation']['blocked']}. "
+        f"Recommended: {line['supplierName']} {line['quantity']} (ETA {(line.get('eta') or '')[:10]}), the only "
+        f"past-ETA {line['supplierName']} line; its other lines are future-dated. Rule: past-ETA first, then "
+        f"unlockable orders, highest supplier OTD, ETA, rank, quantity. OTD is the first differentiator; "
+        f"quantity is only the final tie-break. Treat this as prepared context, not as a tool result."
     )
     context_line = (context_line + " " + prepared_line) if context_line else prepared_line
     return service.ask(

@@ -78,6 +78,7 @@ export function createAskDrawer({
     open: false,
     status: null,
     statusError: null,
+    statusLoading: false,
     thread: [],
     sessionId: '',
     asking: false,
@@ -173,25 +174,35 @@ export function createAskDrawer({
   }
 
   function renderMode() {
+    const checking = state.statusLoading && !state.status && !state.statusError;
     const mode = state.status?.mode || 'disabled';
-    const label = mode === 'live'
-      ? `Live AI · ${state.status?.model || 'model'}`
-      : state.statusError
-        ? 'Status unavailable'
-        : 'No live AI';
-    els.mode.className = `ask-mode ${mode === 'live' ? 'is-live' : 'is-offline'}`;
+    const liveMode = mode === 'live';
+    const label = checking
+      ? 'Checking AI status…'
+      : liveMode
+        ? `Live AI · ${state.status?.model || 'model'}`
+        : state.statusError
+          ? 'Status unavailable'
+          : 'No live AI';
+    els.mode.className = `ask-mode ${liveMode ? 'is-live' : 'is-offline'}`;
     els.mode.textContent = label;
     els.note.hidden = false;
-    els.note.textContent = mode === 'live'
-      ? 'Live model. The deterministic engine computes the numbers; the partner only plans, calls read-only tools and explains.'
-      : 'Live AI is not configured in this preview. The deterministic queries below call the same read-only engine and show raw results; they are not model answers.';
-    els.note.classList.toggle('is-live', mode === 'live');
-    els.input.disabled = mode !== 'live';
-    els.input.placeholder = mode === 'live'
+    els.note.textContent = checking
+      ? 'Checking the server-side model configuration. The deterministic engine remains available below.'
+      : liveMode
+        ? 'Live model. The deterministic engine computes the numbers; the partner only plans, calls read-only tools and explains.'
+        : state.statusError
+          ? 'AI status could not be checked. The deterministic queries below still call the read-only engine.'
+          : 'Live AI is not configured in this preview. The deterministic queries below call the same read-only engine and show raw results; they are not model answers.';
+    els.note.classList.toggle('is-live', liveMode);
+    els.input.disabled = checking || !liveMode;
+    els.input.placeholder = liveMode
       ? 'Ask about this order, shipment, lot or policy…'
-      : 'Free-form AI is unavailable without a server-side model key';
-    els.send.disabled = mode !== 'live' || state.asking;
-    els.send.hidden = mode !== 'live';
+      : checking
+        ? 'Checking model availability…'
+        : 'Free-form AI is unavailable without a server-side model key';
+    els.send.disabled = checking || !liveMode || state.asking;
+    els.send.hidden = checking || !liveMode;
     els.queries.hidden = false;
   }
 
@@ -464,14 +475,20 @@ export function createAskDrawer({
   }
 
   async function ensureStatus() {
-    if (state.status || state.statusError) return;
+    if (state.status || state.statusError || state.statusLoading) return;
+    state.statusLoading = true;
+    renderMode();
     try {
       state.status = await fetchAgentStatus();
     } catch (error) {
       state.statusError = error;
     }
+    state.statusLoading = false;
     renderMode();
     renderThread();
+    if (state.open && live() && (document.activeElement === els.close || document.activeElement === document.body)) {
+      els.input.focus();
+    }
   }
 
   function open({ focus = null, trigger = null } = {}) {
@@ -573,6 +590,8 @@ export function createAskDrawer({
       }
     }
   });
+
+  ensureStatus();
 
   return {
     open,

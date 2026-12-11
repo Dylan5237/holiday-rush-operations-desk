@@ -142,6 +142,18 @@ def _order_stub(row):
     }
 
 
+def _dedupe_evidence(items):
+    seen = set()
+    result = []
+    for item in items:
+        key = (item.get("type"), item.get("id"))
+        if key in seen:
+            continue
+        seen.add(key)
+        result.append(item)
+    return result
+
+
 def _evidence(kind, identifier, label):
     return {"type": kind, "id": identifier, "label": label}
 
@@ -327,23 +339,38 @@ class DeskTools:
         return {
             "ok": True, "context": result["context"], "readOnly": True, "lot": result["lot"],
             "summary": summary,
-            "blockedOrders": [_order_stub(row) for row in result["blockedOrders"][:8]],
-            "reassignedOrders": [
-                {**_order_stub(row), "baselineLots": row["baselineLots"], "simulatedLots": row["simulatedLots"]}
-                for row in result["reassignedOrders"][:8]
-            ],
-            "newlyReadyOrders": [_order_stub(row) for row in result["newlyReadyOrders"][:8]],
+            "blockedCount": summary["blockedCount"],
+            "reassignedCount": summary["reassignedCount"],
+            "newlyReadyCount": summary["newlyReadyCount"],
+            "readyDelta": summary["netChange"],
+            "readyDrop": abs(summary["netChange"]),
+            "sample": {
+                "note": "Sample rows are capped at 8 for readability; use the count fields for totals.",
+                "blockedOrders": [_order_stub(row) for row in result["blockedOrders"][:8]],
+                "reassignedOrders": [
+                    {**_order_stub(row), "baselineLots": row["baselineLots"], "simulatedLots": row["simulatedLots"]}
+                    for row in result["reassignedOrders"][:8]
+                ],
+                "newlyReadyOrders": [_order_stub(row) for row in result["newlyReadyOrders"][:8]],
+            },
             "_summary": (
-                f"Hold {result['lot']['quantity']} of {result['lot']['itemName']}: ready "
-                f"{summary['baselineReady']} -> {summary['simulatedReady']}; blocked "
-                f"{summary['blockedCount']}, reassigned {summary['reassignedCount']}, newly ready "
-                f"{summary['newlyReadyCount']}; native stock unchanged."
+                f"Hold {result['lot']['quantity']} units of {result['lot']['itemName']}: ready "
+                f"{summary['baselineReady']} -> {summary['simulatedReady']}; blockedCount "
+                f"{summary['blockedCount']} orders, reassignedCount {summary['reassignedCount']} orders, "
+                f"newlyReadyCount {summary['newlyReadyCount']} orders; readyDelta {summary['netChange']} "
+                f"({abs(summary['netChange'])} ready order lost); native stock unchanged. "
+                "Sample rows are capped at 8; use the count fields for totals."
             ),
-            "evidence": [
+            "evidence": _dedupe_evidence([
                 _evidence("lot", lotId, result["lot"]["itemName"]),
                 *[_evidence("order", row["orderId"], f"Blocked rank {row['rank']}")
                    for row in result["blockedOrders"][:3]],
-            ],
+                *[
+                    _evidence("lot", lot["lotId"], f"Replacement lot {lot['lotId'][:8]} for a reassigned order")
+                    for row in result["reassignedOrders"][:8]
+                    for lot in row["simulatedLots"]
+                ],
+            ]),
         }
 
     def tool_get_fefo(self, itemId, pickDay=None):
@@ -489,7 +516,51 @@ class DeskTools:
                 "minimumQualifiedQty": simulation["target"]["minimumQualifiedQty"],
                 "targetReady": simulation["target"]["ready"],
             })
-        priorities.sort(key=lambda row: (-row["unlockableOrders"], row["earliestRank"], row["eta"] or "9999"))
+        report = self.api.suppliers.report("committed")
+        rates = {}
+        for supplier_row in report["suppliers"]:
+            delivered = int(supplier_row.get("onTime") or 0) + int(supplier_row.get("late") or 0)
+            rates[supplier_row["supplierId"]] = (
+                round(100 * int(supplier_row.get("onTime") or 0) / delivered, 1) if delivered else 0.0
+            )
+        for row in priorities:
+            row["otdRate"] = rates.get(row["supplierId"], 0.0)
+        priorities.sort(key=lambda row: (
+            0 if row["etaPastSnapshot"] else 1,
+            -row["unlockableOrders"],
+            -row["otdRate"],
+            row["eta"] or "9999",
+            row["earliestRank"],
+            -row["quantity"],
+        ))
+        recommended_line_id = priorities[0]["shipmentLineId"] if priorities else ""
+        past_count = sum(1 for row in priorities if row["etaPastSnapshot"])
+        if priorities:
+            recommended = priorities[0]
+            past_lines = [row for row in priorities if row["etaPastSnapshot"]]
+            same_unlock = bool(past_lines) and all(
+                row["unlockableOrders"] == recommended["unlockableOrders"] for row in past_lines
+            )
+            if same_unlock:
+                deciding = (
+                    f"All {len(past_lines)} past-ETA lines share {recommended['unlockableOrders']} unlockable orders, "
+                    f"so supplier OTD is the first differentiator: {recommended['supplierName']} at "
+                    f"{recommended['otdRate']}% leads the past-ETA pool. Its {recommended['quantity']}-unit line is its "
+                    f"only past-ETA line; quantity is the final tie-break, not the deciding factor."
+                )
+            else:
+                deciding = (
+                    f"The recommended line has {recommended['unlockableOrders']} unlockable orders, ahead of the other "
+                    f"past-ETA lines; supplier OTD, ETA, order rank and quantity are the remaining tie-breakers."
+                )
+            recommendation_basis = (
+                f"The deterministic rule prefers lines already past ETA, then unlockable orders, supplier OTD, "
+                f"ETA, order rank and quantity. {past_count} of {len(priorities)} lines are past ETA. {deciding}"
+            )
+        else:
+            recommendation_basis = "No in-transit line maps to a blocked order."
+        for row in priorities:
+            row["recommended"] = row["shipmentLineId"] == recommended_line_id
         suppliers = {}
         for row in priorities:
             supplier = suppliers.setdefault(row["supplierId"], {
@@ -519,7 +590,17 @@ class DeskTools:
             ready, _ = d.allocate(stock)
             supplier["jointUnlockableOrders"] = len(ready - d.baseline)
             supplier["jointDisplacedOrders"] = len(d.baseline - ready)
-        supplier_rows = sorted(suppliers.values(), key=lambda row: (-row["unlockableOrders"], row["earliestRank"]))
+        for supplier in suppliers.values():
+            supplier["otdRate"] = rates.get(supplier["supplierId"], 0.0)
+            supplier["recommended"] = supplier["supplierId"] == (
+                priorities[0]["supplierId"] if priorities else ""
+            )
+        supplier_rows = sorted(suppliers.values(), key=lambda row: (
+            not row["recommended"],
+            -row["unlockableOrders"],
+            -row["otdRate"],
+            row["earliestRank"],
+        ))
         assumptions = [
             "Read-only simulation. The inbound line is assumed receivable on the pick day; "
             "its shelf life is assumed to clear the 21-day cutoff (pick day + 31 days).",
@@ -532,10 +613,15 @@ class DeskTools:
             "ready": len(d.baseline), "blocked": len(d.ids) - len(d.baseline),
             "totalQuantity": total_quantity,
             "counting": "Supplier rows use order-ID unions; line counts are not additive. jointUnlockableOrders is a separate joint-arrival simulation.",
+            "recommendedLineId": recommended_line_id,
+            "recommendationBasis": recommendation_basis,
             "priorities": priorities[:max(1, min(int(limit), 10))],
             "suppliers": supplier_rows[:5], "assumptions": assumptions,
             "_summary": (
-                "Chase priorities: "
+                f"Partner recommendation: {priorities[0]['supplierName']} line "
+                f"{recommended_line_id[:8]} ({priorities[0]['quantity']} units, ETA "
+                f"{(priorities[0].get('eta') or '')[:10]}). {recommendation_basis} "
+                "Chase rows: "
                 + "; ".join(
                     f"{row['supplierName']} line {row['shipmentLineId'][:8]} unlocks "
                     f"{row['unlockableOrders']} orders, earliest rank {row['earliestRank']}"

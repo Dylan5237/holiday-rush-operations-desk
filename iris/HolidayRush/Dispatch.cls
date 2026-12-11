@@ -24,6 +24,9 @@ XData UrlMap
   <Route Url="/agent/status" Method="GET" Call="AgentStatus"/>
   <Route Url="/agent/brief" Method="POST" Call="AgentBrief"/>
   <Route Url="/agent/ask" Method="POST" Call="AgentAsk"/>
+  <Route Url="/partner/today" Method="GET" Call="PartnerToday"/>
+  <Route Url="/partner/artifact" Method="POST" Call="PartnerArtifact"/>
+  <Route Url="/partner/ask" Method="POST" Call="PartnerAsk"/>
 </Routes>
 }
 
@@ -100,6 +103,21 @@ ClassMethod AgentBrief() As %Status
 ClassMethod AgentAsk() As %Status
 {
     Return ..RenderAgent("/agent/ask")
+}
+
+ClassMethod PartnerToday() As %Status
+{
+    Return ..Render("/partner/today")
+}
+
+ClassMethod PartnerArtifact() As %Status
+{
+    Return ..RenderAgent("/partner/artifact")
+}
+
+ClassMethod PartnerAsk() As %Status
+{
+    Return ..RenderAgent("/partner/ask")
 }
 
 ClassMethod RenderAgent(route As %String) As %Status [ Private ]

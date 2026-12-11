@@ -993,6 +993,10 @@ async function init() {
   loadHealth();
   loadWeatherSignal();
   loadView(initial.view, routeParamsObject(initial.params));
+  const bootSplash = document.getElementById('boot-splash');
+  if (bootSplash) bootSplash.remove();
+  const mainWorkspace = document.getElementById('main-workspace');
+  if (mainWorkspace) mainWorkspace.removeAttribute('aria-busy');
 }
 
 init();

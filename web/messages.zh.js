@@ -939,6 +939,58 @@ Pick {0} · Snapshot {1} · {2}	拣货 {0} · 快照 {1} · {2}
 {0} of {1} due	{0} / {1} 到期
 {0} eligible vs {1} demand	可用 {0} 件 vs 需求 {1} 件
 {0} · {1} ready · {2} blocked	{0} · 可配齐 {1} 单 · 受阻 {2} 单
+Inspect the gingerbread lot	检查姜饼批次
+{0} units · if held: {1} orders would reassign · {2} would be blocked	{0} 件 · 若冻结：{1} 张订单将改分配 · {2} 张将受阻
+Complete the quality inspection; prepare a conditional hold plan.	完成质量检查；准备条件性冻结方案。
+No quality defect is confirmed. Outdoor humidity is an advisory trigger only. If inspection decides to hold, the read-only simulation would move {0} orders to other eligible lots and leave rank {1} ({2}) without coverage; prepare the customer-service follow-up. No hold is executed.	当前没有已确认的质量缺陷。室外湿度只是提示性触发条件。如果检查决定冻结，只读模拟会把 {0} 张订单转到其他合格批次，并使顺位 {1}（{2}）失去覆盖；请准备客服跟进。不会执行任何冻结。
+No quality defect is confirmed. Outdoor humidity is an advisory trigger only. If inspection decides to hold, the read-only simulation would reassign {0} orders. No hold is executed.	当前没有已确认的质量缺陷。室外湿度只是提示性触发条件。如果检查决定冻结，只读模拟会改分配 {0} 张订单。不会执行任何冻结。
+If inspection holds {0} units of {1}, {2} eligible units would leave allocation.	如果检查冻结 {1} 的 {0} 件，将有 {2} 件可用库存离开分配。
+{0} orders would move to other eligible lots; {1} order would become blocked.	{0} 张订单将转到其他合格批次；{1} 张订单将变为受阻。
+The lot expires {0}; a quality hold would be a decision, not a stock write. No confirmed defect is recorded.	批次到期日为 {0}；质量冻结是业务决定，不是库存写入。当前没有已确认的质量缺陷。
+Rank {0} ({1}) is the order that would lose coverage if a hold is confirmed.	若确认冻结，顺位 {0}（{1}）是失去覆盖的订单。
+Prepare hold plan	准备冻结方案
+Hold plan	冻结方案
+Morning brief, chase draft, conditional hold plan and customer list are generated from this snapshot.	早会简报、催货草稿、条件性冻结方案与客户清单由当前快照生成。
+Outdoor humidity is an advisory trigger only. No confirmed lot defect is recorded; no hold is executed. The simulation below is a prepared read-only contingency.	室外湿度只是提示性触发条件。当前没有已确认的批次缺陷，也不会执行冻结。下方模拟是预先准备的只读应对方案。
+Conditional hold simulation	条件性冻结模拟
+Read-only · native SCO stock unchanged · not executed	只读 · 原生 SCO 库存不变 · 未执行
+Conditional hold · read-only simulation	条件性冻结 · 只读模拟
+No hold is executed. Proceed only if the physical quality inspection confirms an issue; the reassignment and customer-impact material below are prepared, not posted.	不会执行冻结。只有现场质量检查确认问题后才继续；下方的改分配与客户影响材料只是准备稿，未提交。
+Hold plan facts	冻结方案事实
+Quality: complete the gingerbread lot inspection by 08:30; if a defect is confirmed, use the prepared conditional hold and reassignment plan.	质量：08:30 前完成姜饼批次检查；如确认缺陷，使用已准备的条件性冻结与改分配方案。
+Conditional hold notice	条件性冻结通知
+Inspection checklist and prepared hold/reassignment plan; not executed.	检查清单与预先准备的冻结/改分配方案；未执行。
+Conditional gingerbread lot hold notice (draft)	条件性姜饼批次冻结通知（草稿）
+{0} of {1} lines are past ETA; the {2}-unit line is the only past-ETA line from {3}. Other {3} lines share its OTD but are future-dated.	{1} 条供应线中有 {0} 条已过预计到货日；{2} 件的这条线是 {3} 唯一已过 ETA 的线。{3} 的其他供应线准时率相同，但预计到货更晚。
+The engine prefers lines already past ETA, then supplier OTD, ETA, order rank and quantity. {0} at {1}% OTD leads the past-ETA pool; its {2}-unit line is its only past-ETA line. The other {0} lines ({3}) share the same OTD but are future-dated, so they sit outside the first pool.	引擎优先考虑已过预计到货日的供应线，再依次比较供应商准时率、预计到货、订单顺位和数量。{0} 以 {1}% 准时率领跑该池；{2} 件的这条线是它唯一已过 ETA 的线。{0} 的其他供应线（{3}）准时率相同但预计到货更晚，因此不在首选池内。
+The {0}-unit line (ETA {1}) is the only {2} line already past the snapshot ETA; its other lines are future-dated. All {3} unlock the same {4} blocked orders, so the engine takes the past-ETA pool first and {2} leads it with {5}% OTD. Ask for the full line, or at least {6} units today.	{0} 件的这条线（ETA {1}）是 {2} 唯一已过快照 ETA 的线，其他线预计到货更晚。全部 {3} 条线都解锁同样的 {4} 张受阻订单，因此引擎先取已过 ETA 的池，{2} 以 {5}% 准时率在该池中领先。可要求整条线，或今天至少 {6} 件。
+Loading the operations workspace…	正在加载运营工作台…
+Preparing the pinned ERP snapshot and prioritizing today's orders. Read-only · no business data is changed.	正在准备固定的 ERP 快照并排序今日订单。只读 · 不修改任何业务数据。
+Reload	重新加载
+JavaScript is required to load the workspace.	加载工作台需要启用 JavaScript。
+Prepared contingency only · read-only simulation · no hold executed.	仅为预先准备的应对方案 · 只读模拟 · 不执行冻结。
+{0} of {1} lines are past ETA; the {2}-unit line is the only past-ETA line from {3}. Other {3} lines share its OTD but are future-dated. This recommendation stays fixed when you sort the comparison.	{1} 条供应线中有 {0} 条已过预计到货日；{2} 件的这条线是 {3} 唯一已过 ETA 的线。{3} 的其他供应线准时率相同，但预计到货更晚。排序只改变对照顺序，不改变推荐。
+ETA {0} · {1}% OTD · only past-ETA line · unlocks all {2} blocked orders	预计到货 {0} · 准时率 {1}% · 唯一已过 ETA 的线 · 解锁全部 {2} 张受阻订单
+Standup brief	早会简报
+Supplier chase message	供应商催货消息
+Customer-impact list	客户影响清单
+Policy memo	策略备忘
+Three sentences for the floor huddle, with the decisions you need back.	用于班前会的三句话，列出需要拍板的决定。
+Draft to {0} with the PO, quantity, ETA and the {1}-unit ask.	致 {0} 的草稿，包含采购单、数量、预计到货与 {1} 件的询问。
+The blocked orders, ranked by promise date, for customer service.	按承诺日期排序的受阻订单，供客服使用。
+Promise-date versus count-first plans, with entered and displaced orders.	承诺日期与小单优先方案的对比，含进入与挤出订单。
+Ready	可配齐
+Reassigned	改分配
+Blocked	受阻
+Native stock	原生库存
+Unchanged	未改变
+orders move lots	订单改批次
+order loses coverage	订单失去覆盖
+read-only	只读
+read-only simulation	只读模拟
+if held	若冻结
+simulated	模拟结果
+No order loses coverage under this hold.	此冻结下没有订单失去覆盖。
 `;
 
 export const chineseMessages = rows.trim().split('\n').filter(Boolean).map((row) => row.split('\t'));

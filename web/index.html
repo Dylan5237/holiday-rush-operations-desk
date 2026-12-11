@@ -169,7 +169,35 @@
 
       <div id="global-context-banner" class="context-alert" hidden role="status"></div>
 
-      <main id="main-workspace" class="workspace" tabindex="-1">
+      <main id="main-workspace" class="workspace" tabindex="-1" aria-busy="true">
+        <div id="boot-splash" class="boot-splash" role="status" aria-live="polite">
+          <div class="boot-splash-head">
+            <span class="boot-splash-spinner" aria-hidden="true"></span>
+            <div class="boot-splash-copy">
+              <strong>Loading the operations workspace…</strong>
+              <span>Preparing the pinned ERP snapshot and prioritizing today's orders. Read-only · no business data is changed.</span>
+            </div>
+            <a class="boot-splash-reload" href="">Reload</a>
+          </div>
+          <div class="boot-splash-body" aria-hidden="true">
+            <div class="boot-splash-queue">
+              <span class="boot-skeleton is-short"></span>
+              <span class="boot-skeleton"></span>
+              <span class="boot-skeleton"></span>
+              <span class="boot-skeleton is-short"></span>
+            </div>
+            <div class="boot-splash-main">
+              <span class="boot-skeleton is-title"></span>
+              <span class="boot-skeleton"></span>
+              <span class="boot-skeleton"></span>
+              <span class="boot-skeleton is-short"></span>
+              <div class="boot-splash-row">
+                <span class="boot-skeleton"></span><span class="boot-skeleton"></span><span class="boot-skeleton"></span><span class="boot-skeleton"></span>
+              </div>
+            </div>
+          </div>
+          <noscript><p class="boot-splash-noscript">JavaScript is required to load the workspace.</p></noscript>
+        </div>
         <section id="panel-brief" class="view-panel" data-view-panel="brief" aria-label="Today decision workspace"></section>
         <section id="panel-dispatch" class="view-panel" data-view-panel="dispatch" aria-label="Monday Dispatch" hidden></section>
         <section id="panel-fefo" class="view-panel" data-view-panel="fefo" aria-label="FEFO Lot Picker" hidden></section>

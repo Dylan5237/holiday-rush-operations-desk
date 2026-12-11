@@ -73,12 +73,12 @@ function artifactKind(decision) {
 
 function primaryLabel(decision) {
   if (decision.id === 'candy-canes') return 'Prepare chase draft';
-  if (decision.id === 'gingerbread-hold') return 'Prepare hold notice';
+  if (decision.id === 'gingerbread-hold') return 'Prepare hold plan';
   return 'Prepare policy memo';
 }
 
 function draftTabLabel(decision) {
-  if (decision.id === 'gingerbread-hold') return 'Hold notice';
+  if (decision.id === 'gingerbread-hold') return 'Hold plan';
   if (decision.id === 'policy') return 'Policy memo';
   return 'Chase draft';
 }
@@ -398,7 +398,7 @@ export function createTodayView({
         <div><strong>Standup kit</strong><span>08:00 floor huddle</span></div>
         ${artifact ? '<span class="today-standup-ready">Prepared</span>' : ''}
       </div>
-      <p>Morning brief, chase draft, hold notice and customer list are generated from this snapshot.</p>
+      <p>Morning brief, chase draft, conditional hold plan and customer list are generated from this snapshot.</p>
       ${error ? `<div class="today-standup-error">${escapeHtml(error.message || 'The brief could not be prepared.')}</div>` : ''}
       <div class="today-standup-actions">
         <button type="button" class="btn btn-secondary btn-sm" data-action="standup-copy" ${loading ? 'disabled' : ''}>${loading ? 'Preparing…' : 'Copy standup brief'}</button>
@@ -554,8 +554,8 @@ export function createTodayView({
           <div class="today-rec-copy">
             <span class="today-rec-label">Recommended line</span>
             <strong>${escapeHtml(recommended?.supplierName || '—')} · ${formatInt(recommended?.quantity ?? 0)} units</strong>
-            <span>ETA ${escapeHtml((recommended?.eta || '').slice(0, 10) || '—')} · ${formatRate(rate)}% OTD · unlocks all ${formatInt(data.situation.blocked)} blocked orders</span>
-            <span class="today-rec-basis">All ${formatInt((decision.options || []).length)} lines unlock the same ${formatInt(data.situation.blocked)} orders; ETA and supplier OTD break the tie. This recommendation stays fixed when you sort the comparison.</span>
+            <span>ETA ${escapeHtml((recommended?.eta || '').slice(0, 10) || '—')} · ${formatRate(rate)}% OTD · only past-ETA line · unlocks all ${formatInt(data.situation.blocked)} blocked orders</span>
+            <span class="today-rec-basis">${escapeHtml(decision.lineBasisShort || `All ${formatInt((decision.options || []).length)} lines unlock the same ${formatInt(data.situation.blocked)} orders; the deterministic rule prefers past-ETA lines, then supplier OTD, ETA, order rank and quantity.`)} This recommendation stays fixed when you sort the comparison.</span>
             ${usingOther ? `<span class="today-rec-selected">Draft and simulation now use ${escapeHtml(line.supplierName)} ${formatInt(line.quantity)} units. <button type="button" class="today-link" data-action="reset-line">Use recommended</button></span>` : ''}
           </div>
           <button type="button" class="today-link" data-action="compare-lines">Compare candidates →</button>
@@ -569,7 +569,7 @@ export function createTodayView({
             <span class="today-rec-label">Recommendation</span>
             <strong>${escapeHtml(decision.recommendation || '')}</strong>
             <span>${escapeHtml(decision.recommendationDetail || '')}</span>
-            <span class="today-rec-basis">Outdoor humidity is an advisory trigger. The hold below is a read-only simulation; no confirmed lot defect is recorded in this snapshot.</span>
+            <span class="today-rec-basis">Prepared contingency only · read-only simulation · no hold executed.</span>
           </div>
         </div>
       `;
@@ -738,8 +738,8 @@ export function createTodayView({
 
       <div class="today-block today-hold">
         <div class="today-block-head">
-          <h3>Read-only lot hold</h3>
-          <span>In-memory simulation · native SCO stock unchanged</span>
+          <h3>Conditional hold simulation</h3>
+          <span>Read-only · native SCO stock unchanged · not executed</span>
         </div>
         <div class="today-hold-facts">
           <div><span>Lot</span><strong class="mono">${escapeHtml(lot.lotId || '—')}</strong></div>
@@ -757,9 +757,10 @@ export function createTodayView({
         ${state.holdError ? renderErrorBanner({ title: 'The lot hold simulation could not be calculated', error: state.holdError, retryAction: 'today-hold-retry' }) : ''}
         <div class="today-boundary-row">
           <span class="today-boundary is-advisory">Outdoor signal · advisory trigger</span>
-          <span class="today-boundary is-sim">Hold · read-only simulation</span>
+          <span class="today-boundary is-sim">Conditional hold · read-only simulation</span>
           <span class="today-boundary is-confirmed">Confirmed lot defect · none recorded</span>
         </div>
+        <p class="today-note">No hold is executed. Proceed only if the physical quality inspection confirms an issue; the reassignment and customer-impact material below are prepared, not posted.</p>
         ${hold ? `
           <div class="today-hold-result">
             ${blocked.length ? `
@@ -929,7 +930,7 @@ export function createTodayView({
                     : '<strong>Latest what-if</strong><span>Run the receipt what-if in Decision to link a simulation result to this draft.</span>'}
                 </div>
                 <p class="today-note">Regenerating replaces the current draft text. Manual edits are never overwritten silently.</p>`
-              : `<h3>${decision.id === 'gingerbread-hold' ? 'Hold notice facts' : 'Policy memo facts'}</h3>
+              : `<h3>${decision.id === 'gingerbread-hold' ? 'Hold plan facts' : 'Policy memo facts'}</h3>
                 <p class="today-note">${escapeHtml(decision.recommendation || '')}</p>`
           }
           <div class="today-side-facts">
@@ -1188,7 +1189,7 @@ export function createTodayView({
     if (decision.id === 'gingerbread-hold') {
       if (state.holdSim) {
         scenarioBits.push(
-          `Current read-only hold simulation for ${decision.lot?.itemId || 'the lot'}: `
+          `No confirmed quality defect; outdoor humidity is advisory only; the hold is a conditional read-only plan and has not been executed. Current simulation for ${decision.lot?.itemId || 'the lot'}: `
           + `ready ${formatInt(state.holdSim.summary.baselineReady)} to ${formatInt(state.holdSim.summary.simulatedReady)}, `
           + `${formatInt(state.holdSim.summary.reassignedCount)} reassigned and ${formatInt(state.holdSim.summary.blockedCount)} blocked.`,
         );

@@ -13,7 +13,7 @@ const CATEGORY = {
 const FALLBACK_MATERIALS = [
   { kind: 'standup-brief', title: 'Standup brief', description: 'Three sentences for the floor huddle, with the decisions you need back.' },
   { kind: 'chase-message', title: 'Supplier chase message', description: 'Draft to the selected supplier with the PO, quantity, ETA and the ask.' },
-  { kind: 'hold-notice', title: 'Lot hold notice', description: 'Quality and floor instruction with the reassignment scope.' },
+  { kind: 'hold-notice', title: 'Conditional hold notice', description: 'Inspection checklist and prepared hold/reassignment plan; not executed.' },
   { kind: 'customer-impact', title: 'Customer-impact list', description: 'The blocked orders, ranked by promise date, for customer service.' },
   { kind: 'policy-memo', title: 'Policy memo', description: 'Promise-date versus count-first plans, with entered and displaced orders.' },
 ];

@@ -93,7 +93,7 @@ TOOL_SCHEMAS = [
     _schema("compare_plans", "Compare promise-date, smaller-orders-first and precomputed maximum-count plans on equal stock. Reports entered, displaced and overdue promises lost.", {
         "pickDay": {"type": "string"}, "receiptQty": {"type": "integer", "minimum": 0, "maximum": 200},
     }),
-    _schema("rank_chase_priorities", "Rank in-transit shipment lines by how many blocked orders they can unlock and the earliest blocked rank. Read-only assumptions apply.", {
+    _schema("rank_chase_priorities", "Rank in-transit shipment lines with the partner rule: past-ETA recovery first, then unlockable orders, supplier OTD, ETA, order rank and quantity. Read-only assumptions apply.", {
         "pickDay": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 10},
     }),
     _schema("assess_humidity_impact", "Link a humidity signal to soft-goods lot candidates and the orders that depend on them. Outdoor advisory only.", {
@@ -120,7 +120,7 @@ Rules:
 - For policy comparisons, cite displaced orders as order evidence and the plan as policy evidence; never invent an issue ID for a policy or scenario.
 - Copy record IDs exactly from tool results; never shorten a UUID or invent an alias. If assess_humidity_impact returns issue=none, do not emit an issue evidence record.
 - If assess_humidity_impact returns issue=none, describe the reading as advisory and do not emit an issue evidence record; never use placeholder IDs such as "humidity".
-- For "which supplier first", call rank_chase_priorities. For "what if", call the simulate tools. For "can we improve fulfillment", call compare_plans. For humidity, call assess_humidity_impact.
+- For "which supplier first", call rank_chase_priorities. The deterministic partner recommendation in that tool is authoritative: report the recommended line and its recommendationBasis; do not substitute a different supplier from the raw rows. Do not present quantity as the deciding factor when recommendationBasis identifies supplier OTD or unlockable orders; quantity is only the final tie-break. For "what if", call the simulate tools. For "can we improve fulfillment", call compare_plans. For humidity, call assess_humidity_impact.
 - If a tool errors or data is missing, say so and lower your confidence; do not retry more than once without a changed input.
 - The system message "Current scenario" defines the pick day and humidity basis. Use them. Do not switch humidity modes unless the user explicitly asks.
 - For a follow-up, use the bounded conversation context and re-call tools with the order, shipment line, lot or simulation parameters from earlier turns; never pretend to remember a value that is not in a tool result.
@@ -128,6 +128,7 @@ Rules:
 - Keep the answer concise and business-ready. No markdown fences; return a single JSON object.
 - Output limits: summary at most 120 words; at most 3 actions, 4 metrics, 3 assumptions and 3 caveats; each action detail at most 2 sentences.
 - "Entered" is not "added ready". The net ready change is deltaReady (ready minus the promise-date baseline). Use deltaReady when saying how many ready orders a policy adds; keep entered, displaced and overdue displaced separate.
+- For lot-hold results, use blockedCount, reassignedCount and newlyReadyCount for totals. The sample rows are capped at 8 and must not be counted as totals.
 - If a month/day has no year, resolve it to the next occurrence on or after the pick day and state the resolved date. Never treat a future month/day as a past date; use dateResolution from the tool result when present.
 
 Return exactly this JSON shape:
@@ -488,7 +489,7 @@ METRIC_ALIASES = {
     "overdue": ("overdueDisplaced", "overdueReady"),
     "basket": ("totalBaskets", "remainingBaskets"),
     "minimum": ("minimumQualifiedQty",),
-    "readyDelta": ("deltaReady", "comparisonDeltaReady"),
+    "readyDelta": ("deltaReady", "comparisonDeltaReady", "readyDrop"),
     "unlock": ("unlockableOrders",),
     "affected": ("affectedOrders",),
 }
@@ -583,6 +584,11 @@ def _claims(texts, fields, ranks, current_fields=None):
         ):
             claims.append(_claim("readyDelta", match.group(1), fields, ranks, text))
         for match in re.finditer(r"(?<![A-Za-z0-9])\+\s*(\d[\d,]*\d|\d)\s+(?:more\s+)?ready\b", text, re.I):
+            claims.append(_claim("readyDelta", match.group(1), fields, ranks, text))
+        for match in re.finditer(
+            r"(?:costs?|drops?|falls?|loses?|reduces?)\s+(?:(?:only|just|exactly|about|roughly|nearly|approximately)\s+)?(\d[\d,]*\d|\d)\s+(?:more\s+)?ready\b",
+            text, re.I,
+        ):
             claims.append(_claim("readyDelta", match.group(1), fields, ranks, text))
         for match in re.finditer(
             r"(?<![\w-])(\d[\d,]*\d|\d)\s+(?:of\s+\d[\d,]*\s+)?(?:orders?\s+)?(?:are\s+|is\s+|were\s+)?(ready|blocked)\b",

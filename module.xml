@@ -3,7 +3,7 @@
   <Document name="holiday-rush-sco.ZPM">
     <Module>
       <Name>holiday-rush-sco</Name>
-      <Version>0.4.1</Version>
+      <Version>0.5.0</Version>
       <Description>Holiday Rush REST, AI decision desk, supplier and humidity analytics for the SCO Community Edition SC namespace</Description>
       <Packaging>module</Packaging>
       <SourcesRoot>iris</SourcesRoot>

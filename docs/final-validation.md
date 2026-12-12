@@ -52,4 +52,14 @@ python -m unittest discover -s tests -p test_agent_decisions.py -v
 
 A local comparison used the same twelve turns per model across two live providers. It included contextual follow-ups, a Chinese question and the separate AI brief. One pack leaves Main Street Market blocked. Two packs protect that earlier promise and displace Snowcap Outfitters. Delivery a day after the pick leaves both quantities at 117 ready orders. A confirmed hold redistributes 41 orders across expiry groups of 26 and 15, with no unallocated eligible stock. The humidity review covers 52 eligible lots across 15 items.
 
-The revised 0.5.0 IPM archive was installed in a fresh, isolated SCO instance using the durable data directory. All 30,938 rows matched. An offline check re-executed 37 read-only tool calls and revalidated the 24 saved responses. The stock baseline and decision results matched. Weather polling history depends on the instance. This check used recorded model outputs and made no provider requests. The UI check exercised the answer-card renderer. The earlier browser review and video remain separate evidence. These samples do not establish a general accuracy rate or a public deployment.
+The revised 0.5.0 IPM archive was installed in a fresh, isolated SCO instance using the durable data directory. All 30,938 rows matched. An offline check re-executed 37 read-only tool calls and revalidated the 24 saved responses. The stock baseline and decision results matched. Weather polling history depends on the instance. This check used recorded model outputs and made no provider requests. The UI check exercised the answer-card renderer. The earlier browser review and video remain separate evidence. These offline samples do not establish a general accuracy rate. The separate public check follows.
+
+## Public deployment check
+
+On December 12, 2026, the [public SCO desk](https://43.139.159.100/holiday-rush/) served the 0.5.0 runtime from `2fbf236`. The home page and key browser scripts matched the release. Today returned 140 due, 117 ready, 23 blocked and a 50-pack shortage. The standup brief was read-only.
+
+One separate two-turn DeepSeek session checked a December 14 pick. The first answer gave 118 ready orders for either one or two packs. Moving from one to two put Main Street Market (#92, committed December 11) in the ready set and removed Snowcap Outfitters (#98, committed December 12). The follow-up reused the session and correctly reported 117 at both quantities for a December 15 arrival. It advised against relying on that receipt for the pick.
+
+The follow-up also said Snowcap kept its slot. That sentence was incorrect. The baseline order list shows both #92 and #98 blocked. An arrival after the pick changes neither order. Both replies passed their numeric checks and all cited IDs matched (6/6 and 4/4). These checks do not validate every inference in the prose. Use the affected orders as the source of truth.
+
+The [video](https://www.youtube.com/watch?v=sep1cCbBQwA) shows a different, earlier live conversation about supplier ranking and a fallback shipment.

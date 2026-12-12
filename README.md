@@ -161,7 +161,7 @@ A plus indicates submitted evidence. The organizers determine eligibility. Links
 | Online Demo | [SCO demo](https://43.139.159.100/holiday-rush/) opens on Today. Start Morning Review or use Ask Partner and follow a record link. No sign-in required. | + |
 | Implement an InterSystems Community Idea | [DPI-I-772](https://ideas.intersystems.com/ideas/DPI-I-772). Open Humidity & Alerts → Weather Poll Reliability to see error types and counts from the [IRIS Production business service](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.5.0/iris/HolidayRush/WeatherService.cls). | + |
 | Find a Bug in Supply Chain Orchestrator | | |
-| Complete the Survey | | |
+| Complete the Survey | [Official SCO contest survey](https://forms.cloud.microsoft/r/AGuRKF5Jpn) completed and submitted on December 9, 2026. | + |
 | First Article on Developer Community | [From Data to Decisions](https://community.intersystems.com/post/data-decisions-ai-native-supply-chain-operations-desk-intersystems-sco) · [中文版](https://cn.community.intersystems.com/node/591493). Business walkthrough and allocation trade-offs. | + |
 | Second Article on Developer Community | [Beyond Q&A](https://community.intersystems.com/post/beyond-qa-building-tool-calling-supply-chain-decision-agent-intersystems-sco). Tool calls, bounded context and evidence checks. | + |
 | Video | [0.5.0 walkthrough](https://www.youtube.com/watch?v=sep1cCbBQwA) (4:01, English narration, English and Simplified Chinese subtitles). Morning Review, two live supplier questions, a changed shipment and the native SCO records. | + |

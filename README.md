@@ -33,7 +33,7 @@ python -m scripts.verify http://127.0.0.1:58174 --source sco --native
 python -m unittest discover -s tests -q
 ```
 
-The native check uses the local Compose instance. It replays the demo humidity signal and checks that it maps to one inspection issue. Expect PASS for the allocation, lot, supplier, weather and native checks. A key is optional. The separate `--agent` check can make billable requests when a provider is configured. The status endpoint and an answer's `mode` tell you whether a live model was used.
+Run checks from the current `main` checkout. If using the frozen source ZIP, replace `scripts/verify.py` with the [updated verifier](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/scripts/verify.py) to check the new zero-unallocated-stock field. The native check uses the local Compose instance. It replays the demo humidity signal and checks that it maps to one inspection issue. Expect PASS for the allocation, lot, supplier, weather and native checks. A key is optional. The separate `--agent` check can make billable requests when a provider is configured. The status endpoint and an answer's `mode` tell you whether a live model was used.
 
 ### Install the backend with IPM
 
@@ -44,14 +44,14 @@ zpm "load /path/to/holiday-rush-sco-0.5.0.tgz"
 zpm "list holiday-rush-sco"
 ```
 
-Alternatively, to install the latest version approved in the community registry, start with a separate fresh instance. The registry follows Open Exchange approval and may lag the release.
+The [community registry](https://pm.community.intersystems.com/packages/holiday-rush-sco) also served **0.5.0** on December 12, 2026. To use this path, start with a separate fresh instance. In `SC` check `zpm "repo -list"` and [configure the community repository](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/docs/ipm.md#install-from-the-public-registry) if missing.
 
 ```objectscript
 zpm "install holiday-rush-sco"
 zpm "list holiday-rush-sco"
 ```
 
-Confirm `holiday-rush-sco 0.5.0` before using the 0.5.0 UI. If the registry lists an earlier version, use the release archive in a fresh instance. IPM installs the backend. Follow the [initialization steps](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/docs/ipm.md) for the CrunchCo data, Production, analytics and REST service. A successful import reads back **30,938 of 30,938 rows**. Serve the matching browser UI from the source folder with `python serve.py --sco-url http://127.0.0.1:58173` when the gateway is on port 58173.
+Confirm `holiday-rush-sco 0.5.0` before using the 0.5.0 UI. If the registry lists a different version, use the release archive in a fresh instance. IPM installs the backend. Follow the [initialization steps](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/docs/ipm.md) for the CrunchCo data, Production, analytics and REST service. A successful import reads back **30,938 of 30,938 rows**. Serve the matching browser UI from the source folder with `python serve.py --sco-url http://127.0.0.1:58173` when the gateway is on port 58173.
 
 ## What changes when the second pack arrives?
 
@@ -120,7 +120,7 @@ With no provider, **Ask Partner** offers deterministic tool queries. The live pa
 | Contest task | What the application does | Where to verify |
 | --- | --- | --- |
 | Supplier performance KPI | Suppliers & OTD reports on-time delivery against the supplier commitment date, with the delivered-only denominator and separate in-transit cases. | [SCO Analytics Cube](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.5.0/iris/HolidayRush/SupplierCube.cls), [KPI definition](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.5.0/iris/kpi/supplier-otd.json), [data adapter](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.5.0/rush/sco_data.py) |
-| Next-expiring lot API | FEFO Lot Picker returns the in-stock lot that expires next, skips expired lots and lots inside the 21-day shipping window, and explains each excluded lot. | [Selection rules](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.5.0/rush/dispatch.py), [HTTP contract](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.5.0/docs/api.md), [boundary checks](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.5.0/scripts/verify.py) |
+| Next-expiring lot API | FEFO Lot Picker returns the in-stock lot that expires next, skips expired lots and lots inside the 21-day shipping window, and explains each excluded lot. | [Selection rules](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.5.0/rush/dispatch.py), [HTTP contract](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.5.0/docs/api.md), [boundary checks](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/scripts/verify.py) |
 | Humidity alerts | Humidity & Alerts ingests NWS observations, applies the two-reading rule, links the sustained signal to one native SCO issue, and separates missing, stale and below-threshold states. | [Observation rule](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.5.0/rush/weather.py), [native issue job](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.5.0/iris/HolidayRush/WeatherJob.cls), [humidity KPI](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.5.0/iris/kpi/outdoor-humidity.json) |
 | Warehouse dashboard | Monday Dispatch and Warehouse Overview summarize ready, blocked and bottlenecked orders, supplier follow-up, FEFO stock, active issues and the weather poll. The native path adds two DeepSee cubes, two SCO Business KPIs and a `HolidayRushWarehouse.dashboard` definition with KPI scorecards and cube pivots. | [IRIS REST dispatch](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/iris/HolidayRush/Dispatch.cls), [Analytics setup](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/iris/HolidayRush/Install.cls), [HTTP contract](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/docs/api.md), [the verifier](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/scripts/verify.py) |
 
@@ -153,7 +153,7 @@ A plus indicates submitted evidence. The organizers determine eligibility. Links
 | Business Intelligence Visualization | [Power BI project, refresh and Desktop filter verification](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.5.0/bi/README.md). Verified Golden Oven Bakery at 63.7% (PO request) and 56.5% (supplier commitment), plus the overdue Ribbon & Box shipment. | + |
 | Embedded Python | [IRIS REST bridge](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.5.0/iris/HolidayRush/Dispatch.cls) and [allocation logic](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.5.0/rush/dispatch.py). Run the two-minute dispatch scenario against SCO. | + |
 | Docker Container Usage | [Compose configuration](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.5.0/compose.yaml) and [local setup](https://github.com/Dylan5237/holiday-rush-operations-desk#run-locally-with-sco). Check that health reports `source: sco`. | + |
-| IPM Package Deployment | [`holiday-rush-sco` 0.5.0 archive](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/download/v0.5.0/holiday-rush-sco-0.5.0.tgz) · [IPM guide](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/docs/ipm.md). A fresh install read back all 30,938 rows. Check the registry version separately. | + |
+| IPM Package Deployment | [`holiday-rush-sco` 0.5.0 archive](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/download/v0.5.0/holiday-rush-sco-0.5.0.tgz) · [IPM guide](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/docs/ipm.md). Fresh registry and archive installs each read back all 30,938 rows. | + |
 | Online Demo | [SCO demo](https://43.139.159.100/holiday-rush/) opens on Today. Start Morning Review or use Ask Partner and follow a record link. No sign-in required. | + |
 | Implement an InterSystems Community Idea | [DPI-I-772](https://ideas.intersystems.com/ideas/DPI-I-772). Open Humidity & Alerts → Weather Poll Reliability to see error types and counts from the [IRIS Production business service](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.5.0/iris/HolidayRush/WeatherService.cls). | + |
 | Find a Bug in Supply Chain Orchestrator | | |

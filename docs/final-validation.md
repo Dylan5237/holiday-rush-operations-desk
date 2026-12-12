@@ -9,7 +9,7 @@ python -m unittest discover -s tests -q
 python -m scripts.verify http://127.0.0.1:58174 --source sco --native
 ```
 
-The agent revision passed **56 unit tests** on the pinned dataset. The previous 0.5.0 review covered 33 tests. The local IPM package was built and loaded into a separate, fresh SCO Community Edition instance. The import inserted and read back **30,938** rows. Counts for missing, extra, mismatched, duplicate, invalid and orphaned rows were all zero. The verification command passed the core and native checks, including the unchanged lot baseline after simulation.
+The agent revision passed **56 unit tests** on the pinned dataset. The previous 0.5.0 review covered 33 tests. The local IPM package was built and loaded into a separate, fresh SCO Community Edition instance. The import inserted and read back **30,938** rows. Counts for missing, extra, mismatched, duplicate, invalid and orphaned rows were all zero. The earlier review covered native analytics and an unchanged lot baseline after simulation. Use the [current verifier](../scripts/verify.py) for 0.5.0.
 
 | Observation | Result |
 | --- | --- |
@@ -53,6 +53,12 @@ python -m unittest discover -s tests -p test_agent_decisions.py -v
 A local comparison used the same twelve turns per model across two live providers. It included contextual follow-ups, a Chinese question and the separate AI brief. One pack leaves Main Street Market blocked. Two packs protect that earlier promise and displace Snowcap Outfitters. Delivery a day after the pick leaves both quantities at 117 ready orders. A confirmed hold redistributes 41 orders across expiry groups of 26 and 15, with no unallocated eligible stock. The humidity review covers 52 eligible lots across 15 items.
 
 The revised 0.5.0 IPM archive was installed in a fresh, isolated SCO instance using the durable data directory. All 30,938 rows matched. An offline check re-executed 37 read-only tool calls and revalidated the 24 saved responses. The stock baseline and decision results matched. Weather polling history depends on the instance. This check used recorded model outputs and made no provider requests. The UI check exercised the answer-card renderer. The earlier browser review and video remain separate evidence. These offline samples do not establish a general accuracy rate. The separate public check follows.
+
+## Registry install and verifier
+
+On December 12, 2026, a fresh SCO instance with no source mount loaded `holiday-rush-sco 0.5.0` through `zpm "install holiday-rush-sco"`. The [IPM guide](ipm.md) includes the repository setup needed for an empty namespace. The 57 runtime files matched the signed-off source after line-ending normalization. All 30,938 rows were imported and read back with no mismatches.
+
+The tagged verifier compared the entire lot-hold summary against an earlier field list. The 0.5.0 response also includes `unallocatedEligibleQty: 0`. The verifier on `main` checks the additional field explicitly and rejects a missing or nonzero value. It passed the public SCO checks for dispatch, FEFO, supplier OTD, humidity, issue linkage and warehouse overview. The application and IPM package were unchanged.
 
 ## Public deployment check
 

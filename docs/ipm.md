@@ -4,18 +4,9 @@ The `holiday-rush-sco` package contains the IRIS REST application classes, Embed
 
 ## Choose a 0.5.0 installation
 
-The [0.5.0 release archive](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/download/v0.5.0/holiday-rush-sco-0.5.0.tgz) is the reproducible backend for this version. Start with a fresh instance and follow [the local loading steps](#load-the-source-or-archive-locally). The alternative below installs the latest version approved in the community registry. Check its version before using the UI. In namespace `SC` run
+Both the [published community package](https://pm.community.intersystems.com/packages/holiday-rush-sco) and the [0.5.0 archive](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/download/v0.5.0/holiday-rush-sco-0.5.0.tgz) were installed on separate fresh SCO instances. Each import read back 30,938 rows. Choose one installation path per instance. If you need an exact version after the registry moves on, use the archive.
 
-```objectscript
-zpm "install holiday-rush-sco"
-zpm "list holiday-rush-sco"
-```
-
-Use `zpm "list holiday-rush-sco"` to confirm `holiday-rush-sco 0.5.0`. If the registry still lists an earlier build, use the release archive on a fresh instance. The package installs the IRIS REST classes, Embedded Python rules, read-only AI agent runtime, supplier and humidity analytics, weather Production service and synthetic replay. Continue with the native initialization to load the CrunchCo dataset.
-
-## Load the source or archive locally
-
-For **0.5.0**, use the matching source tree or the archive built from it. Load just one of the two inputs. The current directory on your workstation and the path visible inside SCO may differ.
+### Enable IPM in the SC namespace
 
 In the IRIS terminal, use `zpm "version"` to check whether IPM is available. If the instance has no IPM installation, load the installer included with IRIS:
 
@@ -34,7 +25,26 @@ zpm "enable -map -ns SC"
 zn "SC"
 ```
 
-Load the package using the server-visible location of the source folder or the archive. The path to a source folder must contain `module.xml`.
+### Install from the public registry
+
+In `SC` run `zpm "repo -list"`. If there is no community repository, add it once in that namespace.
+
+```objectscript
+zpm "repo -r -n community -url https://pm.community.intersystems.com/"
+```
+
+Install the published package, then confirm the version before continuing to [initialization](#initialize-the-instance).
+
+```objectscript
+zpm "install holiday-rush-sco"
+zpm "list holiday-rush-sco"
+```
+
+The December 12, 2026 check returned `holiday-rush-sco 0.5.0`. IPM installs the server components. The dataset and browser UI are separate.
+
+### Load the source or archive locally
+
+Use one of the following commands on a fresh instance. The path must be visible inside SCO. A source directory must contain `module.xml`.
 
 ```objectscript
 zpm "load /path/to/holiday-rush-source"
@@ -46,7 +56,7 @@ zpm "load /path/to/holiday-rush-sco-0.5.0.tgz"
 zpm "list holiday-rush-sco"
 ```
 
-For either 0.5.0 input, confirm that the list command reports `holiday-rush-sco 0.5.0`.
+For either local 0.5.0 input, confirm that the list command reports `holiday-rush-sco 0.5.0`.
 
 ## Initialize the instance
 
@@ -60,7 +70,7 @@ do $system.Status.DisplayError(##class(HolidayRush.WeatherService).Configure())
 do $system.Status.DisplayError(##class(HolidayRush.WeatherService).SeedReplay())
 ```
 
-The import reports 30,938 rows with no mismatches. With the local SCO web gateway exposed on port `58173`, verify the REST application, demo issue, and Production error totals:
+The import reports 30,938 rows with no mismatches. Use [the current verification script](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/scripts/verify.py) when checking 0.5.0. The script in the original source snapshot lacks the new zero-unallocated-stock assertion. With the local SCO web gateway exposed on port `58173`, verify the REST application, demo issue, and Production error totals:
 
 ```shell
 python -m scripts.verify http://127.0.0.1:58173 --source sco --require-issue

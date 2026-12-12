@@ -120,6 +120,7 @@ def verify_lot_hold(get, start):
         "baselineReady": 117, "simulatedReady": 116, "netChange": -1,
         "baselineEligibleQty": 140, "simulatedEligibleQty": 90, "eligibleQtyRemoved": 50,
         "blockedCount": 1, "reassignedCount": 41, "newlyReadyCount": 0,
+        "unallocatedEligibleQty": 0,
     }
     blocked, = held["blockedOrders"]
     assert blocked["rank"] == 139 and not blocked["ready"] and not blocked["simulatedLots"]

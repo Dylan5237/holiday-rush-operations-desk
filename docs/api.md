@@ -4,25 +4,67 @@ Same-origin JSON under `/api/holiday-rush`. Default warehouse `LOC-WARE-001`, sn
 
 `GET /health` returns `status`, `source` (`sco` or `official-csv`) and `datasetVersion`.
 
-## AI agent
+## Today and Ask Partner in 0.5.0
+
+The Today workspace makes the following requests under the same API prefix.
+
+| Route | Inputs | Result |
+| --- | --- | --- |
+| `GET /partner/today` | Query parameters `pickDay=2026-12-14&weatherMode=demo` | Deterministic context, situation, ranked decision cards, evidence and available drafts. |
+| `POST /partner/artifact` | JSON with `kind`, `params`, `pickDay`, `weatherMode` | A generated draft with source links. Valid kinds are `standup-brief`, `chase-message`, `hold-notice`, `customer-impact` and `policy-memo`. |
+| `POST /partner/ask` | JSON with `question`, `pickDay`, `weatherMode`, optional `sessionId` and `focus` | A context-aware live answer when configured. Without a live model the partner returns `mode: disabled`. The UI offers deterministic tool queries separately. |
+
+For a partial request, use the selected option's `shipmentLineId` as `params.lineId`. The 280-pack Harvest Hollow example uses
+
+```json
+{
+  "kind": "chase-message",
+  "pickDay": "2026-12-14",
+  "weatherMode": "demo",
+  "params": {
+    "lineId": "5b2b1e26-e10d-48fc-90d2-22e30e4f4551-20",
+    "askQty": 2,
+    "availableDate": "2026-12-14"
+  }
+}
+```
+
+Use a positive whole number no greater than the shipment quantity. Both the standalone brief and the chase message resolve the selected line against the current options. An unknown line yields `UNKNOWN_SHIPMENT_LINE`. The purchase order should start with `c14fb3be`. Two units are the requested partial delivery. The separate threshold for all 23 blocked orders is 50 units.
+
+The browser composes the **Morning Review** version of the brief from reviewed snapshots and edits in this page session. The standalone artifact API has no access to that page state. The UI withholds an unresolved step's instruction and passes the same current material to Summary and Action Kit. Copy and download are local. No endpoint sends the message or executes the proposed hold.
+
+A contextual Ask request can include `"focus": {"type":"shipment","id":"5b2b1e26-e10d-48fc-90d2-22e30e4f4551-20"}`. The server resolves the record and sends relevant context to the configured provider. A live request can incur cost. The partner path does not substitute a recorded answer. Use `GET /agent/status` to check availability.
+
+## AI agent and compatibility endpoints
+
+The original briefing and question endpoints remain available for direct use. The `--agent` verifier exercises these endpoints. For contextual behavior, inspect the actual Today drawer and its `/partner/ask` response.
 
 - `GET /agent/status`: returns `mode` (`live`, `replay` or `disabled`), `model`, `replayAvailable`, `replayGeneratedAt`, `limits` (`questionChars`, `toolCalls`, `rounds`, `sessionTurns`, `sessionMinutes`) and `weatherModes`.
-- `POST /agent/brief` with `{"pickDay":"2026-12-14","weatherMode":"demo|recorded|live"}`: returns the Monday brief. `headline`, `summary`, `actions`, `metrics`, `assumptions`, `caveats`, `confidence`, `mode`, `toolTrace`, `grounding` and `groundingReport` come from the model when live AI is configured; `plans`, `context`, `humidity` and `scenario` are deterministic facts attached by the server. `plans` contains `promise`, `smaller`, `maximum` and `protected` when the precomputed plans cover the pick day and receipt quantity. Without a key the same shape is returned with `mode: deterministic`.
-- `POST /agent/ask` with `{"question":"...","pickDay":"2026-12-14","weatherMode":"demo","sessionId":"optional"}`: returns the same answer shape plus `toolTrace`, `usage`, `elapsedMs`, `sessionId`, `turn`, `contextUsed`, `scenario`, `toolCallsUsed` and `toolBudgetExceeded`. Questions are limited to 500 characters. A `sessionId` from a prior live answer keeps at most 4 prior turns for 30 minutes, keyed by the current pick day and humidity mode; it is never reused across a different context. Without a key, a matching recorded question returns `mode: replay`; otherwise the response explains that live AI is not configured.
+- `POST /agent/brief` with `{"pickDay":"2026-12-14","weatherMode":"demo|recorded|live"}`: returns the Monday brief. The model proposes the narrative when available. The server derives `toolTrace`, `grounding`, `groundingReport`, `plans`, `context`, `humidity` and `scenario` from the engine and checks the answer. `humidity.itemCount` counts distinct products. `humidity.lotCount` sums their eligible lots. `plans` contains `promise`, `smaller`, `maximum` and `protected` when the precomputed plans cover the pick day and receipt quantity. Without a key the same shape is returned with `mode: deterministic`.
+- `POST /agent/ask` with `{"question":"...","pickDay":"2026-12-14","weatherMode":"demo","sessionId":"optional"}`: returns the same answer shape plus `toolTrace`, `usage`, `elapsedMs`, `sessionId`, `turn`, `contextUsed`, `scenario`, `toolCallsUsed` and `toolBudgetExceeded`. Questions are limited to 500 characters. A `sessionId` from a prior live answer keeps at most 4 prior turns for 30 minutes, keyed by the current pick day and humidity mode; it is never reused across a different context. Without a key, the original endpoint can return a matching historical answer with `mode: replay`. It preserves the recorded ranking and time. Use `/partner/ask` for the current desk. It disables live questions when no provider is available and never substitutes historical advice.
 
-The model can call 14 read-only tools: dispatch overview, order detail, receipt simulation, minimum receipt, lot-hold simulation, FEFO, supplier OTD, weather, warehouse overview, policy comparison, chase ranking, humidity impact, order search and item search. It cannot run SQL or write to SCO. Each action's `evidence[]` item carries `verified: true` only when the record ID matches a tool result; unverified citations are shown as plain text, not navigation links. Evidence types include real SCO records plus `policy` artifacts for the computed policy plans.
+The model has a catalog of 14 read-only tools. Each answer permits at most six calls in up to four model rounds. The catalog covers dispatch overview, order detail, receipt simulation, minimum receipt, lot-hold simulation, FEFO, supplier OTD, weather, warehouse overview, policy comparison, chase ranking, humidity impact, order search and item search. It cannot run SQL or write to SCO. Each action's `evidence[]` item carries `verified: true` only when type and ID match a known tool record, allowing the short policy key as an alias for its plan. A UUID prefix or a matching label alone is insufficient. Unverified citations remain plain text. Evidence types include real SCO records plus `policy` artifacts for the computed policy plans.
 
-`groundingReport` separates numeric existence from business semantics:
+## Decision checks
 
-- `checked` / `matched`: numeric tokens in the answer.
+- `simulate_receipt` uses one finished pack per PART001 stock unit. The top-level changes compare the requested quantity with `comparison.receiptQty`. The nested comparison measures that quantity against zero. Each has its own `target.ready`, customer and order changes. Rows can be sampled. Counts come from the full allocations.
+- For a receipt comparison against a positive quantity that changes target readiness, the model reports the target rank, ready quantity and blocked quantity. The server checks this against the actual simulation. Some contradictory statements and unsupported replacement instructions also trigger a check. On a failed decision check the API keeps the live call trace, sets `answerSource` to `simulation`, shows only the engine result with a warning, and stores that replacement in the conversation. Multiple receipt windows retain their supplier and dates.
+- `simulate_lot_hold` groups all reassigned orders by the complete set of lots they would use. Each order counts once. `summary.unallocatedEligibleQty` measures remaining eligible stock after the simulation. The outdoor reading and the inspection threshold are separate observables.
+- `rank_chase_priorities` gives totals for all matching lines and past-ETA lines independent of row limits. Policy results include ranks and commitment dates for the reported displaced orders. Large model messages use complete JSON records and preserve totals where available.
+
+`groundingReport` separates numeric existence from business semantics.
+
+- `checked` / `matched`: numeric tokens in the summary, action details and metric values.
 - `unmatched`: tokens that are not in a tool field or a documented derived field (`shortfall`, `netChange`, `rate`, `remainingQty`, `receivedQty`).
 - `derived`: tokens matched through a documented derived field.
 - `claims` / `failedClaims`: key metric phrases (`ready`, `blocked`, `entered`, `displaced`, `overdue`, `baskets`, `minimum`, `rank`, `unlock`, `affected`) checked against their tool fields.
 - `evidence`: verified and unverified record citations.
 
-`evidenceStatus` is `partial` when any cited record is unverified; it is reported separately from numeric grounding.
+`evidenceStatus` is `partial` when any cited record is unverified. A full report covers the checks above. It cannot establish that every inference in the prose is correct. Sam still reviews the affected records before acting.
 
-Limits are enforced server-side: 2 seconds between requests and 30 requests per hour per client IP, plus a 2,000,000-token daily budget. Errors include `400 INVALID_QUESTION` / `QUESTION_TOO_LONG`, `429 RATE_LIMITED` / `BUDGET_EXHAUSTED`, and `502 AI_INVALID_ANSWER`. The model key is read from the `HOLIDAY_RUSH_LLM_KEY` environment variable or a server-side configuration file; it is never returned to the browser.
+The SQLite limiter checks live requests by client key. It enforces two seconds between calls and 30 per UTC hour, and checks the client's reported token use against a daily threshold of 2,000,000. Accounting happens after use. Set billing limits with the provider if a hard spend cap is required.
+
+The metrics table records question length. A separate session table can store the question, answer and tools to support follow-ups. SQLite reads remove expired rows on access. The 30-minute window governs context reuse and does not promise deletion at a fixed instant. Treat session IDs as private. Only use contest data. Errors include `400 INVALID_QUESTION` / `QUESTION_TOO_LONG`, `429 RATE_LIMITED` / `BUDGET_EXHAUSTED`, and `502 AI_INVALID_ANSWER`. The model key is read from the `HOLIDAY_RUSH_LLM_KEY` environment variable or a server-side configuration file; it is never returned to the browser.
 
 ## Dispatch
 

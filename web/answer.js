@@ -20,6 +20,7 @@ export const EVIDENCE_ICONS = {
 const NAVIGABLE = new Set(['order', 'item', 'supplier', 'shipment', 'issue', 'lot', 'policy']);
 
 export function modeBadge(answer, status) {
+  if (answer?.answerSource === 'simulation') return renderBadge('warn', '!', 'Simulation · AI advice withheld');
   const mode = answer?.mode || status?.mode || 'disabled';
   const meta = MODE_META[mode] || MODE_META.disabled;
   const model = answer?.model || status?.model;

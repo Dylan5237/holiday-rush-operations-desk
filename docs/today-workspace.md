@@ -1,6 +1,6 @@
 # Today Workspace · 融合后的运营工作台
 
-候选预览：`http://43.139.159.100:58200/`。正式 v0.4.1、main、Release、IPM、Open Exchange、README、文章与视频均未改动。
+本文介绍 0.5.0 的 Today 工作台。使用 [安装说明](../README.md#run-locally-with-sco) 启动对应版本，默认选择 12 月 14 日拣货和模拟天气回放。
 
 ## 信息架构
 
@@ -20,10 +20,10 @@
 ## Today
 
 - 左栏吸顶滚动；顶部 44px 单行 KPI 条显示 Ready、Blocked、Short、OTD 与 Read-only；当前队列项用 2px 深青绿左边框与 `#F0FDFA` 淡底。
-- 队列下方 Standup Kit 按当前快照生成早会简报；Signals 可进入 Humidity 或 Suppliers。
+- 未开始复核时，Standup Kit 根据快照生成基线草稿。开始复核后，当前早会稿由已复核的步骤与编辑内容共同决定。Signals 可进入 Humidity 或 Suppliers。
 - 决策区保留推荐、影响、候选线、草稿和证据；Decision 标签内完成选线、到货数量/日期调整、模拟、受影响订单与带入草稿。
 - 1440×900 候选表默认完整露出 3–4 行，Receipt what-if 固定贴底，Ready/Entered/Displaced/Target 结果与订单明细/带入草稿紧凑同一行；1920×1080 可露出约 8 行。1280×900 与 1440×768 不再压缩候选表，而是展开全部候选并由页面滚动；推荐、候选与模拟器仍可顺序到达。
-- 推荐行明确显示“唯一已过 ETA 的 Cocoa Ridge 线”；Why 中给出真实规则：past-ETA 池 → 可解锁订单数 → 供应商 OTD → ETA → 订单顺位 → 数量。同供应商的 160/151/250 件线虽同 OTD 但 ETA 更晚，不在首选池；数量只是最后一级并列处理。
+- 推荐行显示这是 4 条已过预计到货日的明细之一，其中仅 440 件这条来自 Cocoa Ridge；Why 中给出真实规则：past-ETA 池 → 可解锁订单数 → 供应商 OTD → ETA → 订单顺位 → 数量。同供应商的 160/151/250 件线虽同 OTD 但 ETA 更晚，不在首选池；数量只是最后一级并列处理。
 
 ## In-place Morning Review
 
@@ -31,7 +31,7 @@
 - 进入后左栏切换为 `Morning Review` 标题、Reviewed/Deferred/needs-recheck 计数与 3 段进度；当前步骤深青绿，Reviewed 绿、Deferred 浅琥珀、Pending 浅灰。队列卡片显示 Step 与状态；Deferred 不计入 Reviewed。
 - 右栏底部在 1440×900/1920×1080 固定为紧凑 footer：Prev（Step 2/3 起）、当前步骤、Defer/Reopen、Ask Partner 与深青绿上下文主按钮。主按钮按 Decision/Draft/status 切换为 Calculate & Review Impact、Review Chase Draft、Review Hold Notice、Review Policy Memo、Mark Reviewed & Next、Confirm & View Standup Plan 等；不伪造已完成动作。
 - 复核结论只保存在当前会话的前端状态。全局 Pick Day、天气口径或关键输入（候选线、到货数量/日期、lot-hold 模拟开关、策略/敏感度、草稿参数）变化后，已 Reviewed 的受影响步骤自动降为 `needs_recheck`，显示琥珀标记与原因；不静默保留过期结论。
-- `View Standup Summary` / 最后一步可打开 `Morning Review Summary — Standup Action Plan`：Reviewed 项列出真实选线、最低 ask、条件性 hold 语义与所选策略；Deferred 单独汇总；Needs re-check/Pending 诚实保留基线。右侧可编辑 8:00 AM Standup Brief 复用 `/partner/artifact?kind=standup-brief`，支持 Copy Standup Brief 与 Open in Action Kit；没有第二套文档、审批或任务系统。
+- `View Standup Summary` 打开早会摘要。前端用已复核的选线、采购单、部分请求量、条件性停用和策略生成当前早会稿。暂缓、未处理和待核对项只列状态与原因。两处复制入口和 Action Kit 共用当前简报，旧手改稿可供查阅。用户确认重生成后才会覆盖旧稿。
 - `Exit` / `Exit Review Mode` 只隐藏 footer 并回到自由浏览，保留状态和草稿；可继续点击队列、Evidence 或其他页面。低高度视口允许工作区自然滚动，footer 跟随内容，不覆盖候选表、模拟器或草稿编辑器。
 - 草稿正文按 `decisionId` 在会话内缓存；Step 1→2/3 切换、Summary `Open chase draft`、跨页面返回后仍保留手工编辑。触发 `needs_recheck` 时不会静默重建或覆盖草稿，草稿区与 footer 显示“假设已变更”，Regenerate 需用户明确确认后才替换。
 
@@ -43,16 +43,16 @@
 
 ## Action Kit
 
-- 五类材料：Standup brief、Supplier chase message、Conditional hold notice、Customer-impact list、Policy memo，全部走 `/partner/artifact`。
+- `POST /partner/artifact` 提供五类基线草稿，包括早会简报、催货稿、条件性停用通知、受影响客户清单和策略备忘。开始复核后，简报来自当前复核事实，三项步骤草稿沿用 Today 中的已复核版本。独立客户清单仍按条件性试算生成。
 - Hold notice 明确为“检验确认缺陷后才执行”的条件性草稿；正文写明未执行冻结、原生库存未改变，并列出检查步骤与预先准备的改分配/客服跟进。
-- 显示 Pick Day、天气口径、生成时间、来源记录与 Draft · not sent；上下文变化提示过期，手工编辑后重新生成需确认。
+- 编辑催货稿请回到 Today。改选供应线或改动复核后的草稿会重新打开对应步骤。未重新核对前，Action Kit 不提供该步骤的旧稿导出。早会简报可以在 Summary 或 Action Kit 中编辑。
 - 选中态与 Today 队列一致；Copy 是唯一实心炭黑主按钮。不建设任务、审批、通知或协同系统。
 
 ## Ask Partner
 
 - 全局入口与 ⌘K；Today、Dispatch、FEFO、Suppliers 的当前对象和只读模拟条件注入 focus。
 - 打开抽屉时先显示 Checking AI status，再根据 `/agent/status` 切换 Live AI 或 No live AI；不再在状态未知时误报 No live AI。Live AI 可用时保留真实 tool-calling 与 grounding；不可用时只提供调用现有确定性引擎的 Deterministic tool queries，不伪造模型答案或工具轨迹。
-- 独立 SCO 环境已验证 Live AI：对象 focus 继承、真实工具调用、多轮追问、跨会话隔离、数字 grounding 与证据跳转；公网候选仍无模型密钥，保持 No live AI 降级。
+- 有模型的 SCO 实例可检查对象继承、主动工具调用、多轮追问、数字核验与证据跳转。复核状态属于当前页面。模型追问的短期上下文另存于服务端，见 [接口说明](api.md)。
 - 证据 chip 使用绿色勾/琥珀警告与精确对象跳转。
 
 ## 页面密度
@@ -67,11 +67,7 @@
 
 - 色彩 token：品牌深青绿 `#0F766E`/`#115E59`、正向 `#047857`、警告 `#B45309`、阻塞 `#BE123C`，只读与数据源使用中性 slate；主按钮炭黑 `#0F172A`，每个主内容区最多一个。
 - 选中态统一 2px 青绿左边框 + 淡青底；Today 候选行与 Action Kit 选中项另显示 Selected 胶囊；供应商 OTD 按 <58/58–63/≥63 着色；湿度区分 Advisory 与 Normal。
-- `python -m unittest discover -s tests -q`：31 项通过。
-- `python -m scripts.verify http://127.0.0.1:58200 --source official-csv --agent`：全部通过。
-- `python -m scripts.verify http://127.0.0.1:58174 --source sco --native --agent`：核心任务、原生 KPI/Dashboard/立方体、Live AI 全部通过（独立 SCO 环境）。
-- 浏览器走查：1440×900 与 1920×1080 的 7 页保持一屏、外层滚动 0；1280×900、1440×768、1440×800 在工作区自然滚动，Today/FEFO/Suppliers 的选择/展开态均无 clipped/offscreen 内容；顶栏零重叠，Ask 关闭按钮可见，FEFO/Suppliers/Humidity 徽章与表头不裁切。
-- 详细证据与限制见 `docs/final-validation.md`。
+- [实机验证记录](final-validation.md) 列出本版覆盖的场景、验证命令和适用边界。
 
 ## 文件
 

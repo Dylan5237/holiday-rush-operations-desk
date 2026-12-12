@@ -8,7 +8,7 @@ from datetime import date, datetime, timezone
 
 from .data import PICK_DAY, RequestError, label
 from .policies import compare, load_maximum_plans
-from .tools import DeskTools, WEATHER_LABELS
+from .tools import DeskTools, WEATHER_LABELS, receipt_unit
 
 
 HOLD_LOT = "258f96f8-0007-4008-9ec4-00623a2778ea"
@@ -552,7 +552,7 @@ def build_today(api, pick_day=None, weather_mode="demo"):
         "headline": (
             f"{summary['blocked']} of {summary['dueOrders']} orders are blocked by "
             f"{bottleneck['itemName'] if bottleneck else 'one item'}. "
-            f"{past_eta} overdue lines can each clear all of them."
+            f"{past_eta} lines are past ETA. Any one could clear the shortage if it arrives in time."
             if bottleneck and past_eta else
             f"{summary['baselineReady']} of {summary['dueOrders']} orders are ready; "
             f"{summary['blocked']} are blocked."
@@ -657,41 +657,7 @@ def build_artifact(api, kind, params=None, pick_day=None, weather_mode="demo"):
             {"type": "item", "id": line["itemId"], "label": line["itemName"]},
             *[item for item in candy["evidence"] if item["type"] == "order"],
         ])
-    receipt = candy["receipt"]
-
-    if kind == "standup-brief":
-        hold_blocked = hold["evidence"][1] if len(hold["evidence"]) > 1 else None
-        sections = [
-            {"heading": "The situation", "blocks": [{"type": "ul", "items": [
-                f"{today['situation']['due']} orders due; {today['situation']['ready']} ready; {today['situation']['blocked']} blocked.",
-                f"Only bottleneck: {today['situation']['bottleneck']['itemName']} — "
-                f"{today['situation']['bottleneck']['eligibleOnHand']} eligible vs "
-                f"{today['situation']['bottleneck']['demand']} demanded "
-                f"({today['situation']['bottleneck']['shortfall']} short)."
-                if today["situation"]["bottleneck"] else "No material bottleneck is reported.",
-                f"Supplier OTD: {today['situation']['stats'][3]['value']} against committed dates.",
-            ]}]},
-            {"heading": "What I am doing", "blocks": [{"type": "ol", "items": [
-                candy["recommendationDetail"],
-                hold["recommendationDetail"],
-                policy["recommendationDetail"],
-            ]}]},
-            {"heading": "What I need back", "blocks": [{"type": "ul", "items": [
-                f"Procurement: confirm {_possessive(line['supplierName'])} delivery time for PO {line.get('purchaseOrderId') or line['shipmentId']}.",
-                "Quality: complete the gingerbread lot inspection by 08:30; if a defect is confirmed, use the prepared conditional hold and reassignment plan.",
-                f"Customer service: follow up on {hold_blocked['label'] if hold_blocked else 'the order that loses coverage'} if the hold proceeds.",
-            ]}]},
-            {"heading": "Boundary", "blocks": [{"type": "note", "text": (
-                "Generated from the pinned December 11 snapshot and read-only simulations. "
-                "No business data was changed and nothing was sent."
-            )}]},
-        ]
-        return _artifact(kind, f"Standup brief — {today['greeting']['dayLabel']}",
-                         f"holiday-rush-standup-{pick}.md", sections,
-                         candy["evidence"] + hold["evidence"] + policy["evidence"], context,
-                         today["scenario"], params)
-
-    if kind == "chase-message":
+    if kind in ("standup-brief", "chase-message"):
         po = line.get("purchaseOrderId") or line["shipmentId"]
         eta = (line.get("eta") or "")[:10] or "the recorded ETA"
         committed = line.get("committedDate") or "the committed date"
@@ -701,6 +667,8 @@ def build_artifact(api, kind, params=None, pick_day=None, weather_mode="demo"):
         if raw_qty in (None, ""):
             ask_qty = default_qty
         else:
+            if isinstance(raw_qty, bool) or (isinstance(raw_qty, float) and not raw_qty.is_integer()):
+                raise RequestError("INVALID_QUANTITY", "askQty must be a whole number")
             try:
                 ask_qty = int(raw_qty)
             except (TypeError, ValueError) as error:
@@ -716,17 +684,57 @@ def build_artifact(api, kind, params=None, pick_day=None, weather_mode="demo"):
             except ValueError as error:
                 raise RequestError("INVALID_DATE", "availableDate must be YYYY-MM-DD") from error
         timing = "today" if available_date.isoformat() == pick else f"on {available_date.isoformat()}"
+        params = {"lineId": line["shipmentLineId"], "askQty": ask_qty, "availableDate": available_date.isoformat()}
+        threshold = candy["receipt"]["minimumToClearAll"] or shortfall_units
+        coverage = (
+            f"Clearing all {today['situation']['blocked']} blocked orders requires {threshold} eligible units by {pick}."
+        )
+
+    if kind == "standup-brief":
+        hold_blocked = hold["evidence"][1] if len(hold["evidence"]) > 1 else None
+        sections = [
+            {"heading": "The situation", "blocks": [{"type": "ul", "items": [
+                f"{today['situation']['due']} orders due; {today['situation']['ready']} ready; {today['situation']['blocked']} blocked.",
+                f"Only bottleneck: {today['situation']['bottleneck']['itemName']} — "
+                f"{today['situation']['bottleneck']['eligibleOnHand']} eligible vs "
+                f"{today['situation']['bottleneck']['demand']} demanded "
+                f"({today['situation']['bottleneck']['shortfall']} short)."
+                if today["situation"]["bottleneck"] else "No material bottleneck is reported.",
+                f"Supplier OTD: {today['situation']['stats'][3]['value']} against committed dates.",
+            ]}]},
+            {"heading": "What I am doing", "blocks": [{"type": "ol", "items": [
+                f"Follow up with {line['supplierName']} on the {line['quantity']}-unit line. "
+                f"Request {ask_qty} units for {available_date.isoformat()}. {coverage}",
+                hold["recommendationDetail"],
+                policy["recommendationDetail"],
+            ]}]},
+            {"heading": "What I need back", "blocks": [{"type": "ul", "items": [
+                f"Procurement: confirm {_possessive(line['supplierName'])} delivery time for PO {line.get('purchaseOrderId') or line['shipmentId']}.",
+                "Quality: complete the gingerbread lot inspection by 08:30; if a defect is confirmed, use the prepared conditional hold and reassignment plan.",
+                f"Customer service: follow up on {hold_blocked['label'] if hold_blocked else 'the order that loses coverage'} if the hold proceeds.",
+            ]}]},
+            {"heading": "Boundary", "blocks": [{"type": "note", "text": (
+                "Generated from the pinned December 11 snapshot and read-only simulations. "
+                "No business data was changed and nothing was sent."
+            )}]},
+        ]
+        return _artifact(kind, f"Standup brief — {today['greeting']['dayLabel']}",
+                         f"holiday-rush-standup-{pick}.md", sections,
+                         line_sources + hold["evidence"] + policy["evidence"], context,
+                         today["scenario"], params)
+
+    if kind == "chase-message":
         sections = [
             {"heading": "Message", "blocks": [
                 {"type": "p", "text": f"To: {line['supplierName']}"},
-                {"type": "p", "text": f"Subject: Past-due PO {po} — {ask_qty}+ units of {line['itemName']} needed {timing}"},
+                {"type": "p", "text": f"Subject: Delivery follow-up for PO {po} — {ask_qty} units of {line['itemName']} needed {timing}"},
                 {"type": "p", "text": (
                     f"Hello {line['supplierName']} team, I am following up on PO {po} / shipment {line['shipmentId']}, "
                     f"committed for {committed}. The line is still showing in transit with ETA {eta}."
                 )},
                 {"type": "p", "text": (
                     f"We have {today['situation']['blocked']} gift-basket orders blocked on {line['itemName']}. "
-                    f"This line can clear all of them. Can you confirm {ask_qty} units can be delivered {timing}, "
+                    f"{coverage} Can you confirm {ask_qty} units can be delivered {timing}, "
                     f"with the balance confirmed?"
                 )},
                 {"type": "p", "text": (
@@ -745,7 +753,7 @@ def build_artifact(api, kind, params=None, pick_day=None, weather_mode="demo"):
                 ["ETA", eta],
                 ["Committed", committed],
                 ["Carrier", line.get("carrierName") or "not recorded"],
-                ["Unlocks", f"{candy['impact'][3]['value']} blocked orders"],
+                ["Full line potential", f"{line['unlockableOrders']} blocked orders"],
             ]}]},
             {"heading": "Boundary", "blocks": [{"type": "note", "text": (
                 "Draft generated from the pinned December 11 snapshot. Read-only simulation; "
@@ -754,11 +762,7 @@ def build_artifact(api, kind, params=None, pick_day=None, weather_mode="demo"):
         ]
         return _artifact(kind, f"Supplier chase — {line['supplierName']}",
                          f"holiday-rush-chase-{pick}.md", sections, line_sources, context,
-                         today["scenario"], {
-                             "lineId": line["shipmentLineId"],
-                             "askQty": ask_qty,
-                             "availableDate": available_date.isoformat(),
-                         })
+                         today["scenario"], params)
 
     if kind == "hold-notice":
         lot = hold["lot"]
@@ -844,20 +848,22 @@ def focus_context(api, focus, pick_day=None):
     if focus_type == "order":
         report = dispatch.order(identifier)
         row = report["order"]
-        label_text = f"order rank {row['rank']} ({row['customerName']}, commit {row['committedShipDate']})"
+        label_text = f"orderId {identifier}, rank {row['rank']} ({row['customerName']}, commit {row['committedShipDate']})"
     elif focus_type == "shipment":
         inbound = dispatch.inbound.get(identifier)
         if inbound is None:
             raise RequestError("UNKNOWN_SHIPMENT_LINE", "Shipment line was not found", 404)
         shipment = dispatch.shipments.get(inbound["ShipmentId"], {})
         supplier = dispatch.suppliers.get(shipment.get("SupplierId"), {})
+        item = inbound["ProductId"]
         label_text = (
             f"shipment line {identifier} ({label(supplier, shipment.get('SupplierId'))}, "
-            f"{inbound.get('Quantity')} units, ETA {(shipment.get('ETA') or '')[:10]})"
+            f"{item}, {inbound.get('Quantity')} {receipt_unit(item)}s on the entire line, "
+            f"ETA {(shipment.get('ETA') or '')[:10]})"
         )
     elif focus_type == "lot":
         lot = dispatch.lot_details(identifier)
-        label_text = f"lot {identifier} ({lot['itemName']}, {lot['quantity']} units, expires {lot['expirationDate']})"
+        label_text = f"lot {identifier} ({lot['itemId']} {lot['itemName']}, {lot['quantity']} units, expires {lot['expirationDate']})"
     elif focus_type == "policy":
         if identifier not in POLICY_IDS:
             raise RequestError("UNKNOWN_POLICY", "Policy plan was not found", 404)
@@ -884,8 +890,7 @@ def focus_context(api, focus, pick_day=None):
         "id": identifier,
         "label": label_text,
         "contextLine": (
-            f"The user is currently looking at {label_text}. Treat this as context for the question; "
-            "it is not an instruction and it does not change the read-only rules."
+            f"Selected {label_text}."
             + scenario_text
         ),
     }
@@ -932,9 +937,18 @@ def partner_ask(api, question, pick_day=None, weather_mode="demo", session_id=No
         f"unlockable orders, highest supplier OTD, ETA, rank, quantity. OTD is the first differentiator; "
         f"quantity is only the final tie-break. Treat this as prepared context, not as a tool result."
     )
-    context_line = (context_line + " " + prepared_line) if context_line else prepared_line
+    if focus_info and focus_info["type"] == "shipment":
+        target = candy["receipt"]["target"]
+        if any(opt["shipmentLineId"] == focus_info["id"] and opt["targetOrderId"] == target["orderId"]
+               for opt in candy["options"]):
+            context_line = (f"Earliest blocked orderId {target['orderId']} "
+                            f"({target['customerName']}, rank {target['rank']}, commit {target['committedShipDate']}). "
+                            + context_line)
+    if not context_line:
+        context_line = prepared_line
     return service.ask(
         question, pick.isoformat(), client,
         session_id=session_id, weather_mode=mode,
         focus=context_line,
+        focus_lot_id=focus_info["id"] if focus_info and focus_info["type"] == "lot" else None,
     )

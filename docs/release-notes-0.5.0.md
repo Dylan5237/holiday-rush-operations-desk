@@ -1,51 +1,23 @@
-# Release Notes — Holiday Rush AI Operations Desk 0.5.0 (Draft)
+# Holiday Rush AI Operations Desk 0.5.0
 
-**Status:** release-candidate notes. Not published; requires product-owner authorization.
+## Morning Review in Today
 
-## Highlights
+Sam can check three decisions before the 8 a.m. standup or work through them individually. The review compares inbound shipments, tests partial receipts, examines the consequences of a conditional lot hold and compares fulfillment policies. Every decision links back to its evidence.
 
-- **In-place Morning Review** inside Today: optional three-step review, context-aware footer, Reviewed/Deferred/Needs re-check states, three-segment progress, stale downgrade and summary.
-- **Morning Review Summary — Standup Action Plan**: real reviewed conditions, deferred/pending honesty, editable 8:00 AM standup brief reusing the existing standup artifact; Copy and Open in Action Kit.
-- **Per-decision draft cache**: manual edits survive step changes, summary links and page navigation; a needs-recheck change preserves the edit and requires an explicit Regenerate confirmation.
-- **Hold plan / Policy memo draft body fix**: non-chase artifacts now render the full engine-generated body instead of an empty `Message` extraction.
-- **Topbar short date**: `Mon, Dec 14 · 117 ready · 23 blocked`.
-- **Modal close controls**: inline SVG, visible on System & SCO evidence and Policy & Shortcuts.
-- **Live AI grounding fix**: a 1-unit comparison’s zero-displacement claim is now grounded against `comparisonDisplacedCount` correctly; regression test added.
-- Read-only semantics preserved: no ERP/SCO writes, no email sent, no approval/task system.
+- Two packs and one pack can produce the same ready count with different customers. The receipt comparison shows both sides of the swap.
+- A reviewed supplier message follows the selected shipment, purchase order, quantity and date. The message distinguishes the partial request from the amount needed to clear all blocked orders. The subject uses neutral follow-up wording.
+- The editable brief and Action Kit share the current handoff. A supplier change, a material change to the trial or a post-review draft edit reopens the affected step. The desk retains prior manual text and asks before replacing it. Deferred, pending and reopened steps contribute status without a current procurement instruction.
+- The policy table labels the number of overdue orders displaced. Protected Promise remains an alternative. Promise-date remains the default.
+- Ask Partner resolves the selected order, shipment or lot before answering. Receipt comparisons check the target at both quantities. Hold scenarios report every destination group and stock left unallocated. The drawer labels a withheld recommendation and shows the simulation instead.
 
-## Source
+## Install and check
 
-- Product/UI freeze: `b37fb00`
-- Final engineering source: `4fd1391` plus release metadata commit
-- Candidate branch: `partner/v0.5`
-- Release preparation branch: `release/v0.5.0`
-- IPM module version: `0.5.0`
-- Suggested Git tag: `v0.5.0` (not created)
+Follow [the source setup](../README.md#run-locally-with-sco) for the complete application or the [IPM guide](ipm.md) for the backend. Load `holiday-rush-sco-0.5.0.tgz` into a fresh SCO instance and check `zpm "list holiday-rush-sco"` for version 0.5.0. Initialize the snapshot and serve the UI from the same source version.
 
-## Verification
+[Verification](final-validation.md) covers 55 unit tests, live comparisons on two model routes and a clean archive import of 30,938 rows. It also identifies the separate browser handoff and native analytics checks from the earlier review.
 
-- `python -m unittest discover -s tests -q`: 32 tests pass.
-- Real SCO: `scripts.verify http://127.0.0.1:58174 --source sco --native --agent` PASS.
-- Clean SCO container: 0.5.0 IPM archive loaded; dataset import 30,938 rows exact; native KPI `994/1667`; humidity 88; native issue count 1; lot quantity 50; dashboard with 4 widgets and axes 2/1; REST core tasks PASS.
-- Browser acceptance: 39 checks on Morning Review; b37fb00 draft-body local/public 13/13 each; public readback 14/14; console 0 errors.
-- Public candidate preview remains Official CSV and No live AI; formal Live AI requires a server-side model config.
+## Operational limits
 
-## Install / upgrade
+Review edits live in the current browser page. Copy or download the reviewed material before reloading. The application does not approve, release, hold or send anything on Sam's behalf. The weather ingestion service can record observations and link inspection issues. The native dashboard was checked server-side. This Community Edition setup lacks the DeepSee Web Portal.
 
-- IPM archive: `holiday-rush-sco-0.5.0.tgz`.
-- In SCO `SC`: `zpm "load /path/holiday-rush-sco-0.5.0.tgz"` then `zpm "list holiday-rush-sco"` reports 0.5.0.
-- Import `/opt/crunchco-dataset` and run `ImportData`, `SetupAnalytics`, `RegisterApi`, `WeatherService.Configure`, `SeedReplay`.
-- The public package release and Open Exchange update are separate, authorized steps.
-
-## Rollback
-
-- `v0.4.1` remains the stable release and IPM package.
-- Do not move/rewrite existing tags or delete the SCO data volume.
-- If formal 0.5.0 deployment fails, switch the service back to 0.4.1 and keep the 0.5.0 artifacts for investigation.
-
-## Known limitations
-
-- SCO CE does not expose DeepSee Web Portal; native evidence is KPI/cube/dashboard definitions and queries, not a portal screenshot.
-- Morning Review state/draft cache is session-only frontend state.
-- Editable standup/action-kit bodies remain English server artifacts.
-- Public Live AI and formal HTTPS deployment are not authorized/performed in this round.
+When evaluating an upgrade, keep a separate instance of the previous working version. To revert, restore its matching backend, UI and data together. Do not mix the 0.5.0 workspace with an older server.

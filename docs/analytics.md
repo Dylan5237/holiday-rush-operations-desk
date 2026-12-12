@@ -9,7 +9,7 @@ No question text and no client IP address is written to the agent metrics table.
 
 ## What is recorded
 
-`Api.post()` writes one row per successful or failed `/agent/ask` or `/agent/brief` request into `agent_metric` in the same SQLite file as the rate limiter:
+On the SQLite path, `Api.post()` attempts to record metrics for `/partner/ask`, `/agent/ask` and `/agent/brief` in `agent_metric`. The session store separately keeps question text, answer text and associated tools so that a user can ask follow-up questions. A client key is also stored for rate limiting. Restrict access to the database, including exports. The access report only uses the metrics table and access log.
 
 - route, timestamp, status and error code;
 - mode (`live`, `replay`, `deterministic`, `disabled`), weather mode and pick day;

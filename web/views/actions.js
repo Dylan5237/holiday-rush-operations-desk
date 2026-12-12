@@ -11,7 +11,7 @@ const CATEGORY = {
 };
 
 const FALLBACK_MATERIALS = [
-  { kind: 'standup-brief', title: 'Standup brief', description: 'Three sentences for the floor huddle, with the decisions you need back.' },
+  { kind: 'standup-brief', title: 'Standup brief', description: 'Review status, decisions and next steps for the floor huddle.' },
   { kind: 'chase-message', title: 'Supplier chase message', description: 'Draft to the selected supplier with the PO, quantity, ETA and the ask.' },
   { kind: 'hold-notice', title: 'Conditional hold notice', description: 'Inspection checklist and prepared hold/reassignment plan; not executed.' },
   { kind: 'customer-impact', title: 'Customer-impact list', description: 'The blocked orders, ranked by promise date, for customer service.' },
@@ -31,7 +31,7 @@ function boundaryOf(artifact) {
   return (section?.blocks || []).find((block) => block.type === 'note')?.text || 'Read-only. No business data was changed and nothing was sent.';
 }
 
-export function createActionsView({ panel, getPickDay, getWeatherMode, getPartner, getChaseContext, onNavigate, onOpenView, onData }) {
+export function createActionsView({ panel, getPickDay, getWeatherMode, getPartner, getChaseContext, getReviewMaterial, regenerateReviewBrief, onNavigate, onOpenView, onData }) {
   const state = {
     mounted: false,
     data: null,
@@ -53,7 +53,7 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
         <header class="actions-head">
           <div class="actions-head-copy">
             <span class="actions-kicker">Prepared materials</span>
-            <p>Partner-prepared materials from the pinned snapshot and the selected decision. Drafts only — nothing is sent or executed.</p>
+            <p>Prepared from the pinned snapshot and the current decisions. Drafts only — nothing is sent or executed.</p>
           </div>
           <div class="actions-head-side" id="actions-head-side"></div>
         </header>
@@ -75,13 +75,20 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
     state.mounted = true;
   }
 
+  // Keep independent, pre-review edits recoverable, but never promote them to
+  // the reviewed handoff. Resolve again on export as well as when rendering.
+  function material(kind) {
+    return getReviewMaterial(kind) || state.cache[kind];
+  }
+
   function materials() {
     const catalog = state.data?.artifacts || [];
     if (!catalog.length) return FALLBACK_MATERIALS;
     return catalog.map((item) => ({
       ...item,
       title: item.title || FALLBACK_MATERIALS.find((row) => row.kind === item.kind)?.title || item.kind,
-      description: item.description || FALLBACK_MATERIALS.find((row) => row.kind === item.kind)?.description || '',
+      // The API catalog describes the default shipment. The review may use a different PO.
+      description: FALLBACK_MATERIALS.find((row) => row.kind === item.kind)?.description || item.description || '',
     }));
   }
 
@@ -90,6 +97,7 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
     if (route.kind && materials().some((item) => item.kind === route.kind)) {
       state.selectedKind = route.kind;
     }
+    state.confirmRegenerate = false;
     state.loading = !getPartner?.();
     state.error = null;
     render();
@@ -150,10 +158,10 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
       ${materials()
         .map((item) => {
           const selected = item.kind === state.selectedKind;
-          const cached = state.cache[item.kind];
+          const cached = material(item.kind);
           return `
             <button type="button" class="actions-item${selected ? ' is-selected' : ''}" data-artifact-kind="${escapeHtml(item.kind)}" aria-pressed="${selected}">
-              <span class="actions-item-top"><span class="actions-category">${escapeHtml(CATEGORY[item.kind] || 'Material')}</span><span class="actions-item-state">${cached ? (cached.edited ? 'Edited' : 'Prepared') : 'Draft'}</span></span>
+              <span class="actions-item-top"><span class="actions-category">${escapeHtml(CATEGORY[item.kind] || 'Material')}</span><span class="actions-item-state">${cached?.blocked ? 'On hold' : cached?.previous != null ? 'Re-check' : cached ? (cached.edited ? 'Edited' : 'Prepared') : 'Draft'}</span></span>
               <span class="actions-item-title">${escapeHtml(item.title)}</span>
               <span class="actions-item-desc">${escapeHtml(item.description || '')}</span>
             </button>`;
@@ -167,7 +175,8 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
   }
 
   function staleReason(kind, cache) {
-    if (!cache?.artifact) return '';
+    if (cache?.previous != null) return 'Review status changed after this brief was edited.';
+    if (!cache?.artifact || cache.signature || cache.reviewedDraft) return '';
     const artifact = cache.artifact;
     if (artifact.scenario?.pickDay && artifact.scenario.pickDay !== getPickDay()) {
       return `Generated for Pick Day ${artifact.scenario.pickDay}; the workspace is now on ${getPickDay()}.`;
@@ -175,7 +184,7 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
     if (artifact.scenario?.weatherMode && artifact.scenario.weatherMode !== getWeatherMode()) {
       return `Generated with the ${artifact.scenario.weatherMode} weather basis; the workspace now uses ${getWeatherMode()}.`;
     }
-    if (kind === 'chase-message') {
+    if (kind === 'chase-message' || kind === 'standup-brief') {
       const chase = getChaseContext?.();
       if (chase) {
         const params = artifact.params || {};
@@ -204,7 +213,18 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
       els.editor.innerHTML = '<div class="today-empty">No prepared materials are available.</div>';
       return;
     }
-    const cache = state.cache[item.kind];
+    const cache = material(item.kind);
+    const earlier = cache !== state.cache[item.kind] && state.cache[item.kind]?.edited
+      ? `<details class="actions-previous"><summary>Earlier standalone edits · outside this review</summary><pre>${escapeHtml(state.cache[item.kind].body)}</pre></details>` : '';
+    if (cache?.blocked) {
+      els.editor.innerHTML = `<div class="today-empty">
+        <h3>${escapeHtml(item.title)}</h3>
+        <p>${escapeHtml(cache.blocked)}</p>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="open-decision">Open the decision in Today →</button>
+        ${earlier}
+      </div>`;
+      return;
+    }
     if (state.artifactLoading && !cache) {
       els.editor.innerHTML = `<div class="today-loading-panel"><span class="today-loading-dot"></span><span>Preparing ${escapeHtml(item.title)} from the engine…</span></div>`;
       return;
@@ -224,12 +244,14 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
         <div>
           <div class="actions-editor-meta"><span class="actions-category">${escapeHtml(CATEGORY[item.kind] || 'Material')}</span><span class="badge badge-draft">Draft · not sent</span></div>
           <h3>${escapeHtml(artifact.title)}</h3>
-          <p>${escapeHtml(item.description || '')}</p>
+          <p>${cache.signature || cache.reviewedDraft ? 'Morning Review · current session' : escapeHtml(item.description || '')}</p>
         </div>
         <div class="actions-editor-actions">
-          <button type="button" class="btn btn-primary btn-sm" data-action="copy">Copy</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-action="download">Download .md</button>
-          <button type="button" class="btn btn-ghost btn-sm" data-action="regenerate">${state.confirmRegenerate ? 'Confirm regenerate' : 'Regenerate'}</button>
+          <button type="button" class="btn btn-primary btn-sm" data-action="copy" ${stale || !cache.body ? 'disabled' : ''}>Copy</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-action="download" ${stale || !cache.body ? 'disabled' : ''}>Download .md</button>
+          ${cache.reviewedDraft
+            ? '<button type="button" class="btn btn-ghost btn-sm" data-action="open-draft">Edit in Today →</button>'
+            : `<button type="button" class="btn btn-ghost btn-sm" data-action="regenerate">${state.confirmRegenerate ? 'Confirm regenerate' : 'Regenerate'}</button>`}
         </div>
       </div>
       <div class="actions-meta-line">
@@ -238,12 +260,17 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
         <span>Pick Day <strong class="mono">${escapeHtml(artifact.scenario?.pickDay || currentContext().pickDay || getPickDay())}</strong></span>
         <span>Read-only · no ERP writes</span>
       </div>
-      ${stale ? `<div class="today-draft-stale ${cache.edited ? 'is-edited' : ''}">
+      ${cache.previous != null ? `<div class="today-draft-stale is-edited">
+        <strong>Review status changed after this brief was edited.</strong>
+        <span>Current preview only. Regenerate before sharing.</span>
+        <details class="actions-previous"><summary>Previous edits · out of date</summary><pre>${escapeHtml(cache.previous)}</pre></details>
+      </div>` : stale ? `<div class="today-draft-stale ${cache.edited ? 'is-edited' : ''}">
         <strong>${cache.edited ? 'Manual edits may not match the current context.' : 'This material is out of date.'}</strong>
         <span>${escapeHtml(stale)} Regenerating replaces the current text${cache.edited ? ' and your manual edits' : ''}.</span>
         <button type="button" class="btn btn-secondary btn-xs" data-action="regenerate">${state.confirmRegenerate ? 'Confirm regenerate' : 'Regenerate'}</button>
       </div>` : ''}
-      <textarea class="actions-body" id="actions-body" spellcheck="true">${escapeHtml(cache.body)}</textarea>
+      ${earlier}
+      <textarea class="actions-body" id="actions-body" spellcheck="true" ${cache.reviewedDraft || stale ? 'readonly' : ''}>${escapeHtml(cache.body)}</textarea>
       <p class="actions-boundary">${escapeHtml(boundaryOf(artifact))}</p>
       <div class="actions-sources">
         <div class="actions-sources-head">Verified sources</div>
@@ -258,7 +285,13 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
 
   async function ensureArtifact(kind, force = false) {
     if (!kind) return;
-    if (state.cache[kind] && !force) return;
+    const handoff = getReviewMaterial(kind);
+    if (handoff) {
+      if (force && handoff.signature) regenerateReviewBrief();
+      render();
+      return;
+    }
+    if (state.cache[kind] && !force && (state.cache[kind].edited || !staleReason(kind, state.cache[kind]))) return;
     if (force && state.cache[kind]?.edited && !state.confirmRegenerate) {
       state.confirmRegenerate = true;
       render();
@@ -272,7 +305,7 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
     render();
     try {
       const params = {};
-      if (kind === 'chase-message') {
+      if (kind === 'chase-message' || kind === 'standup-brief') {
         const chase = getChaseContext?.();
         if (chase) {
           params.lineId = chase.lineId;
@@ -321,7 +354,10 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
     }
     const action = event.target.closest('[data-action]')?.getAttribute('data-action');
     if (!action) return;
-    const cache = state.cache[state.selectedKind];
+    const cache = material(state.selectedKind);
+    if (action === 'copy' || action === 'download') {
+      if (!cache?.body || cache.blocked || staleReason(state.selectedKind, cache)) return;
+    }
     if (action === 'copy' && cache) {
       copyText(cache.body).then((ok) => {
         const button = els.editor.querySelector('[data-action="copy"]');
@@ -349,6 +385,10 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
       ensureArtifact(state.selectedKind, true);
       return;
     }
+    if (action === 'open-draft') {
+      onOpenView('brief', { decision: DECISION_FOR_KIND[state.selectedKind], tab: 'draft' });
+      return;
+    }
     if (action === 'open-decision') {
       if (typeof onOpenView === 'function') {
         onOpenView('brief', { decision: DECISION_FOR_KIND[state.selectedKind] || 'candy-canes' });
@@ -358,9 +398,12 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
 
   function onInput(event) {
     if (event.target.id !== 'actions-body') return;
-    const cache = state.cache[state.selectedKind];
-    if (!cache) return;
+    const cache = material(state.selectedKind);
+    if (!cache || cache.blocked || cache.reviewedDraft || staleReason(state.selectedKind, cache)) return;
     cache.body = event.target.value;
+    els.editor.querySelectorAll('[data-action="copy"], [data-action="download"]').forEach((button) => {
+      button.disabled = !cache.body;
+    });
     cache.edited = true;
     state.confirmRegenerate = false;
     const stateTag = els.list.querySelector(`[data-artifact-kind="${state.selectedKind}"] .actions-item-state`);

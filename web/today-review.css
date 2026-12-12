@@ -276,6 +276,15 @@
 .today-review-item-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
 .today-review-item-actions .today-link { font-size: 9.5px; }
 .today-review-empty { margin: 4px 0; font-size: 9.5px; color: var(--text-secondary); }
+.today-review-stale-copy details, .actions-previous { cursor: pointer; font-size: 11px; }
+.today-review-stale-copy pre, .actions-previous pre {
+  max-height: 8rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+  font: inherit;
+}
 .today-review-brief-card { display: flex; flex-direction: column; overflow: hidden; }
 .today-review-brief-head { flex: 0 0 auto; align-items: flex-start; }
 .today-review-brief-head > div { min-width: 0; }

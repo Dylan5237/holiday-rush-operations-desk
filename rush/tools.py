@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 import re
 
-from .data import SNAPSHOT, RequestError, units
+from .data import SNAPSHOT, RequestError, label, units
 from .metrics import warehouse_overview
 from .policies import RECEIPT_ITEM, compare as compare_policies, load_maximum_plans
 from .weather_production import production_stats
@@ -35,6 +35,8 @@ def _weather_context(view):
         "issueState": view.get("issueState"),
         "outdoorOnly": True,
         "observedClock": view.get("observedClock"),
+        "latestOutdoorRHPct": view["observations"][-1]["humidity"] if view.get("observations") else None,
+        "inspectionThresholdPct": view.get("threshold"),
     }
 
 
@@ -125,6 +127,8 @@ def _int(value, name, default=None):
         if default is not None:
             return default
         raise RequestError("INVALID_QUANTITY", f"{name} is required")
+    if isinstance(value, bool) or not isinstance(value, (int, str)):
+        raise RequestError("INVALID_QUANTITY", f"{name} must be a whole number")
     try:
         number = int(value)
     except (TypeError, ValueError) as error:
@@ -140,6 +144,27 @@ def _order_stub(row):
         "committedShipDate": row["committedShipDate"], "remainingBaskets": row["remainingBaskets"],
         "ready": row["ready"], "shortages": row.get("shortages", []),
     }
+
+
+def receipt_unit(item):
+    # Candy Canes (12 ct) is stocked by the finished pack. A line contains many packs.
+    return "pack" if item == RECEIPT_ITEM else "unit"
+
+
+def _receipt_target(dispatch, result):
+    target = result["target"]
+    row = result["orders"][dispatch.rank[target["orderId"]] - 1]
+    return {**_order_stub(row), "minimumQualifiedQty": target["minimumQualifiedQty"],
+            "reason": target["reason"]}
+
+
+def _reassignment_groups(orders):
+    """Count each order once, including orders filled from several lots."""
+    counts = Counter(tuple(sorted({(lot["lotId"], lot["expirationDate"]) for lot in row["simulatedLots"]}))
+                     for row in orders)
+    return [{"orderCount": count,
+             "lots": [{"lotId": lot, "expirationDate": expiry} for lot, expiry in group]}
+            for group, count in counts.items()]
 
 
 def _dedupe_evidence(items):
@@ -164,6 +189,7 @@ class DeskTools:
         self.max_plans = load_maximum_plans()
         self._dispatch = {}
         self.question = ""
+        self.focus_lot_id = None
 
     def dispatch(self, pick_day=None):
         key = pick_day or None
@@ -250,14 +276,23 @@ class DeskTools:
         prior_result = d.simulate(orderId, receipt, comparison_quantity, 0)
         summary = dict(result["summary"])
         summary["deltaReady"] = summary["simulatedReady"] - len(d.baseline)
-        target = result["target"]
+        target = _receipt_target(d, result)
+        prior_target = _receipt_target(d, prior_result)
         line = d.inbound.get(shipmentLineId)
         line_quantity = units(line["Quantity"]) if line else None
+        supplier_id = d.shipments[line["ShipmentId"]]["SupplierId"]
+        unit = receipt_unit(sku)
+        changed = result["enteredOrders"][:8] + result["displacedOrders"][:8]
         return {
             "ok": True, "context": result["context"], "summary": summary,
+            "basis": ("Changes at the requested quantity are relative to comparison.receiptQty. "
+                      "Changes inside comparison are relative to zero receipt. Check target.ready separately."),
             "comparison": {
                 "receiptQty": comparison_quantity,
                 "ready": prior_result["summary"]["simulatedReady"],
+                "target": prior_target,
+                "enteredOrders": [_order_stub(row) for row in prior_result["enteredOrders"][:8]],
+                "displacedOrders": [_order_stub(row) for row in prior_result["displacedOrders"][:8]],
                 "comparisonEnteredCount": prior_result["summary"]["enteredCount"],
                 "comparisonDisplacedCount": prior_result["summary"]["displacedCount"],
                 "comparisonNetChange": prior_result["summary"]["netChange"],
@@ -266,6 +301,7 @@ class DeskTools:
             "receiptLine": {
                 "shipmentLineId": shipmentLineId,
                 "itemId": line["ProductId"] if line else sku,
+                "unit": unit, "supplierName": label(d.suppliers.get(supplier_id, {}), supplier_id),
                 "quantity": line_quantity,
                 "receivedQty": quantity,
                 "remainingQty": max(line_quantity - quantity, 0) if line_quantity is not None else None,
@@ -283,22 +319,21 @@ class DeskTools:
                  "reasonText": row.get("reasonText")}
                 for row in result["displacedOrders"][:8]
             ],
-            "target": {
-                "orderId": target["orderId"], "ready": target["ready"],
-                "minimumQualifiedQty": target["minimumQualifiedQty"],
-                "shortages": target["shortages"], "reason": target["reason"],
-            },
+            "target": target,
             "_summary": (
-                f"Receipt {extraQty} vs {compareToExtra} of {sku}: ready {summary['comparisonReady']} -> "
-                f"{summary['simulatedReady']}; entered {summary['enteredCount']}, displaced "
-                f"{summary['displacedCount']}; target ready={target['ready']}, "
+                f"{sku} ({unit}), target rank {target['rank']} {target['customerName']}. "
+                f"At {comparison_quantity}: {summary['comparisonReady']} ready, target ready={prior_target['ready']}. "
+                f"At {quantity}: {summary['simulatedReady']} ready, target ready={target['ready']}. "
+                f"Entered {summary['enteredCount']}, displaced {summary['displacedCount']}, "
                 f"minimum qualified={target['minimumQualifiedQty']}."
                 + (f" Date resolution: {'; '.join(date_resolution)}" if date_resolution else "")
             ),
-            "evidence": [
-                _evidence("order", orderId, f"Target order {orderId[:8]}"),
+            "evidence": _dedupe_evidence([
+                _evidence("order", orderId, f"Target rank {target['rank']} · {target['customerName']}"),
                 _evidence("shipment", shipmentLineId, "Inbound shipment line"),
-            ],
+                *[_evidence("order", row["orderId"], f"Order rank {row['rank']} · {row['customerName']}")
+                  for row in changed + prior_result["enteredOrders"][:8] + prior_result["displacedOrders"][:8]],
+            ]),
         }
 
     def tool_minimum_receipt(self, orderId, shipmentLineId, sku, availableDate, expirationDate, pickDay=None):
@@ -336,6 +371,7 @@ class DeskTools:
         d = self.dispatch(_date(pickDay, "pickDay"))
         result = d.simulate_lot_hold(lotId)
         summary = result["summary"]
+        groups = _reassignment_groups(result["reassignedOrders"])
         return {
             "ok": True, "context": result["context"], "readOnly": True, "lot": result["lot"],
             "summary": summary,
@@ -343,9 +379,14 @@ class DeskTools:
             "reassignedCount": summary["reassignedCount"],
             "newlyReadyCount": summary["newlyReadyCount"],
             "readyDelta": summary["netChange"],
-            "readyDrop": abs(summary["netChange"]),
+            "readyDrop": max(0, -summary["netChange"]),
+            "reassignmentGroups": groups,
+            "availability": ("All remaining eligible units of this item are allocated. No replacement lot "
+                             "can also fill a blocked order without a new supply or allocation decision."
+                             if summary["unallocatedEligibleQty"] == 0 else
+                             "Unallocated units alone do not prove an order can be filled."),
             "sample": {
-                "note": "Sample rows are capped at 8 for readability; use the count fields for totals.",
+                "note": "Examples only. Use reassignmentGroups for all post-hold lot combinations.",
                 "blockedOrders": [_order_stub(row) for row in result["blockedOrders"][:8]],
                 "reassignedOrders": [
                     {**_order_stub(row), "baselineLots": row["baselineLots"], "simulatedLots": row["simulatedLots"]}
@@ -357,9 +398,12 @@ class DeskTools:
                 f"Hold {result['lot']['quantity']} units of {result['lot']['itemName']}: ready "
                 f"{summary['baselineReady']} -> {summary['simulatedReady']}; blockedCount "
                 f"{summary['blockedCount']} orders, reassignedCount {summary['reassignedCount']} orders, "
-                f"newlyReadyCount {summary['newlyReadyCount']} orders; readyDelta {summary['netChange']} "
-                f"({abs(summary['netChange'])} ready order lost); native stock unchanged. "
-                "Sample rows are capped at 8; use the count fields for totals."
+                f"newlyReadyCount {summary['newlyReadyCount']} orders; readyDelta {summary['netChange']}. "
+                f"Unallocated eligible units after picking: {summary['unallocatedEligibleQty']}. "
+                "Native stock unchanged. For samples, use the count fields for totals. "
+                "Reassigned orders by post-hold lot expiry: "
+                + (", ".join(f"{group['orderCount']} to " + " + ".join(lot['expirationDate'] or "unknown"
+                             for lot in group["lots"]) for group in groups) or "none")
             ),
             "evidence": _dedupe_evidence([
                 _evidence("lot", lotId, result["lot"]["itemName"]),
@@ -367,8 +411,8 @@ class DeskTools:
                    for row in result["blockedOrders"][:3]],
                 *[
                     _evidence("lot", lot["lotId"], f"Replacement lot {lot['lotId'][:8]} for a reassigned order")
-                    for row in result["reassignedOrders"][:8]
-                    for lot in row["simulatedLots"]
+                    for group in groups
+                    for lot in group["lots"]
                 ],
             ]),
         }
@@ -474,7 +518,12 @@ class DeskTools:
         evidence = []
         for plan_key, plan in plans.items():
             evidence.append(_evidence("policy", f"policy-{plan_key}", f"{plan_key} plan"))
-            for order_id in ([plan["earliestDisplaced"]["orderId"]] if plan.get("earliestDisplaced") else []) + list(plan.get("displacedOrderIds") or []):
+            plan["displacedOrders"] = [
+                {"orderId": key, "rank": d.rank[key],
+                 "committedShipDate": d.order_by_id[key]["CommittedShipDate"][:10]}
+                for key in plan["displacedOrderIds"]
+            ]
+            for order_id in plan["displacedOrderIds"]:
                 if not any(item["id"] == order_id for item in evidence):
                     rank = d.rank.get(order_id)
                     evidence.append(_evidence("order", order_id, f"Rank {rank} displaced by {plan_key} policy"))
@@ -539,7 +588,7 @@ class DeskTools:
             recommended = priorities[0]
             past_lines = [row for row in priorities if row["etaPastSnapshot"]]
             same_unlock = bool(past_lines) and all(
-                row["unlockableOrders"] == recommended["unlockableOrders"] for row in past_lines
+                row["enteredOrderIds"] == recommended["enteredOrderIds"] for row in past_lines
             )
             if same_unlock:
                 deciding = (
@@ -571,6 +620,7 @@ class DeskTools:
                 "earliestRank": row["earliestRank"],
             })
             supplier["shipmentLines"] += 1
+            supplier["pastEtaLines"] = supplier.get("pastEtaLines", 0) + int(row["etaPastSnapshot"])
             supplier["quantity"] += row["quantity"]
             supplier["affectedOrdersSum"] += row["affectedOrders"]
             supplier["unlockableOrdersSum"] += row["unlockableOrders"]
@@ -611,6 +661,7 @@ class DeskTools:
         return {
             "ok": True, "context": d.context(),
             "ready": len(d.baseline), "blocked": len(d.ids) - len(d.baseline),
+            "lineCount": len(priorities), "pastEtaCount": past_count,
             "totalQuantity": total_quantity,
             "counting": "Supplier rows use order-ID unions; line counts are not additive. jointUnlockableOrders is a separate joint-arrival simulation.",
             "recommendedLineId": recommended_line_id,
@@ -664,24 +715,32 @@ class DeskTools:
                 "eligibleQty": sum(units(lot["Quantity"]) for lot in eligible),
                 "earliestExpiry": min(lot["ExpirationDate"][:10] for lot in eligible),
             })
-            items.append({"itemId": item, "itemName": name, "readyOrders": ready, "blockedOrders": blocked})
+            items.append({"itemId": item, "itemName": name, "eligibleLots": len(eligible),
+                          "readyOrders": ready, "blockedOrders": blocked})
             affected_orders.update(orders)
         confirmed = state == "high"
+        lot_count = sum(row["eligibleLots"] for row in lots)
+        focused = d.lot_details(self.focus_lot_id) if self.focus_lot_id else None
         return {
             "ok": True, "mode": view["mode"], "state": state, "outdoorOnly": view["outdoorOnly"],
             "issueId": view["issueId"], "weatherContext": _weather_context(view),
             "items": items, "lots": lots,
+            "itemCount": len(items), "lotCount": lot_count,
+            "focusedLot": focused,
             "affectedOrders": len(affected_orders),
             "assumptions": [
+                "Read latestOutdoorRHPct for the observation. The threshold in the issue ID is not a reading.",
                 "Outdoor humidity is only an inspection trigger; it is not measured indoor exposure.",
                 "The candidate scope lists soft-goods lots and the orders that consume them.",
             ],
             "_summary": (
-                f"Humidity {state}: {len(lots)} soft-goods lots and {len(affected_orders)} orders "
-                f"depend on them; confirmed high signal={confirmed}, issue={view['issueId'] or 'none'}."
+                f"Humidity {state}: {lot_count} eligible lots across {len(items)} soft-goods items. "
+                f"{len(affected_orders)} orders use those items. Inspection triggered={confirmed}, "
+                f"issue={view['issueId'] or 'none'}."
             ),
             "evidence": (
                 ([_evidence("issue", view["issueId"], "SCO inspection issue")] if view["issueId"] else [])
+                + ([_evidence("lot", focused["lotId"], focused["itemName"])] if focused else [])
                 + [_evidence("item", item["itemId"], item["itemName"]) for item in items]
             ),
         }

@@ -4,7 +4,9 @@ Date: 2026-12-08 · Pinned dataset `90f15b90705043aab2cd79092db925acc3604a62`
 
 ## Definition
 
-Protected Promise Optimization is a MILP policy with one extra hard constraint: every order that
+The [offline builder](../scripts/build_policy_plans.py) uses SciPy's `milp` with HiGHS to solve the pinned scenarios. It stores the selected order IDs in [policy-plans.json](../data/policy-plans.json). The [runtime](../rush/policies.py) looks up each stored plan by pick day and receipt quantity. It does not need SciPy or run a fresh optimization per question.
+
+Protected Promise adds a hard constraint. Every order that
 
 1. was already overdue at the snapshot (`CommittedShipDate < 2026-12-11`), and
 2. is ready in the promise-date baseline,
@@ -31,13 +33,13 @@ This is deliberately narrower than "protect every order": only promises that wer
 | 2026-12-18 | +25 | 143 | 150 | 149 | 1 | 0 |
 | 2026-12-18 | +50 | 153 | 162 | 162 | 1 | 0 |
 
-The protected plan gives up at most one ready order when the unconstrained maximum would displace an overdue promise, and gives up nothing when the maximum already protects them.
+In the evaluated scenarios above, the protected plan gives up at most one ready order when the unconstrained maximum would displace an overdue promise, and gives up nothing when the maximum already protects them.
 
 ## Decision
 
-Include it in the product as an explicit **Protected promise** policy row in the policy comparison. Keep **Promise-date** as the default recommendation; Protected Promise Optimization is the safest count-first alternative when extra volume is required. Do not call it a guarantee: it uses the same stock-only assumptions as the other plans and does not model supplier arrival timing or FEFO expiry.
+The desk shows **Protected promise** as an alternative and keeps **Promise-date** as the default. At +0 on December 14 the protected plan still displaces two other orders. These scenarios compare stock allocation only. They do not forecast supplier arrival or simulate FEFO expiry.
 
-Reproduce with:
+To reproduce the offline comparison, install SciPy and NumPy in a separate development environment. From the project root run
 
 ```shell
 python scripts/evaluate_protected_policy.py .local/official-template/dataset

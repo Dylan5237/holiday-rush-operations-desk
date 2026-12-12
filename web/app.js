@@ -323,7 +323,9 @@ const views = {
     getPickDay: () => state.pickDay,
     getWeatherMode: () => state.weatherMode,
     getPartner: () => state.partner,
-    getChaseContext: () => views.brief.getChaseContext?.(),
+    getChaseContext: () => views.brief.getChaseContext(),
+    getReviewMaterial: (kind) => views.brief.getReviewMaterial(kind),
+    regenerateReviewBrief: () => views.brief.regenerateReviewBrief(),
     onNavigate: handleEvidenceNavigation,
     onOpenView: (viewId, route) => activateView(viewId, { route: route || {}, historyMode: 'push' }),
     onData: (data) => {
@@ -394,7 +396,7 @@ function renderSideSource() {
   const live = state.health.source === 'sco';
   dom.sideSourceDot.className = `side-source-dot ${live ? 'is-live' : 'is-csv'}`;
   dom.sideSourceText.textContent = live ? 'Live SCO engine' : 'Official CSV engine';
-  dom.sideSourceMeta.textContent = `Dataset ${String(state.health.datasetVersion || '').slice(0, 10) || '—'} · zero writes`;
+  dom.sideSourceMeta.textContent = `Dataset ${String(state.health.datasetVersion || '').slice(0, 10) || '—'} · stock unchanged`;
 }
 
 async function loadHealth() {
@@ -565,11 +567,12 @@ function activateView(viewId, { route = {}, historyMode = 'push', focusPanel = f
   } else if (historyMode === 'replace') {
     window.history.replaceState(null, '', targetHash);
   }
-  const shouldLoad = state.dirtyViews.has(viewId) || Object.keys(route).length > 0;
+  const shouldLoad = viewId === 'actions' || state.dirtyViews.has(viewId) || Object.keys(route).length > 0;
   if (shouldLoad && !skipLoad) {
     loadView(viewId, route);
   } else if (viewId === 'brief') {
     views.brief.mount();
+    views.brief.refresh();
   }
   if (viewId !== 'brief' && !state.partner) {
     loadPartnerSummary();
@@ -692,9 +695,9 @@ function renderScoModalBody() {
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
   const scoUrl = (window.__HOLIDAY_RUSH_SCO_URL__ || (local ? 'http://127.0.0.1:58173' : '')).replace(/\/+$/, '');
   const apiUrl = new URL(getApiBase(), window.location.origin).href;
-  const onHand = summary.eligibleOnHand !== null && summary.eligibleOnHand !== undefined
-    ? formatInt(summary.eligibleOnHand)
-    : '—';
+  const bottleneck = state.partner?.situation?.bottleneck;
+  const stock = summary.eligibleOnHand ?? (bottleneck?.itemId === summary.sku ? bottleneck.eligibleOnHand : null);
+  const onHand = stock != null ? formatInt(stock) : '—';
   const weather = state.latestWeather;
   const station = normalizeStation(weather?.station);
   const latestObs = weather?.observations?.at(-1);

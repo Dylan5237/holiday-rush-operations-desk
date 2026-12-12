@@ -1,96 +1,119 @@
-<p align="center">
-  <img src="https://github.com/Dylan5237/holiday-rush-operations-desk/raw/main/docs/logo-badge.png" width="112" alt="Holiday Rush AI Operations Desk icon">
-</p>
-
 # Holiday Rush AI Operations Desk
 
-**TL;DR** — Holiday Rush AI Operations Desk helps Sam decide which orders to pack or pause after a batch hold, and which overdue shipment to chase. The default **AI Briefing** turns the pinned SCO snapshot into a Monday-morning decision brief; **Ask the desk** plans over read-only tools while the deterministic engine computes every number. Read-only SCO simulations show which orders switch lots, become ready or leave the ready queue. Try the [SCO-backed online demo](https://43.139.159.100/holiday-rush/), watch the [application walkthrough on YouTube](https://www.youtube.com/watch?v=LfanntUNMYc) or follow [the local setup](#run-locally-with-sco).
+**TL;DR** — Sam has 20 minutes before the warehouse standup. Of 140 orders due, 23 need the same missing item. Holiday Rush uses InterSystems Supply Chain Orchestrator (SCO) to show which shipment to chase, whose order a partial delivery would protect and when to inspect a lot. In 0.5.0, **Morning Review** turns those decisions into an editable handoff. **Ask Partner** can use 14 read-only tools to explain the evidence. Sam decides what to send.
 
-![AI Briefing: live model headline, metrics, chase actions and policy comparison over the pinned SCO snapshot](https://github.com/Dylan5237/holiday-rush-operations-desk/raw/main/docs/screenshot-brief.png)
+[Public SCO demo](https://43.139.159.100/holiday-rush/) · [Public walkthrough on YouTube](https://www.youtube.com/watch?v=LfanntUNMYc) · [Source](https://github.com/Dylan5237/holiday-rush-operations-desk) · [Open Exchange](https://openexchange.intersystems.com/package/Holiday-Rush-AI-Operations-Desk-1)
 
-## Demo
+The public demo and 3:49 video show **0.4.1**, which opens on AI Briefing. To review **0.5.0**, run this source locally and open **Today**. The full review works without a model key.
 
-[![Watch the demo — Holiday Rush AI Operations Desk](https://github.com/Dylan5237/holiday-rush-operations-desk/raw/main/docs/video-thumbnail.jpg)](https://www.youtube.com/watch?v=LfanntUNMYc)
+![Holiday Rush AI Operations Desk on InterSystems SCO](docs/readme-hero-0.5.0.png)
 
-A 3:49 walkthrough: Sam's Monday morning with 140 gift-basket orders, the AI Briefing and its order-ID unions, the supplier question with its verified record chips and read-only tool trace, a follow-up that resolves "January 14" to 2027, Protected Promise Optimization, the advisory humidity signal with its native SCO inspection issue, and the grounding and native evidence chain behind the answer.
+## Two-minute review path
 
-## AI decision layer
+1. In **Today**, keep the December 11 ERP snapshot, December 14 pick day and Synthetic Demo Replay. The desk shows **117 ready, 23 blocked, 50 packs short**.
+2. Start **Morning Review**. Select Cocoa Ridge's 440-pack line. Compare two packs against one, both arriving December 14. **118 orders** are ready in both cases. Expand the changed orders. Main Street Market (#92) enters and Snowcap Outfitters (#98) leaves. Carry two packs into the draft, add a request for a dock ETA and mark the step reviewed.
+3. Inspect the gingerbread risk. Outdoor humidity of **88%** is a simulated signal. If quality control holds the lot, 41 orders change lots and Riverbend Pharmacy (#139) loses coverage. Review the conditional notice.
+4. Compare the policies. Protected Promise reaches **120** with zero previously covered overdue orders displaced. Keep the default promise-date plan for this run. Confirm and open the **8:00 AM Standup Brief**. Review the same text and edited supplier message in **Action Kit**.
+5. Return to the first decision and choose Harvest Hollow's 280-pack line. The summary drops to **2/3 reviewed**. The previous purchasing instruction disappears from the current brief. Regenerate and recheck to hand off the new purchase order.
 
-The **AI Briefing** tab is the default landing view. A live model plans and explains; the deterministic Holiday Rush engine computes every number through 14 read-only tools. The model cannot write to SCO, run SQL, or invent inventory. Sam makes the decision.
-
-- **Brief**: 23 blocked orders, the binding Candy Canes shortage, three past-ETA chase lines, and a policy comparison. Promise-date keeps 117 orders ready. Smaller-orders-first reaches 121 but enters 12 and displaces 8, including 4 overdue promises; its net ready change is +4, not +12. The unprotected maximum reaches 121 with 1 overdue displaced. **Protected Promise Optimization** locks every already-ready overdue promise and reaches 120 with 0 overdue displaced. The brief explains the trade-off instead of hiding it.
-- **Ask the desk**: tool-calling questions over orders, receipts, lots, suppliers, humidity and policies. A bounded server-side session (4 turns, 30 minutes, keyed by pick day and humidity basis) lets follow-ups reuse the prior order, shipment line and simulation parameters and re-call the tools. Answers carry record links that are marked verified only when they match a tool result, plus a read-only tool trace.
-- **Consistent scenario**: Briefing, Ask and Humidity share one `pickDay + weatherMode` context. The UI labels the humidity basis as Synthetic Demo Replay, Recorded Observation or Live NWS Observation, and every tool result carries the same label.
-- **Grounding**: the answer is checked twice. Numeric tokens must match a tool field or a documented derived field, and key business claims (`ready`, `blocked`, `entered`, `displaced`, `overdue`, `baskets`, `minimum`, `rank`, `unlock`, `affected`) must match the corresponding tool fields. Unmatched figures and unverified records stay visible in a Grounding report; they are not hidden.
-- **Graceful fallback**: without a model key the same brief is rendered deterministically, and recorded answers replay canonical live responses. Every workbench tab remains fully usable.
-- **Server-side only**: the API key lives in a server file (mode 600) or an environment variable, never in the browser, repository or logs. Per-IP limits are a 2-second interval and 30 requests per hour, with a 2M daily token budget. Questions are capped at 500 characters; each answer uses at most 4 rounds and 6 read-only tool calls.
-
-![Ask the desk: live answer with verified record chips and a read-only tool trace](https://github.com/Dylan5237/holiday-rush-operations-desk/raw/main/docs/screenshot-ask.png)
-
-The custom agent was chosen after checking the SCO Community Edition image. The image contains `SC.Core.AI.*` and `/api/SC/scai/v1`, but the shipped assistant does not expose custom tool or agent registration and requires Azure bring-your-own-license. The application therefore keeps the deterministic SCO capabilities and adds its own guarded tool layer. The decision, the inspected class surface and the trade-offs are recorded in [ADR 0001](docs/adr/0001-custom-agent-over-native-assistant.md).
-
-The native evidence chain is not replaced. The application still builds two DeepSee cubes (`HolidayRushSupplier`, `HolidayRushHumidity`), registers two SCO Business KPIs, reads native inspection issues, and creates a native `HolidayRushWarehouse.dashboard` with KPI scorecards and cube pivots. `HolidayRush.Install.DashboardEvidence()` opens that dashboard and queries both cubes at runtime.
-
-![AI decision layer: browser, IRIS/SCO dispatch, AgentService, 14 read-only tools, DeepSeek API, deterministic engine and guardrails](https://github.com/Dylan5237/holiday-rush-operations-desk/raw/main/docs/architecture-ai.png)
-
-## What the evidence says
-
-On the pinned December 11 snapshot, the promise-date policy packs **117 of 140** orders for December 14. A smaller-orders-first policy packs **121**, but 12 orders enter the ready queue, 8 already-ready orders leave it, and the net ready change is **+4**. Across the 16 pick-day and receipt combinations, 12 change the ready set. [Protected Promise Optimization](docs/protected-policy.md) reaches **120** with **0 overdue promises displaced**, versus the unprotected maximum's 121 with 1 overdue displaced. The application keeps promise-date as the default and shows both the entered and displaced orders. [Evaluation](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/docs/evaluation.md) describes the comparison and its limits.
-
-A reproducible three-run comparison on the same receipt decision records four deterministic API requests at a 53 ms mean versus one agent question at a 6.7 s mean, with the same 117 → 118 ready result; the agent returns a grounded explanation, while the deterministic path is much faster and returns raw payloads. The measurement and its limits are in [Workflow efficiency](docs/evaluation.md#workflow-efficiency-deterministic-path-vs-agent).
-
-The supplier chase totals are order-ID unions, not sums of line counts. On December 14, Harvest Hollow and Cocoa Ridge each report 23 affected and 23 unlockable orders; naive line sums would report 46 and 92. The audit and the separate joint-arrival simulation are in [Chase-priority counting audit](docs/chase-priorities.md).
-
-![Monday Dispatch: 117 of 140 orders ready, with the blocked order and minimum qualified receipt panel open](https://github.com/Dylan5237/holiday-rush-operations-desk/raw/main/docs/screenshot-dispatch.png)
+When **Live AI** is available, open **Ask Partner** from Step 1 before switching suppliers. Ask “What makes Cocoa Ridge the top chase priority today?” Then ask “If Cocoa Ridge slips again, what is our fallback line and how many orders does it cover?” Inspect **Uses prior turns**, the **Grounding report**, the **Read-only tool trace** and a linked supplier record.
 
 ## Run locally with SCO
 
-From the repository root, use Python 3.10+, Git, Docker Compose v2 and a running Docker engine with access to the InterSystems container registry. The installer downloads the pinned official data and gateway configuration, pulls missing images and imports the snapshot into an isolated SCO Community Edition `2026.1-1.7.3` container. The gateway and the review UI bind to loopback.
+Use the 0.5.0 source folder, Python 3.10+, Git, Docker Compose v2 and a running Docker engine with access to the InterSystems container registry. From the repository root run
 
 ```shell
 python scripts/setup.py --serve
 ```
 
-Setup prints `HOLIDAY_RUSH_INSTALL_OK`. Open [http://127.0.0.1:58174](http://127.0.0.1:58174). The snapshot and synthetic weather demonstration run without API keys. In another terminal, run the verification command from the same repository:
+Setup retrieves the pinned official dataset and gateway configuration, starts SCO Community Edition `2026.1-1.7.3` and imports the snapshot. Look for `HOLIDAY_RUSH_INSTALL_OK`, open [the local desk](http://127.0.0.1:58174/) and check for **Live SCO**. The gateway binds to loopback on port 58173. In a second terminal in the same folder run
 
 ```shell
-python -m scripts.verify http://127.0.0.1:58174 --source sco --native --agent
+python -m scripts.verify http://127.0.0.1:58174 --source sco --native
+python -m unittest discover -s tests -q
 ```
 
-The script verifies dispatch, batch holds, FEFO, supplier delivery, humidity, warehouse overview and weather poll statistics through HTTP. With `--agent` it also checks weather-labelled briefs, a live tool-calling answer, a bounded two-turn follow-up, cross-session isolation, grounding and input validation. The native checks read SCO KPIs, the dashboard definition, both cube queries, the original lot quantity and IRIS Production errors, replay the synthetic humidity event twice, and check that SCO still holds one inspection issue for the fixture. The [0.4.0 acceptance evidence](docs/acceptance-0.4.0.md) maps each frozen-contract item to its test, verifier or runtime artifact. The [lightweight access report](docs/analytics.md) explains the anonymous traffic and AI usage metrics.
+The native check uses the local Compose instance. It replays the demo humidity signal and checks that it maps to one inspection issue. Expect PASS for the allocation, lot, supplier, weather and native checks. A key is optional. The separate `--agent` check can make billable requests when a provider is configured. The status endpoint and an answer's `mode` tell you whether a live model was used.
 
-Deterministic regression tests are also available:
+### Install the backend with IPM
 
-```shell
-python -m unittest discover -s tests -v
+For an existing SCO instance, the **public registry** provides the released backend. In namespace `SC` run
+
+```objectscript
+zpm "install holiday-rush-sco"
+zpm "list holiday-rush-sco"
 ```
 
-The installer clones the pinned dataset into `.local/official-template/dataset`. To reuse an existing checkout of revision `90f15b90705043aab2cd79092db925acc3604a62`, pass that path:
+The verified public version is **0.4.1**. To reproduce **0.5.0** from a local archive instead, use a fresh instance and the path visible to IRIS.
 
-```shell
-python scripts/setup.py --serve --dataset .local/official-template/dataset
+```objectscript
+zpm "load /path/to/holiday-rush-sco-0.5.0.tgz"
+zpm "list holiday-rush-sco"
 ```
 
-The Compose volume keeps the imported snapshot and inspection event linkage on restart. The command `docker compose stop` stops only the contest project and retains its data.
+Check that the latter lists `holiday-rush-sco 0.5.0`. IPM installs server components. Follow the [initialization steps](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/docs/ipm.md) for the CrunchCo data, Production, analytics and REST service. A successful import reads back **30,938 of 30,938 rows**. Serve the matching browser UI from the source folder with `python serve.py --sco-url http://127.0.0.1:58173` when the gateway uses that port.
 
-For separate terminals, run `python scripts/setup.py` followed by `python serve.py --sco-url http://127.0.0.1:58173`.
+## What changes when the second pack arrives?
 
-## Two-minute review path
+Each of ten inbound lines could cover the same 23 order IDs. Summing their impact would count the same customers ten times. The desk groups orders by ID, ranks shipments and keeps the underlying records one click away.
 
-1. **Read the Monday brief.** Open the [online demo](https://43.139.159.100/holiday-rush/) or the local workbench. **AI Briefing** is the default tab. It names the 23 blocked orders, the Candy Canes shortage and the three past-ETA lines to chase, then compares the promise-date, smaller-orders-first and maximum policies. The badge shows whether the answer is live, recorded or deterministic.
-2. **Ask why.** Select **Ask the desk** and choose a suggested question, or type your own. The answer names the supplier and the records behind it. Select a verified order, supplier, item or shipment chip to open the corresponding workbench view. Expand **Read-only tool trace** to see which deterministic tools were called.
-3. **See what a batch hold changes.** Select **Run Lot Hold Demo** from the [online demo](https://43.139.159.100/holiday-rush/) or the local workbench. Holding a batch of 50 gingerbread units lowers ready orders from 117 to 116. Expand the results to see the shortage on order rank 139 and the 41 orders that can switch lots. Use **FEFO Lot Picker** to try another lot.
+![Today shows the review queue, recommended shipment and order-ID union](docs/screenshot-today-0.5.0.png)
 
-   ![Lot Hold Demo: ready orders fall from 117 to 116, 41 orders are reassigned and one is blocked](https://github.com/Dylan5237/holiday-rush-operations-desk/raw/main/docs/screenshot-lot-hold.png)
+Four lines are past their estimated arrival dates at the snapshot. Only one of the four comes from Cocoa Ridge. All four tie on coverage. Supplier on-time delivery (OTD) favors Cocoa Ridge at **185 of 276 deliveries**, or **67.0%**. The size of the shipment is a late tie-breaker. The backup is Harvest Hollow at **160 of 259**, or **61.8%**. Its ETA was December 8 and its supplier commitment is December 16. Sam can ask for a new dock estimate without declaring the supplier in breach.
 
-4. **Decide which shipment to chase.** Return to **Monday Dispatch**. The December 11 ERP snapshot supports 117 of 140 orders for December 14. Open order `de9a5575…`, which is missing two candy-cane packs. On shipment `190f9f52…`, select **Use in Read-Only Sim**. Its 150 packs are still listed as shipped after the ETA. **Copy Chase Brief** provides shipment and purchase order references for verification.
-5. **See which orders trade places.** Under **Options & Dates**, keep December 14 as the assumed available date and January 14 as the expiry. Select **vs. Previous Step**, then try quantities 1 and 2. Both plans pack 118 orders. Rank 92 enters the ready queue and rank 98 leaves it.
+| Arriving December 14 | Ready | What purchasing needs to know |
+| --- | ---: | --- |
+| No extra packs | 117 | 70 eligible packs on hand against 120 needed |
+| One pack | 118 | Snowcap Outfitters can be filled |
+| Two packs | 118 | Main Street Market takes that place and protects the earlier promise |
+| 50 packs | 140 | The binding shortage clears under the same pick-day assumptions |
 
-For more review cases, compare the eligible PART004 lots for December 11 and 14 in **FEFO Lot Picker**. **Suppliers & OTD** reports 994 of 1,667 delivered shipments on time against the supplier commitment date.
+The two-pack request and the 50-pack threshold answer different questions. The supplier draft keeps both quantities visible.
 
-In **Humidity & Alerts**, select **Synthetic Demo Replay** to see two hourly observations at or above 85% RH and the linked native SCO inspection issue. Open **Weather Poll Reliability** to see four controlled IRIS Production polls, including two missing-input failures and one stale-input failure. The live panel shows the last 24 hours and the last successful poll.
+## From a recommendation to the standup
 
-The same path works at 390px; the tab bar scrolls horizontally. <img src="https://github.com/Dylan5237/holiday-rush-operations-desk/raw/main/docs/screenshot-mobile.png" width="260" alt="Holiday Rush AI Operations Desk on a 390px mobile viewport">
+Sam can work freely or review three decisions in order. The brief includes the reviewed purchase order, the inspection contingency and the chosen picking policy. Copy the brief or download Markdown from Action Kit. All messages stay in draft.
+
+![Three decisions reviewed and a two-pack request in the standup draft](docs/screenshot-morning-review-0.5.0.png)
+
+Changing a material input reopens the affected decision. In this example, Step 1 needs another check. Sam can still brief the team on the other two decisions. A previous manual draft remains available for reference. The current handoff omits the superseded instruction until the new line is reviewed. The desk asks before replacing a manual edit. Review state and draft edits live in the current page session and can be lost on reload.
+
+![Two decisions remain reviewed after a supplier change. The current brief withholds the old PO](docs/screenshot-needs-recheck-0.5.0.png)
+
+| December 14 policy, no extra stock | Ready | Enter | Displaced | Already overdue and displaced |
+| --- | ---: | ---: | ---: | ---: |
+| Promise-date baseline | 117 | 0 | 0 | 0 |
+| Smaller orders first | 121 | 12 | 8 | 4 |
+| Maximum count | 121 | 7 | 3 | 1 |
+| Protected Promise | 120 | 5 | 2 | 0 |
+
+Protected Promise keeps all already-covered overdue orders. Two other orders still lose coverage. Inspect the order lists before choosing. [Policy method](docs/protected-policy.md) · [Allocation evaluation](docs/evaluation.md) · [Shipment overlap](docs/chase-priorities.md)
+
+## What the AI can check
+
+The selected object travels with Sam's question. In this recorded session the first answer verified **6/6** cited records. The follow-up reused context, checked **13 figures** and verified **4/4** records. Expand the tool trace to see `rank_chase_priorities`. The coverage assumes the goods arrive in time.
+
+![Two cropped Ask Partner answers from the same Live AI session, including the verified records and prior-turn indicator](docs/screenshot-live-ai-0.5.0.png)
+
+The model chooses among 14 read-only domain tools, with up to six calls per answer and four model rounds. Code computes allocations, supplier rates and policy changes. Grounding checks compare figures, selected business claims and cited IDs with tool outputs and documented derived fields. Verification has limits. A matched ID alone cannot establish that a recommendation makes sense.
+
+With no provider, **Ask Partner** offers deterministic tool queries. The live path can send the question and selected context to a model provider. The session store can retain questions, answers and tool context for follow-ups. The normal SQLite path reuses up to four prior turns in a 30-minute window for the same session, pick day and humidity basis. The metrics table separately records operational data such as question length, timings and token use. Use the contest data only.
+
+![From native SCO data through the decision engine and constrained tools to the workbench](docs/architecture-ai-0.5.0.png)
+
+## Native SCO evidence
+
+- The server reads the official CrunchCo snapshot in the `SC` namespace. IRIS REST classes bridge to Embedded Python. The [API contract](docs/api.md) covers `GET /partner/today`, `POST /partner/artifact` and `POST /partner/ask`.
+- Supplier OTD uses delivered shipments and the committed date. The KPI returns **994 / 1,667**, displayed as **59.6%** on the desk and rounded to **60** by the native scorecard. Open a supplier record to inspect its denominator.
+- The synthetic humidity replay yields **88%** and one linked inspection issue. The weather service can persist observations, issues and error events. The AI and what-if tools cannot change inventory, release orders or send messages.
+- Two business KPIs and two cube pivots make up a four-widget dashboard. The native check reads the dashboard definition and runs both cube queries, with axis sizes 2 and 1. SCO Community Edition has no DeepSee Web Portal here. See [native analytics](docs/native-dashboard.md) and [verification results](docs/final-validation.md).
+
+<details>
+<summary>Mobile layout</summary>
+
+<img src="docs/screenshot-mobile-0.5.0.png" width="280" alt="Today on a 390-pixel viewport">
+
+</details>
 
 ## Contest tasks to features
 
@@ -101,67 +124,44 @@ The same path works at 390px; the tab bar scrolls horizontally. <img src="https:
 | Humidity alerts | Humidity & Alerts ingests NWS observations, applies the two-reading rule, links the sustained signal to one native SCO issue, and separates missing, stale and below-threshold states. | [Observation rule](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/rush/weather.py), [native issue job](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/iris/HolidayRush/WeatherJob.cls), [humidity KPI](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/iris/kpi/outdoor-humidity.json) |
 | Warehouse dashboard | Monday Dispatch and Warehouse Overview summarize ready, blocked and bottlenecked orders, supplier follow-up, FEFO stock, active issues and the weather poll. The native path adds two DeepSee cubes, two SCO Business KPIs and a `HolidayRushWarehouse.dashboard` definition with KPI scorecards and cube pivots. | [IRIS REST dispatch](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/iris/HolidayRush/Dispatch.cls), [Analytics setup](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/iris/HolidayRush/Install.cls), [HTTP contract](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/docs/api.md), [the verifier](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/scripts/verify.py) |
 
-## Why this is different
+## Working with a separate installation
 
-- **The AI layer is not a chat toy.** The model never computes stock, allocation or policy outcomes. It chooses among 14 read-only tools, then explains the deterministic result with verified record links. A failed model call falls back to the same deterministic brief instead of an empty screen.
-- **The lot hold changes the queue, not just a count.** Freezing a quality batch recomputes allocation for every active order and names the blocked, reassigned and newly ready orders. The simulation leaves native SCO stock unchanged.
-- **The receipt check solves for the minimum qualified quantity.** It finds the smallest usable receipt for a target order, then shows which orders enter and leave the ready queue at that quantity.
-- **Three clocks stay separate.** The frozen ERP snapshot, the scenario pick day and the weather replay clock are labeled independently, so a result can be traced back to its inputs.
-- **Weather Poll Reliability reads the IRIS Production event log.** It reports poll totals and failure types, not only an alert or an issue.
+The installer checks out the official CrunchCo dataset at revision `90f15b90705043aab2cd79092db925acc3604a62`. Reuse it with `python scripts/setup.py --serve --dataset .local/official-template/dataset`. The Compose volume retains imported records and issue linkage across restarts. Stop the project with `docker compose stop`.
 
-## Where to verify the implementation
-
-| Feature | Evidence |
-| --- | --- |
-| Native SCO cubes, Business KPIs and dashboard | [Analytics setup and dashboard definition](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/iris/HolidayRush/Install.cls), `HolidayRush.Install.DashboardEvidence()`, and the `--native` verifier. The SCO CE image does not ship the DeepSee web portal, so the dashboard is verified server-side together with its cube queries. |
-| AI brief, tool-calling answers, sessions and guardrails | [Read-only tool layer](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/rush/tools.py), [agent loop, sessions and grounding](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/rush/agent.py), [ADR 0001](docs/adr/0001-custom-agent-over-native-assistant.md), and `python -m scripts.verify http://127.0.0.1:58174 --source sco --native --agent` |
-| Promise-date allocation, receipt impact and batch holds | [Allocation and lot trace](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/rush/dispatch.py), plus order swaps, batch changes and unchanged native inventory in [the verifier](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/scripts/verify.py) |
-| Official data and supplier KPI | [Native SCO data adapter](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/rush/sco_data.py), [SCO Analytics Cube](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/iris/HolidayRush/SupplierCube.cls), and [KPI definition](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/iris/kpi/supplier-otd.json) |
-| Outdoor humidity and inspection | [Hourly observation rule](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/rush/weather.py), [native issue job](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/iris/HolidayRush/WeatherJob.cls), and [humidity KPI definition](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/iris/kpi/outdoor-humidity.json) |
-| Community Idea DPI-I-772 | [Production business service](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/iris/HolidayRush/WeatherService.cls), [event aggregation](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/rush/weather_production.py), and [Community Opportunity](https://ideas.intersystems.com/ideas/DPI-I-772) |
-| Same-origin application | [IRIS REST dispatch](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/iris/HolidayRush/Dispatch.cls) and [HTTP contract](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/docs/api.md) |
-
-[Evaluation](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/docs/evaluation.md) compares promise-date and smaller-orders-first allocation on equal inputs and provides replay cases with expected outcomes.
-
-[Power BI supplier follow-up](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/bi/README.md) connects a Desktop report to the same SCO shipment data, with filters for supplier, date basis and exceptions. [IPM component installation](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/docs/ipm.md) covers the public registry package and the SCO `SC` namespace.
-
-## Live weather
-
-The review setup uses an independent synthetic replay. To ingest observations from NWS station KCXY, run one poll or keep the poller running in a separate terminal. It creates a native SCO inspection issue when the live rule qualifies. The UI displays the source and observation timestamps.
+### CSV development mode
 
 ```shell
-python scripts/poll_weather.py --once
-python scripts/poll_weather.py --interval 15
-```
-
-## Offline development
-
-```powershell
 python serve.py --dataset .local/official-template/dataset
-python -m scripts.verify http://127.0.0.1:58174 --source official-csv --agent
+python -m scripts.verify http://127.0.0.1:58174 --source official-csv
 ```
 
-Offline development runs the same allocation, KPI calculation, selection and API contract against the original public CSVs. The server reports `official-csv` as the data source. A linked SCO issue is verified through the container-backed run.
+Run these commands in separate terminals. The server reports `official-csv`. This mode exercises the desk with the original CSVs. Native issue linkage, cubes and KPIs require the SCO container.
 
-[HTTP contract](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/docs/api.md) · [Official task and submission rules](https://community.intersystems.com/post/intersystems-programming-contest-holiday-rush-supply-chain)
+### Live weather
+
+The default review uses an authored replay. To fetch National Weather Service observations for station KCXY in your own instance, run `python scripts/poll_weather.py --once`. For continued polling use `python scripts/poll_weather.py --interval 15`. These operations can create a persistent inspection issue if the rule is met. The UI shows the basis and observation time.
+
+[Weather and supplier analytics](docs/native-dashboard.md) · [Reporting scope](docs/analytics.md) · [0.5.0 release notes](docs/release-notes-0.5.0.md) · [Contest requirements](https://community.intersystems.com/post/intersystems-programming-contest-holiday-rush-supply-chain)
 
 ## Bonus Table
+
+A plus indicates submitted evidence. The organizers determine eligibility. Links to the released version document the features available in that build.
 
 | Bonus Title | Proof | Added |
 | --- | --- | --- |
 | Build Your Own Dataset | [Authored humidity shift CSV](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/data/humidity-replay.csv) and [replay checks](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/docs/evaluation.md#authored-shift-replay). Open Humidity & Alerts → Synthetic Demo Replay. | + |
 | Business Intelligence Visualization | [Power BI project, refresh and Desktop filter verification](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/bi/README.md). Verified Golden Oven Bakery at 63.7% (PO request) and 56.5% (supplier commitment), plus the overdue Ribbon & Box shipment. | + |
 | Embedded Python | [IRIS REST bridge](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/iris/HolidayRush/Dispatch.cls) and [allocation logic](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/rush/dispatch.py). Run the two-minute dispatch scenario against SCO. | + |
-| Docker Container Usage | [Compose configuration](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/compose.yaml) and [reviewer setup](#run-locally-with-sco). Verify that the API reports source `sco`. | + |
-| IPM Package Deployment | `holiday-rush-sco` 0.4.1 is in the public registry. A clean SCO container installed it with `zpm "install holiday-rush-sco"`, loaded 30,938 rows, and passed the `--agent` verifier; both KPIs and the four-widget dashboard returned. The [0.4.1 archive](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/download/v0.4.1/holiday-rush-sco-0.4.1.tgz) is attached to the release. See [IPM instructions](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/docs/ipm.md). | + |
-| Online Demo | [SCO-backed online demo](https://43.139.159.100/holiday-rush/). Open the AI Briefing, ask the desk a question, then follow the two-minute review path. Demo access requires no sign-in. | + |
+| Docker Container Usage | [Compose configuration](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/compose.yaml) and [local setup](https://github.com/Dylan5237/holiday-rush-operations-desk#run-locally-with-sco). Check that health reports `source: sco`. | + |
+| IPM Package Deployment | The public package is `holiday-rush-sco` 0.4.1. [Released archive](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/download/v0.4.1/holiday-rush-sco-0.4.1.tgz) · [IPM guide](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/docs/ipm.md). The 0.5.0 archive was tested separately in a fresh SCO container. | + |
+| Online Demo | [SCO-backed public demo](https://43.139.159.100/holiday-rush/) opens the 0.4.1 AI Briefing. Try Ask the desk and follow a record link. No sign-in required. | + |
 | Implement an InterSystems Community Idea | [DPI-I-772](https://ideas.intersystems.com/ideas/DPI-I-772). Open Humidity & Alerts → Weather Poll Reliability to see error types and counts from the [IRIS Production business service](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/iris/HolidayRush/WeatherService.cls). | + |
 | Find a Bug in Supply Chain Orchestrator | | |
 | Complete the Survey | | |
-| First Article on Developer Community | [From Data to Decisions: An AI-Native Supply Chain Operations Desk on InterSystems SCO](https://community.intersystems.com/post/data-decisions-ai-native-supply-chain-operations-desk-intersystems-sco) · [中文版](https://cn.community.intersystems.com/node/591493). Published December 8, 2026; retitled and updated December 9–10, 2026. | + |
-| Second Article on Developer Community | [Beyond Q&A: Building a Tool-Calling Supply Chain Decision Agent on InterSystems SCO](https://community.intersystems.com/post/beyond-qa-building-tool-calling-supply-chain-decision-agent-intersystems-sco) · [中文版](https://cn.community.intersystems.com/node/591510) (published December 10, 2026; community moderation pending). Published December 9, 2026 as an independent technical article. | + |
-| Video | [Application walkthrough on YouTube](https://www.youtube.com/watch?v=LfanntUNMYc) (3:49, English captions). See the live AI brief, a tool-calling answer, and the read-only SCO workbench. | + |
+| First Article on Developer Community | [From Data to Decisions](https://community.intersystems.com/post/data-decisions-ai-native-supply-chain-operations-desk-intersystems-sco) · [中文版](https://cn.community.intersystems.com/node/591493). Business walkthrough and allocation trade-offs. | + |
+| Second Article on Developer Community | [Beyond Q&A](https://community.intersystems.com/post/beyond-qa-building-tool-calling-supply-chain-decision-agent-intersystems-sco). Tool calls, bounded context and evidence checks. | + |
+| Video | [Public English walkthrough](https://www.youtube.com/watch?v=LfanntUNMYc) (0.4.1, 3:49, captions). AI Briefing, tool-calling answers and native SCO records. | + |
 
 ## License
 
-The application source is available under the [MIT License](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.4.1/LICENSE). Setup retrieves the official CrunchCo snapshot and gateway configuration from the pinned upstream repositories and uses the separately distributed InterSystems SCO Community Edition image.
+The application source is available under the [MIT License](LICENSE). The official CrunchCo dataset, gateway configuration and SCO Community Edition image are distributed separately.

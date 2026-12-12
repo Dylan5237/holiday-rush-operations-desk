@@ -970,7 +970,7 @@ Reload	重新加载
 JavaScript is required to load the workspace.	加载工作台需要启用 JavaScript。
 Prepared contingency only · read-only simulation · no hold executed.	仅为预先准备的应对方案 · 只读模拟 · 不执行冻结。
 {0} of {1} lines are past ETA; the {2}-unit line is the only past-ETA line from {3}. Other {3} lines share its OTD but are future-dated. This recommendation stays fixed when you sort the comparison.	{1} 条供应线中有 {0} 条已过预计到货日；{2} 件的这条线是 {3} 唯一已过 ETA 的线。{3} 的其他供应线准时率相同，但预计到货更晚。排序只改变对照顺序，不改变推荐。
-ETA {0} · {1}% OTD · only past-ETA line · unlocks all {2} blocked orders	预计到货 {0} · 准时率 {1}% · 唯一已过 ETA 的线 · 解锁全部 {2} 张受阻订单
+ETA {0} · {1}% OTD · 1 of {2} past-ETA lines · unlocks all {3} blocked orders	预计到货 {0} · 准时率 {1}% · 已过 ETA 的 {2} 条供应线之一 · 可解锁全部 {3} 张受阻订单
 Standup brief	早会简报
 Supplier chase message	供应商催货消息
 Customer-impact list	客户影响清单
@@ -1090,7 +1090,23 @@ Policy plan changed; re-check the memo and promise-date impact.	策略方案已�
 Extra stock sensitivity changed; re-check the memo.	额外库存敏感度已变化；请重新核对备忘。
 Pick Day changed; re-check this decision against the new pinned snapshot.	拣货日期已变化；请基于新的固定快照重新核对本项。
 Weather basis changed; re-check the outdoor humidity advisory.	天气口径已变化；请重新核对室外湿度提示。
-{0} {1}u line · minimum ask {2}u · clears {3} blocked orders.	{0} {1} 件供应线 · 最低询问 {2} 件 · 解锁 {3} 张受阻订单。
+{0} {1}u line · {2}u needed to clear all {3} blocked orders.	{0} {1} 件供应线 · 解锁全部 {3} 张受阻订单需要 {2} 件。
+Current preview only. Regenerate before sharing.	当前仅供预览。重新生成后可交接。
+Prepared from the pinned snapshot and the current decisions. Drafts only — nothing is sent or executed.	根据固定快照与当前决策准备。仅供起草，不会发送或执行。
+Review status, decisions and next steps for the floor huddle.	供现场早会使用的复核状态、决策与下一步行动。
+Draft to the selected supplier with the PO, quantity, ETA and the ask.	按已选供应商起草，列出采购单、数量、预计到货日与本次请求。
+Dataset {0} · stock unchanged	数据集 {0} · 库存未变
+/{0} · read-only tools · no ERP changes	/{0} · 只读工具 · ERP 未改动
+Previous edits · out of date	原手改稿 · 已失效
+Earlier standalone edits · outside this review	独立草稿中的手改内容 · 未纳入本次复核
+Morning Review · current session	早间复核 · 当前会话
+08:00 Standup · Morning Review	08:00 早会 · 早间复核
+On hold	暂停交接
+Re-check	待复核
+Edit in Today →	回到今日工作台编辑 →
+{0} · Review this step in Today before handing it off.	{0} · 请先在今日工作台复核本步骤再交接。
+Mark this step reviewed to enable copying and downloading.	将本步骤标记为已复核后可复制和下载。
+Open Today to refresh the review for this Pick Day and weather basis.	请在今日工作台刷新当前拣货日与天气口径对应的复核。
 Read-only what-if {0}u on {1}: ready {2} → {3}, {4} entered, {5} displaced.	只读试算 {0} 件、{1} 到货：可配齐 {2} → {3}，{4} 张进入，{5} 张挤出。
 Chase draft prepared for {0}u on {1}; not sent.	催货草稿已按 {0} 件、{1} 准备；未发送。
 Chase draft prepared for {0}u on {1} with manual edits; not sent.	催货草稿已按 {0} 件、{1} 准备（含手工修改）；未发送。

@@ -233,6 +233,7 @@ class Dispatch:
                 "netChange": len(ready) - len(self.baseline),
                 "baselineEligibleQty": self.stock[item], "simulatedEligibleQty": stock[item],
                 "eligibleQtyRemoved": removed, "blockedCount": len(blocked),
+                "unallocatedEligibleQty": stock[item] - sum(self.demand[key][item] for key in ready),
                 "reassignedCount": len(reassigned), "newlyReadyCount": len(newly_ready),
             },
             "blockedOrders": blocked, "reassignedOrders": reassigned, "newlyReadyOrders": newly_ready,

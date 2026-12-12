@@ -151,6 +151,33 @@ class PartnerTest(unittest.TestCase):
         self.assertIn("No confirmed lot defect", hold_notice["body"])
         self.assertIn("Prepared draft only", hold_notice["body"])
 
+    def test_selected_procurement_line_and_partial_ask(self):
+        from rush.data import RequestError
+        from rush.partner import build_artifact
+        self.assertIn("4 lines are past ETA", self.today["situation"]["headline"])
+        default = self.today["decisions"][0]["line"]
+        harvest = next(row for row in self.today["decisions"][0]["options"]
+                       if row["supplierId"] == "SUP-0004" and row["quantity"] == 280)
+        self.assertEqual(harvest["eta"], "2026-12-08")
+        self.assertEqual(harvest["committedDate"], "2026-12-16")
+        params = {"lineId": harvest["shipmentLineId"], "askQty": 2, "availableDate": "2026-12-14"}
+        for kind in ("standup-brief", "chase-message"):
+            with self.subTest(kind=kind):
+                draft = build_artifact(self.api, kind, params, "2026-12-14", "demo")
+                self.assertEqual(draft["params"], params)
+                for value in (harvest["supplierName"], harvest["purchaseOrderId"],
+                              "2 units", "50 eligible units", "23 blocked orders"):
+                    self.assertIn(value, draft["body"])
+                for value in ("Past-due PO", default["supplierName"], default["purchaseOrderId"]):
+                    self.assertNotIn(value, draft["body"])
+                links = {source["id"] for source in draft["sources"]}
+                self.assertTrue({harvest["shipmentLineId"], harvest["supplierId"]} <= links)
+                self.assertFalse({default["shipmentLineId"], default["supplierId"]} & links)
+                for invalid in (True, 2.8):
+                    with self.assertRaises(RequestError) as invalid_qty:
+                        build_artifact(self.api, kind, {**params, "askQty": invalid}, "2026-12-14", "demo")
+                    self.assertEqual(invalid_qty.exception.code, "INVALID_QUANTITY")
+
     def test_focus_context_and_validation(self):
         from rush.partner import focus_context
         candy = self.today["decisions"][0]

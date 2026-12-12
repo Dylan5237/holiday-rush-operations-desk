@@ -119,7 +119,7 @@ export function createAskDrawer({
       <label class="sr-only" for="global-ask-input">Question for the partner</label>
       <textarea id="global-ask-input" class="text-input ask-input" rows="2" maxlength="${MAX_QUESTION}" placeholder="Ask about this order, shipment, lot or policy…"></textarea>
       <div class="ask-composer-row">
-        <span class="cell-secondary"><span id="global-ask-count">0</span>/${MAX_QUESTION} · read-only tools · no writes</span>
+        <span class="cell-secondary"><span id="global-ask-count">0</span>/${MAX_QUESTION} · read-only tools · no ERP changes</span>
         <button type="submit" class="btn btn-primary btn-sm" id="global-ask-send">Ask</button>
       </div>
     </form>

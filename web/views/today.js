@@ -192,13 +192,8 @@ export function createTodayView({
       draftNeedsRegeneration: {},
       currentIndex: 0,
       summaryOpen: false,
-      summaryArtifact: null,
-      summaryLoading: false,
-      summaryError: null,
-      summaryBrief: '',
-      summaryEdited: false,
-      summarySignature: '',
-      summaryStale: false,
+      started: false,
+      brief: null,
       summaryFrom: null,
     },
   };
@@ -311,7 +306,7 @@ export function createTodayView({
     for (let index = afterIndex + 1; index < REVIEW_STEPS.length; index += 1) {
       if (!reviewIsHandled(REVIEW_STEPS[index].id)) return index;
     }
-    for (let index = 0; index <= afterIndex; index += 1) {
+    for (let index = 0; index < afterIndex; index += 1) {
       if (!reviewIsHandled(REVIEW_STEPS[index].id)) return index;
     }
     return -1;
@@ -393,11 +388,15 @@ export function createTodayView({
       return {
         kind: 'candy-canes',
         lineId: line?.shipmentLineId || '',
+        po: line?.purchaseOrderId || line?.shipmentId || '—',
+        eta: (line?.eta || '').slice(0, 10) || '—',
+        committed: line?.committedDate || '—',
         supplier: line?.supplierName || '—',
         quantity: Number(line?.quantity) || 0,
         minAsk: Number(receipt.minimumToClearAll) || 0,
         blocked: Number(state.data?.situation?.blocked) || 0,
-        sim: state.sim && summary ? {
+        sim: reviewSimCurrent(line) && summary ? {
+          compare: Number(state.sim.compare) || 0,
           qty: Number(state.sim.qty) || 0,
           availableDate: state.sim.availableDate || '',
           comparisonReady: Number(summary.comparisonReady) || 0,
@@ -423,6 +422,7 @@ export function createTodayView({
         simulatedReady: Number(summary?.simulatedReady ?? impact[1]?.value ?? 0),
         reassigned: Number(summary?.reassignedCount ?? impact[2]?.value ?? 0),
         blocked: Number(summary?.blockedCount ?? impact[3]?.value ?? 0),
+        affected: decision.evidence?.find((source) => source.type === 'order')?.label,
         simulated: !!state.holdSim,
         draftReady: state.draft?.kind === 'hold-notice',
         draftEdited: !!state.draft?.edited,
@@ -479,7 +479,7 @@ export function createTodayView({
   function reviewRestoreInputs(id) {
     const decision = reviewDecisionById(id);
     const inputs = state.review.reviewedInputs[id];
-    if (!decision || !inputs) return;
+    if (!decision || !inputs || reviewStatus(id) !== 'reviewed') return;
     if (decision.id === 'candy-canes') {
       if (inputs.lineId && (decision.options || []).some((row) => row.shipmentLineId === inputs.lineId)) {
         state.selectedLineId = inputs.lineId;
@@ -528,7 +528,7 @@ export function createTodayView({
     if (!snapshot) return [];
     if (snapshot.kind === 'candy-canes') {
       const facts = [
-        `${snapshot.supplier} ${formatInt(snapshot.quantity)}u line · minimum ask ${formatInt(snapshot.minAsk)}u · clears ${formatInt(snapshot.blocked)} blocked orders.`,
+        `${snapshot.supplier} ${formatInt(snapshot.quantity)}u line · ${formatInt(snapshot.minAsk)}u needed to clear all ${formatInt(snapshot.blocked)} blocked orders.`,
       ];
       if (snapshot.sim) {
         facts.push(`Read-only what-if ${formatInt(snapshot.sim.qty)}u on ${snapshot.sim.availableDate}: ready ${formatInt(snapshot.sim.comparisonReady)} → ${formatInt(snapshot.sim.simulatedReady)}, ${formatInt(snapshot.sim.entered)} entered, ${formatInt(snapshot.sim.displaced)} displaced.`);
@@ -623,17 +623,7 @@ export function createTodayView({
         delete state.review.simResults['gingerbread-hold'];
         delete state.review.holdSims['gingerbread-hold'];
       }
-      state.review.summaryArtifact = null;
-      state.review.summaryLoading = false;
-      state.review.summaryError = null;
-      if (state.review.summaryOpen) state.review.summaryOpen = false;
-      if (state.review.summaryEdited) {
-        state.review.summaryStale = true;
-      } else {
-        state.review.summaryBrief = '';
-        state.review.summarySignature = '';
-        state.review.summaryStale = false;
-      }
+      state.review.summaryOpen = false;
       resetContextState();
       state.data = null;
     }
@@ -848,17 +838,18 @@ export function createTodayView({
     const data = state.data;
     if (!data) return;
     const { loading, error, artifact } = state.standup;
-    const showSummary = state.review.active || reviewHasProgress();
+    const showSummary = state.review.started;
+    const brief = getReviewMaterial('standup-brief');
     els.standup.innerHTML = `
       <div class="today-standup-head">
         <span class="today-standup-icon" aria-hidden="true">▤</span>
         <div><strong>Standup kit</strong><span>08:00 floor huddle</span></div>
-        ${artifact ? '<span class="today-standup-ready">Prepared</span>' : ''}
+        ${brief ? '' : artifact ? '<span class="today-standup-ready">Prepared</span>' : ''}
       </div>
       <p>Morning brief, chase draft, conditional hold plan and customer list are generated from this snapshot.</p>
       ${error ? `<div class="today-standup-error">${escapeHtml(error.message || 'The brief could not be prepared.')}</div>` : ''}
       <div class="today-standup-actions">
-        <button type="button" class="btn btn-secondary btn-sm" data-action="standup-copy" ${loading ? 'disabled' : ''}>${loading ? 'Preparing…' : 'Copy standup brief'}</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="standup-copy" ${loading || brief?.previous != null || brief?.blocked || (brief && !brief.body) ? 'disabled' : ''}>${loading ? 'Preparing…' : 'Copy standup brief'}</button>
         <button type="button" class="btn btn-secondary btn-sm" data-action="open-actions">Action Kit</button>
       </div>
       ${showSummary ? `
@@ -1104,7 +1095,7 @@ export function createTodayView({
     const deferred = REVIEW_STEPS.filter((step) => reviewStatus(step.id) === 'deferred');
     const unresolved = REVIEW_STEPS.filter((step) => ['needs_recheck', 'pending'].includes(reviewStatus(step.id)));
     const complete = reviewAllHandled();
-    const brief = state.review.summaryBrief;
+    const brief = getReviewMaterial('standup-brief');
     return `
       <div class="today-review-summary-view">
         <header class="today-review-summary-head">
@@ -1144,21 +1135,20 @@ export function createTodayView({
               </div>
               <span class="today-draft-status">Draft · not sent</span>
             </div>
-            ${state.review.summaryLoading
-              ? '<div class="today-loading-panel"><span class="today-loading-dot" aria-hidden="true"></span><span>Preparing the standup brief from the pinned snapshot…</span></div>'
-              : state.review.summaryError
-                ? `<div class="today-review-brief-error">${escapeHtml(state.review.summaryError.message || 'The standup brief could not be prepared.')}<button type="button" class="today-link" data-action="review-summary-retry">Retry</button></div>`
-                : `<textarea class="today-review-brief" id="today-review-brief" spellcheck="true" aria-label="Editable standup brief">${escapeHtml(brief)}</textarea>`}
-            ${state.review.summaryStale ? `
+            <textarea class="today-review-brief" id="today-review-brief" spellcheck="true" aria-label="Editable standup brief" ${brief.previous != null ? 'readonly' : ''}>${escapeHtml(brief.body)}</textarea>
+            ${brief.previous != null ? `
               <div class="today-review-stale-banner is-inline">
                 <span class="today-review-stale-mark" aria-hidden="true">!</span>
-                <div class="today-review-stale-copy"><strong>Review status changed after this brief was edited.</strong><span>Regenerate to include the latest facts; your edits are preserved until then.</span></div>
-                <button type="button" class="today-link" data-action="review-summary-regenerate">Regenerate brief</button>
+                <div class="today-review-stale-copy">
+                  <strong>Review status changed after this brief was edited.</strong>
+                  <span>Current preview only. Regenerate before sharing.</span>
+                  <details><summary>Previous edits · out of date</summary><pre>${escapeHtml(brief.previous)}</pre></details>
+                </div>
               </div>` : ''}
             <div class="today-review-brief-actions">
-              <button type="button" class="btn btn-secondary btn-sm" data-action="review-summary-copy" ${state.review.summaryLoading || state.review.summaryError || !brief ? 'disabled' : ''}>Copy Standup Brief</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-action="review-summary-copy" ${brief.previous != null || !brief.body ? 'disabled' : ''}>Copy Standup Brief</button>
               <button type="button" class="btn btn-secondary btn-sm" data-action="review-summary-actions">Open in Action Kit</button>
-              ${brief ? '<button type="button" class="btn btn-ghost btn-sm" data-action="review-summary-regenerate">Reset to generated</button>' : ''}
+              <button type="button" class="btn btn-ghost btn-sm" data-action="review-summary-regenerate">${brief.previous != null ? 'Regenerate brief' : 'Reset to generated'}</button>
             </div>
             <p class="today-review-boundary">Read-only review. Drafts are not sent; ERP and SCO stock are unchanged.</p>
           </section>
@@ -1240,7 +1230,7 @@ export function createTodayView({
           <div class="today-rec-copy">
             <span class="today-rec-label">Recommended line</span>
             <strong>${escapeHtml(recommended?.supplierName || '—')} · ${formatInt(recommended?.quantity ?? 0)} units</strong>
-            <span>ETA ${escapeHtml((recommended?.eta || '').slice(0, 10) || '—')} · ${formatRate(rate)}% OTD · only past-ETA line · unlocks all ${formatInt(data.situation.blocked)} blocked orders</span>
+            <span>ETA ${escapeHtml((recommended?.eta || '').slice(0, 10) || '—')} · ${formatRate(rate)}% OTD · 1 of ${formatInt(data.situation.pastEtaLines)} past-ETA lines · unlocks all ${formatInt(data.situation.blocked)} blocked orders</span>
             <span class="today-rec-basis">${escapeHtml(decision.lineBasisShort || `All ${formatInt((decision.options || []).length)} lines unlock the same ${formatInt(data.situation.blocked)} orders; the deterministic rule prefers past-ETA lines, then supplier OTD, ETA, order rank and quantity.`)} This recommendation stays fixed when you sort the comparison.</span>
             ${usingOther ? `<span class="today-rec-selected">Draft and simulation now use ${escapeHtml(line.supplierName)} ${formatInt(line.quantity)} units. <button type="button" class="today-link" data-action="reset-line">Use recommended</button></span>` : ''}
           </div>
@@ -1487,7 +1477,7 @@ export function createTodayView({
         </div>
         <div class="today-table-wrap">
           <table class="today-table today-policy-table">
-            <thead><tr><th>Plan</th><th class="num">Ready</th><th class="num">Net</th><th class="num">Entered</th><th class="num">Displaced</th><th class="num">Overdue</th></tr></thead>
+            <thead><tr><th>Plan</th><th class="num">Ready</th><th class="num">Net</th><th class="num">Entered</th><th class="num">Displaced</th><th class="num">Overdue displaced</th></tr></thead>
             <tbody>
               ${plans.map((row) => `
                 <tr class="${row.recommended ? 'is-recommended' : ''}${row.id === 'protected' && !row.recommended ? ' is-alternative' : ''}${selected?.id === row.id ? ' is-selected' : ''}" data-policy-id="${escapeHtml(row.id)}">
@@ -1576,6 +1566,7 @@ export function createTodayView({
     const line = selectedLine(decision);
     const stale = draftStaleReason();
     const reviewStale = Boolean(state.review.draftNeedsRegeneration[decision.id]);
+    const locked = stale || reviewStale || (state.review.started && reviewStatus(decision.id) !== 'reviewed');
     return `
       <div class="today-draft-layout">
         <div class="today-draft-main">
@@ -1583,10 +1574,11 @@ export function createTodayView({
             <span class="today-draft-status">Draft · not sent</span>
             <div class="today-draft-actions">
               <button type="button" class="btn btn-ghost btn-xs" data-action="draft-reset">${state.draftConfirmRegenerate ? 'Confirm regenerate' : 'Regenerate'}</button>
-              <button type="button" class="btn btn-ghost btn-xs" data-action="draft-download">Download .md</button>
-              <button type="button" class="btn btn-primary btn-xs" data-action="draft-copy">Copy</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-action="draft-download" ${locked ? 'disabled' : ''}>Download .md</button>
+              <button type="button" class="btn btn-primary btn-xs" data-action="draft-copy" ${locked ? 'disabled' : ''}>Copy</button>
             </div>
           </div>
+          ${locked && !stale && !reviewStale ? '<p class="today-note">Mark this step reviewed to enable copying and downloading.</p>' : ''}
           ${stale || reviewStale ? `<div class="today-draft-stale ${draft.edited ? 'is-edited' : ''}">
             <strong>${reviewStale ? 'The assumptions changed after this draft was prepared.' : draft.edited ? 'Manual edits may not match the latest assumptions.' : 'The assumptions changed since this draft was generated.'}</strong>
             <span>${reviewStale && draft.edited ? 'Your manual edits are preserved. ' : ''}${stale ? escapeHtml(stale) + ' ' : ''}Regenerating replaces the current text${draft.edited ? ' and your manual edits' : ''}.</span>
@@ -1729,7 +1721,6 @@ export function createTodayView({
       state.holdSim = null;
       state.holdError = null;
       state.holdLoading = false;
-      state.selectedLineId = reviewDecisionById(step.id)?.line?.shipmentLineId || '';
       reviewRestoreInputs(step.id);
       restoreDraftForDecision(step.id);
     }
@@ -1740,6 +1731,7 @@ export function createTodayView({
   }
 
   function startReview() {
+    state.review.started = true;
     state.review.active = true;
     state.review.summaryOpen = false;
     if (reviewAllHandled()) {
@@ -1767,129 +1759,115 @@ export function createTodayView({
     if (state.workspaceTab === 'draft') ensureDraft();
   }
 
-  function buildReviewBrief(artifact) {
+  // The review owns one handoff. Never append a default recommendation to the
+  // operator's decisions, or hand an earlier edit to another view as current.
+  function buildReviewBrief() {
+    const { due, ready, blocked } = state.data.situation;
     const counts = reviewCounts();
     const lines = [
-      'Morning Review Summary — Standup Action Plan',
-      'Read-only · Drafts not sent · ERP unchanged',
-      `${counts.reviewed}/3 reviewed · ${counts.deferred} deferred${counts.needs_recheck ? ` · ${counts.needs_recheck} needs re-check` : ''}${counts.pending ? ` · ${counts.pending} pending` : ''}`,
-      '',
+      `08:00 Standup · ${state.pickDay} · Morning Review`,
+      `${reviewProgressText()}${counts.pending ? ` · ${counts.pending} pending` : ''}`,
+      `${due} due · ${ready} ready · ${blocked} blocked · ERP snapshot ${state.data.context.snapshotDate}`,
     ];
-    const reviewed = REVIEW_STEPS.filter((step) => reviewStatus(step.id) === 'reviewed');
-    lines.push(`Reviewed decisions (${reviewed.length})`);
-    if (reviewed.length) {
-      reviewed.forEach((step) => {
-        lines.push(`- ${step.label}`);
-        (reviewReviewedFacts(state.review.snapshots[step.id]) || []).forEach((fact) => lines.push(`  ${fact}`));
-      });
-    } else {
-      lines.push('- None yet.');
+    for (const step of REVIEW_STEPS) {
+      const status = reviewStatus(step.id);
+      const snapshot = state.review.snapshots[step.id];
+      lines.push('');
+      if (status !== 'reviewed' || !snapshot) {
+        const reason = status === 'deferred' ? reviewDeferredLine(step.id)
+          : status === 'needs_recheck' ? state.review.reasons[step.id] : reviewPendingLine(step.id);
+        lines.push(`${step.label} — ${reviewStatusLabel(status)}. ${reason}`);
+        continue;
+      }
+      if (step.id === 'candy-canes') {
+        lines.push(
+          `Procurement · ${snapshot.supplier} · ${snapshot.quantity}u line`,
+          `PO ${snapshot.po} · ETA ${snapshot.eta} · committed ${snapshot.committed}`,
+          `Confirm ${snapshot.draftAskQty}u for ${snapshot.draftAvailableDate}. Clearing all ${snapshot.blocked} blocked orders requires ${snapshot.minAsk}u by ${state.pickDay}.`,
+        );
+        if (snapshot.sim) {
+          const sim = snapshot.sim;
+          lines.push(`What-if ${sim.qty}u vs ${sim.compare}u · ${sim.comparisonReady} → ${sim.simulatedReady} ready · ${sim.entered} entered · ${sim.displaced} displaced.`);
+        }
+      } else if (step.id === 'gingerbread-hold') {
+        lines.push(
+          `Quality · Inspect ${snapshot.itemName} on the floor by 08:30. Outdoor humidity is advisory.`,
+          `Only if QC confirms a defect, hold ${snapshot.quantity}u from lot ${snapshot.lotId}. ${snapshot.baselineReady} → ${snapshot.simulatedReady} ready · ${snapshot.reassigned} reassigned · ${snapshot.blocked} blocked.`,
+        );
+        if (snapshot.affected) lines.push(`Customer service · If held, contact ${snapshot.affected}.`);
+      } else {
+        lines.push(`Picking · ${reviewReviewedFacts(snapshot)[0]} No plan was switched.`);
+      }
     }
-    const deferred = REVIEW_STEPS.filter((step) => reviewStatus(step.id) === 'deferred');
-    lines.push('', `Deferred (${deferred.length})`);
-    if (deferred.length) {
-      deferred.forEach((step) => lines.push(`- ${step.label} — ${reviewDeferredLine(step.id)}`));
-    } else {
-      lines.push('- None.');
-    }
-    const unresolved = REVIEW_STEPS.filter((step) => ['needs_recheck', 'pending'].includes(reviewStatus(step.id)));
-    if (unresolved.length) {
-      lines.push('', `Needs re-check / pending (${unresolved.length})`);
-      unresolved.forEach((step) => {
-        const status = reviewStatus(step.id);
-        lines.push(`- ${step.label} — ${status === 'needs_recheck' ? `needs re-check: ${state.review.reasons[step.id] || 'inputs changed'}` : reviewPendingLine(step.id)}`);
-      });
-    }
-    lines.push('', '8:00 AM Standup Brief (Editable Draft)', '');
-    lines.push(artifact?.body || 'The standup brief could not be generated from the pinned snapshot.');
-    lines.push('', 'No ERP changes were made. Drafts are not sent.');
+    lines.push('', 'Draft only · No messages sent, stock held or ERP records changed.');
     return lines.join('\n');
   }
 
-  function refreshReviewBrief() {
-    const artifact = state.review.summaryArtifact;
-    if (!artifact) return;
+  function getReviewMaterial(kind) {
+    const step = REVIEW_STEPS.find((row) => artifactKind(row) === kind);
+    if (!state.review.started || (!step && kind !== 'standup-brief')) return null;
+    if (!state.data || state.pickDay !== getPickDay() || state.weatherMode !== getWeatherMode()) {
+      return { blocked: 'Open Today to refresh the review for this Pick Day and weather basis.' };
+    }
+    const review = state.review;
+    if (step) {
+      const draft = review.drafts[step.id];
+      const status = reviewStatus(step.id);
+      if (status !== 'reviewed' || !draft || review.draftNeedsRegeneration[step.id]) {
+        return { blocked: `${reviewStatusLabel(status)} · Review this step in Today before handing it off.` };
+      }
+      return { artifact: draft.artifact, edited: draft.edited, body: draftText(draft), reviewedDraft: true };
+    }
     const signature = reviewSummarySignature();
-    if (state.review.summaryEdited) {
-      if (state.review.summaryBrief && state.review.summarySignature !== signature) state.review.summaryStale = true;
-      return;
+    if (review.brief?.signature !== signature) {
+      const previous = review.brief?.edited ? review.brief.body : review.brief?.previous;
+      const sources = REVIEW_STEPS.filter(({ id }) => reviewStatus(id) === 'reviewed')
+        .flatMap(({ id }) => review.drafts[id]?.artifact.sources || []);
+      review.brief = {
+        signature, previous, edited: false, body: buildReviewBrief(),
+        artifact: {
+          kind, title: '08:00 Standup · Morning Review', filename: `holiday-rush-standup-${state.pickDay}.md`,
+          generatedAt: new Date().toISOString(), scenario: state.data.scenario, sources,
+        },
+      };
     }
-    state.review.summaryBrief = buildReviewBrief(artifact);
-    state.review.summarySignature = signature;
-    state.review.summaryStale = false;
-  }
-
-  async function loadReviewSummary() {
-    if (state.review.summaryLoading) return;
-    const pickDay = state.pickDay;
-    const weatherMode = state.weatherMode;
-    state.review.summaryLoading = true;
-    state.review.summaryError = null;
-    renderWorkspace();
-    try {
-      const artifact = await fetchPartnerArtifact({
-        kind: 'standup-brief',
-        params: {},
-        pickDay,
-        weatherMode,
-      }, 'today-review-standup');
-      if (state.pickDay !== pickDay || state.weatherMode !== weatherMode) return;
-      state.review.summaryArtifact = artifact;
-      state.review.summaryLoading = false;
-      refreshReviewBrief();
-    } catch (error) {
-      if (isAbortError(error)) return;
-      state.review.summaryLoading = false;
-      state.review.summaryError = error;
-    }
-    renderWorkspace();
+    return review.brief;
   }
 
   function openReviewSummary() {
+    state.review.started = true;
     state.review.active = true;
     state.review.summaryFrom = {
       id: state.selectedId,
       tab: state.workspaceTab === 'draft' ? 'draft' : 'decision',
     };
     state.review.summaryOpen = true;
-    if (!state.review.summaryArtifact && state.standup.artifact) {
-      state.review.summaryArtifact = state.standup.artifact;
-    }
-    if (state.review.summaryArtifact) refreshReviewBrief();
-    else state.review.summaryError = null;
     renderQueue();
     renderStandup();
     renderWorkspace();
-    if (!state.review.summaryArtifact && !state.review.summaryLoading) loadReviewSummary();
   }
 
   function regenerateReviewBrief() {
-    const artifact = state.review.summaryArtifact || state.standup.artifact;
-    if (!artifact) {
-      state.review.summaryArtifact = null;
-      state.review.summaryError = null;
-      loadReviewSummary();
-      return;
-    }
-    state.review.summaryArtifact = artifact;
-    state.review.summaryBrief = buildReviewBrief(artifact);
-    state.review.summarySignature = reviewSummarySignature();
-    state.review.summaryEdited = false;
-    state.review.summaryStale = false;
+    const brief = getReviewMaterial('standup-brief');
+    if (!brief || brief.blocked) return;
+    const message = document.documentElement.lang === 'zh-CN'
+      ? '用本次复核结果替换手工编辑的内容？'
+      : 'Replace your manual edits with the current review?';
+    if ((brief.edited || brief.previous != null) && !window.confirm(message)) return;
+    state.review.brief = null;
+    renderStandup();
     renderWorkspace();
   }
 
-  function copyReviewBrief() {
-    if (!state.review.summaryBrief) return;
-    copyText(state.review.summaryBrief).then((ok) => {
-      const button = panel.querySelector('[data-action="review-summary-copy"]');
-      if (button && ok) {
-        button.textContent = 'Copied';
-        window.setTimeout(() => {
-          if (button.isConnected) button.textContent = 'Copy Standup Brief';
-        }, 1600);
-      }
-    });
+  async function copyReviewBrief(action) {
+    const brief = getReviewMaterial('standup-brief');
+    if (!brief?.body || brief.previous != null || brief.blocked) return;
+    const button = panel.querySelector(`[data-action="${action}"]`);
+    if (await copyText(brief.body) && button?.isConnected) {
+      const label = button.textContent;
+      button.textContent = 'Copied';
+      window.setTimeout(() => { if (button.isConnected) button.textContent = label; }, 1600);
+    }
   }
 
   function refreshReviewChrome() {
@@ -2051,17 +2029,25 @@ export function createTodayView({
   }
 
   async function copyStandup() {
+    if (state.review.started) return copyReviewBrief('standup-copy');
     if (state.standup.loading) return;
+    const params = getChaseContext() || {};
+    const day = state.pickDay;
+    const mode = state.weatherMode;
     state.standup.loading = true;
     state.standup.error = null;
     renderStandup();
     try {
       const artifact = await fetchPartnerArtifact({
         kind: 'standup-brief',
-        params: {},
-        pickDay: state.pickDay,
-        weatherMode: state.weatherMode,
+        params, pickDay: day, weatherMode: mode,
       }, 'today-standup');
+      if (state.pickDay !== day || state.weatherMode !== mode) return;
+      if (state.review.started || JSON.stringify(params) !== JSON.stringify(getChaseContext() || {})) {
+        state.standup.loading = false;
+        renderStandup();
+        return;
+      }
       state.standup = { loading: false, error: null, artifact };
       renderStandup();
       const ok = await copyText(artifact.body);
@@ -2135,8 +2121,7 @@ export function createTodayView({
   }
 
   function getChaseContext() {
-    const decision = selectedDecision();
-    if (!decision || decision.id !== 'candy-canes') return null;
+    const decision = reviewDecisionById('candy-canes');
     const line = selectedLine(decision);
     if (!line) return null;
     return {
@@ -2151,7 +2136,12 @@ export function createTodayView({
     const decisionId = route.decision;
     if (decisionId && state.data.decisions.some((item) => item.id === decisionId)) {
       rememberDraft();
-      state.selectedId = decisionId;
+      if (state.selectedId !== decisionId) {
+        state.sim = null;
+        state.holdSim = null;
+        state.selectedId = decisionId;
+        reviewRestoreInputs(decisionId);
+      }
       restoreDraftForDecision(decisionId);
       if (state.review.active) {
         state.review.summaryOpen = false;
@@ -2161,6 +2151,7 @@ export function createTodayView({
     if (route.line) {
       const decision = selectedDecision();
       if (decision?.id === 'candy-canes' && (decision.options || []).some((row) => row.shipmentLineId === route.line)) {
+        if (state.selectedLineId !== route.line) state.sim = null;
         state.selectedLineId = route.line;
         reviewCheckDecision('candy-canes', 'Candidate line changed; re-check the chase.');
       }
@@ -2198,7 +2189,6 @@ export function createTodayView({
       if (id && id !== state.selectedId) {
         rememberDraft();
         state.selectedId = id;
-        state.selectedLineId = selectedDecision()?.line?.shipmentLineId || '';
         state.workspaceTab = 'decision';
         state.draft = null;
         state.sim = null;
@@ -2413,7 +2403,7 @@ export function createTodayView({
       return;
     }
     if (action === 'review-summary-copy') {
-      copyReviewBrief();
+      copyReviewBrief('review-summary-copy');
       return;
     }
     if (action === 'review-summary-actions') {
@@ -2422,12 +2412,6 @@ export function createTodayView({
     }
     if (action === 'review-summary-regenerate') {
       regenerateReviewBrief();
-      return;
-    }
-    if (action === 'review-summary-retry') {
-      state.review.summaryArtifact = null;
-      state.review.summaryError = null;
-      loadReviewSummary();
       return;
     }
     if (action === 'review-return') {
@@ -2475,6 +2459,9 @@ export function createTodayView({
     if (action === 'draft-generate' || action === 'draft-reset' || action === 'draft-regenerate') {
       requestDraftRegenerate();
       return;
+    }
+    if (action === 'draft-copy' || action === 'draft-download') {
+      if (!reviewDraftCurrent(decision) || (state.review.started && reviewStatus(decision.id) !== 'reviewed')) return;
     }
     if (action === 'draft-copy') {
       if (state.draft) {
@@ -2552,8 +2539,14 @@ export function createTodayView({
   function onInput(event) {
     const targetId = event.target.id;
     if (targetId === 'today-review-brief') {
-      state.review.summaryBrief = event.target.value;
-      state.review.summaryEdited = true;
+      const brief = getReviewMaterial('standup-brief');
+      if (brief && !brief.blocked && brief.previous == null) {
+        brief.body = event.target.value;
+        brief.edited = true;
+        const copy = panel.querySelector('[data-action="review-summary-copy"]');
+        if (copy) copy.disabled = !brief.body;
+        renderStandup();
+      }
       return;
     }
     if (targetId === 'today-sim-qty') {
@@ -2576,6 +2569,15 @@ export function createTodayView({
     }
     if (!state.draft) return;
     state.draftConfirmRegenerate = false;
+    if (['today-draft-to', 'today-draft-subject', 'today-draft-body'].includes(targetId)
+        && reviewStatus(state.selectedId) === 'reviewed') {
+      // Editing the saved message reopens the step without erasing the typed text.
+      reviewReopen(state.selectedId);
+      panel.querySelectorAll('[data-action="draft-copy"], [data-action="draft-download"]').forEach((button) => {
+        button.disabled = true;
+      });
+      refreshReviewChrome();
+    }
     if (targetId === 'today-draft-to') {
       state.draft.to = event.target.value;
       state.draft.edited = true;
@@ -2627,10 +2629,6 @@ export function createTodayView({
       renderWorkspace();
       return;
     }
-    if (event.target.id === 'today-review-brief') {
-      state.review.summaryBrief = event.target.value;
-      state.review.summaryEdited = true;
-    }
   }
 
   return {
@@ -2639,6 +2637,9 @@ export function createTodayView({
     focusRoute,
     getAskFocus,
     getChaseContext,
+    getReviewMaterial,
+    regenerateReviewBrief,
+    refresh: render,
     openAsk: null,
     closeAsk: null,
     resetSession: () => {},

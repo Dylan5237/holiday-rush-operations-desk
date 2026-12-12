@@ -18,16 +18,25 @@ def _decision_texts(answer):
         yield " ".join(metric.get(k, "") for k in ("label", "value", "detail"))
 
 
-def _receipt_conflict(text, target, quantity):
+def _receipt_conflict(text, result, quantity):
     """Catch explicit prose contradictions even if the structured check was copied correctly."""
+    def order_ref(row):
+        return (rf"(?:{re.escape(row['customerName'])}|{row['orderId'][:8]}|"
+                rf"(?:rank\s*#?|#){row['rank']}\b)")
+
+    target = result["target"]
     words = {1: "one", 2: "two", 3: "three"}
     count = rf"(?:{quantity}|{words.get(quantity, quantity)})"
     amount = rf"\b{count}[- ]+(?:packs?|units?)\b"
-    order = (rf"(?:{re.escape(target['customerName'])}|{target['orderId'][:8]}|"
-             rf"(?:rank\s*#?|#){target['rank']}\b|the target(?: order)?)")
-    # Stop at another quantity or a change of subject. A correct sentence can
-    # contrast two cases, or say that an order becomes ready only at the higher one.
-    for part in re.split(r"[.;!?\n]|\b(?:but|while|whereas|instead|with|at)\b", text, flags=re.I):
+    order = rf"(?:{order_ref(target)}|the target(?: order)?)"
+    # In "A stays blocked and B enters", the verb belongs to B. Keep "A gets
+    # the missing unit and becomes ready" together when the subject is unchanged.
+    switches = [r"(?:\d+|one|two|three)[- ]+(?:packs?|units?)\b"]
+    switches.extend(order_ref(row) for row in result["enteredOrders"] + result["displacedOrders"]
+                    if row["orderId"] != target["orderId"])
+    boundary = (r"[.;!?\n]|\b(?:but|while|whereas|instead|with|at)\b"
+                rf"|(?:,|\band\b)\s*(?={'|'.join(switches)})")
+    for part in re.split(boundary, text, flags=re.I):
         if re.search(r"\b(?:not|no|never|cannot|insufficient|doesn't|won't|isn't|can't)\b", part, re.I):
             continue
         if re.search(rf"{amount},?\s+(?:already\s+)?(?:makes?|clears?|covers?|secures?|unlocks?)\s+{order}", part, re.I):
@@ -48,7 +57,8 @@ def _receipt_summary(result):
         return f"{qty} {units} → {count} ready, {target['customerName']} (#{target['rank']}) {status}."
 
     def names(rows):
-        return ", ".join(f"{r['customerName']} (#{r['rank']})" for r in rows[:3])
+        return ", ".join(f"{r['customerName']} (#{r['rank']}, committed ship date {r['committedShipDate']})"
+                         for r in rows[:3])
 
     parts = [case(prior["receiptQty"], prior["ready"], prior["target"]["ready"]),
              case(line["receivedQty"], result["summary"]["simulatedReady"], target["ready"])]
@@ -149,7 +159,7 @@ def validate_decisions(answer, results):
             receipt_check = None
         checks.append(_claim("receipt-target", receipt_check, expected,
                              "The receipt quantities must match the target order's status in both scenarios."))
-        if any(_receipt_conflict(text, target, blocked) for text in _decision_texts(answer)):
+        if any(_receipt_conflict(text, result, blocked) for text in _decision_texts(answer)):
             checks.append(_claim("receipt-advice", "ready", "blocked",
                                  f"Rank {target['rank']} is blocked at quantity {blocked}."))
         if not all(check["ok"] for check in checks):

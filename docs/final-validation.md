@@ -9,7 +9,7 @@ python -m unittest discover -s tests -q
 python -m scripts.verify http://127.0.0.1:58174 --source sco --native
 ```
 
-The agent revision passed **55 unit tests** on the pinned dataset. The previous 0.5.0 review covered 33 tests. The local IPM package was built and loaded into a separate, fresh SCO Community Edition instance. The import inserted and read back **30,938** rows. Counts for missing, extra, mismatched, duplicate, invalid and orphaned rows were all zero. The verification command passed the core and native checks, including the unchanged lot baseline after simulation.
+The agent revision passed **56 unit tests** on the pinned dataset. The previous 0.5.0 review covered 33 tests. The local IPM package was built and loaded into a separate, fresh SCO Community Edition instance. The import inserted and read back **30,938** rows. Counts for missing, extra, mismatched, duplicate, invalid and orphaned rows were all zero. The verification command passed the core and native checks, including the unchanged lot baseline after simulation.
 
 | Observation | Result |
 | --- | --- |
@@ -44,7 +44,7 @@ That recording predates the handoff changes. The fresh archive checks used the d
 
 ## Agent decision checks
 
-[Decision tests](../tests/test_agent_decisions.py) run offline with the pinned dataset. They cover the receipt target and customer swap, a delayed shipment, the full destination split after a lot hold, remaining eligible stock, weather and policy scopes, and the handling of conflicting advice. Run them without a model key.
+[Decision tests](../tests/test_agent_decisions.py) run offline with the pinned dataset. They cover the receipt target and customer swap, a delayed shipment, the full destination split after a lot hold, remaining eligible stock, weather and policy scopes, and the handling of conflicting advice. When advice is withheld, the simulation shows the committed ship dates for Main Street Market (#92, December 11) and Snowcap Outfitters (#98, December 12) in either comparison direction. The tests distinguish order ranks from totals and check which customer each quantity covers. Run them without a model key.
 
 ```shell
 python -m unittest discover -s tests -p test_agent_decisions.py -v

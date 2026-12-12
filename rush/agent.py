@@ -641,6 +641,10 @@ def _claims(texts, fields, ranks, current_fields=None):
             scan, re.I,
         ):
             prefix = scan[max(0, match.start() - 100):match.start()]
+            # "#98 is ready" identifies an order, not a total of 98 ready orders.
+            if prefix.rstrip().endswith("#"):
+                claims.append(_claim("rank", match.group(1), fields, ranks, text))
+                continue
             if re.search(r"(?:adds?|adding|gains?|improves?|increases?|(?:net\s+)?gain of|costs?|drops?|falls?|loses?|reduces?|losing)\s+(?:(?:only|just|exactly|about|roughly|nearly|approximately|another)\s+)?$|[+-]\s*$|rank\s*#?$|unlocks?\s+|\bPART\d+\b|\bitem\b", prefix, re.I):
                 continue
             claims.append(_claim(match.group(2).lower(), match.group(1), fields, ranks, text))

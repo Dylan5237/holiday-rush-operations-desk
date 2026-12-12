@@ -4,7 +4,7 @@
 
 Sam can check three decisions before the 8 a.m. standup or work through them individually. The review compares inbound shipments, tests partial receipts, examines the consequences of a conditional lot hold and compares fulfillment policies. Every decision links back to its evidence.
 
-- Two packs and one pack can produce the same ready count with different customers. The receipt comparison shows both sides of the swap.
+- Two packs and one pack can produce the same ready count with different customers. When the desk withholds AI advice, the receipt comparison still shows who gains and loses coverage and each customer's committed ship date.
 - A reviewed supplier message follows the selected shipment, purchase order, quantity and date. The message distinguishes the partial request from the amount needed to clear all blocked orders. The subject uses neutral follow-up wording.
 - The editable brief and Action Kit share the current handoff. A supplier change, a material change to the trial or a post-review draft edit reopens the affected step. The desk retains prior manual text and asks before replacing it. Deferred, pending and reopened steps contribute status without a current procurement instruction.
 - The policy table labels the number of overdue orders displaced. Protected Promise remains an alternative. Promise-date remains the default.
@@ -14,7 +14,7 @@ Sam can check three decisions before the 8 a.m. standup or work through them ind
 
 Follow [the source setup](../README.md#run-locally-with-sco) for the complete application or the [IPM guide](ipm.md) for the backend. Load `holiday-rush-sco-0.5.0.tgz` into a fresh SCO instance and check `zpm "list holiday-rush-sco"` for version 0.5.0. Initialize the snapshot and serve the UI from the same source version.
 
-[Verification](final-validation.md) covers 55 unit tests, live comparisons on two model routes and a clean archive import of 30,938 rows. It also identifies the separate browser handoff and native analytics checks from the earlier review.
+[Verification](final-validation.md) covers 56 unit tests, earlier live comparisons on two model routes and a clean archive import of 30,938 rows. It also identifies the separate browser handoff and native analytics checks from the earlier review.
 
 ## Operational limits
 

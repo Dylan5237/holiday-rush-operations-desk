@@ -115,15 +115,54 @@ class DecisionTest(unittest.TestCase):
         self.assertEqual(response["grounding"], "partial")
         self.assertEqual(response["confidence"], "low")
         self.assertIn("Main Street Market (#92) blocked", response["summary"])
-        self.assertIn("Snowcap Outfitters", response["summary"])
+        self.assertIn("Entering when switching from 1 to 2: Main Street Market (#92, committed ship date 2026-12-11)",
+                      response["summary"])
+        self.assertIn("Losing coverage when switching from 1 to 2: Snowcap Outfitters (#98, committed ship date 2026-12-12)",
+                      response["summary"])
         self.assertEqual(response["groundingReport"]["failedClaims"][0]["kind"], "receipt-advice")
         turns = service.sessions.turns(response["sessionId"], f"{DAY}|demo")
         self.assertEqual(len(turns), 1)
+        self.assertIn(response["summary"], turns[0]["answer"])
         self.assertNotIn("Ship 1 pack", turns[0]["answer"])
         self.assertNotIn("also enters", turns[0]["answer"])
 
+    def test_receipt_advice_keeps_each_customer_and_quantity_in_scope(self):
+        check = {"targetRank": 92, "readyQty": 2, "blockedQty": 1}
+        for text in (
+            "With 1 pack, Main Street Market (#92) remains blocked and Snowcap Outfitters (#98) enters.",
+            "With 1 pack, Main Street Market stays blocked, #98 is ready.",
+            "1 pack, Main Street Market is blocked, 2 packs, Main Street Market is ready.",
+        ):
+            with self.subTest(text=text):
+                answer = {"summary": text, "receiptCheck": check}
+                agent._grounding(answer, {"tools": [self.receipt]})
+                self.assertEqual(answer["grounding"], "full", answer["groundingReport"])
+                self.assertEqual(answer["summary"], text)
+        for text in (
+            "With 1 pack, Main Street Market is ready and Snowcap Outfitters loses coverage.",
+            "With one pack, Main Street Market gets the missing unit and becomes ready.",
+            "With 1 pack, #92 is ready.",
+        ):
+            with self.subTest(text=text):
+                answer = {"summary": text, "receiptCheck": check}
+                agent._grounding(answer, {"tools": [self.receipt]})
+                self.assertEqual(answer["answerSource"], "simulation")
+                self.assertEqual(answer["groundingReport"]["failedClaims"][0]["kind"], "receipt-advice")
+        for text, kind in (("#118 is ready.", "rank"), ("98 orders are ready.", "ready")):
+            with self.subTest(text=text):
+                answer = {"summary": text, "receiptCheck": check}
+                agent._grounding(answer, {"tools": [self.receipt]})
+                self.assertEqual(answer["grounding"], "partial")
+                self.assertEqual(answer["groundingReport"]["failedClaims"][0]["kind"], kind)
+
     def test_receipt_check_compares_booleans_and_rank_under_reversal(self):
         reverse = self.tools.tool_simulate_receipt(**dict(self.args, extraQty=1, compareToExtra=2))
+        fallback = {}
+        agent._grounding(fallback, {"tools": [reverse]})
+        self.assertIn("Entering when switching from 2 to 1: Snowcap Outfitters (#98, committed ship date 2026-12-12)",
+                      fallback["summary"])
+        self.assertIn("Losing coverage when switching from 2 to 1: Main Street Market (#92, committed ship date 2026-12-11)",
+                      fallback["summary"])
         for check in (None, {"targetRank": 92, "readyQty": 1, "blockedQty": 2},
                       {"targetRank": 98, "readyQty": 2, "blockedQty": 1},
                       {"targetRank": 92, "readyQty": 2, "blockedQty": True}):
@@ -246,8 +285,11 @@ class DecisionTest(unittest.TestCase):
         self.assertIn("117 ready", first)
         self.assertNotIn("118 ready", first)
         self.assertIn("after pick day", first)
+        self.assertNotIn("committed ship date", first)
         self.assertIn("2026-12-14", second)
         self.assertIn("118 ready", second)
+        self.assertIn("Main Street Market (#92, committed ship date 2026-12-11)", second)
+        self.assertIn("Snowcap Outfitters (#98, committed ship date 2026-12-12)", second)
         self.assertEqual(sum(e["type"] == "shipment" for e in answer["actions"][0]["evidence"]), 2)
 
     def test_focused_lot_is_read_from_dispatch_not_a_screen_label(self):

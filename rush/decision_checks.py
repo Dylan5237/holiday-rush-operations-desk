@@ -46,7 +46,32 @@ def _receipt_conflict(text, result, quantity):
     return False
 
 
-def _receipt_summary(result):
+def _unchanged_summary(result, chinese):
+    line, prior = result["receiptLine"], result["comparison"]
+    pick = result["context"]["pickDay"]
+    counts = dict.fromkeys((prior["receiptQty"], line["receivedQty"]))
+    rows = result["unchangedOrders"]
+    if chinese:
+        unit = "包" if line["unit"] == "pack" else "件"
+        totals = "，".join(f"{qty} {unit}可配齐 {prior['ready']} 单" for qty in counts)
+        statuses = "，".join(f"{r['customerName']} (#{r['rank']}) {'已就绪' if r['ready'] else '受阻'}" for r in rows)
+        reason = ""
+        if line["availableDate"] and line["availableDate"] > pick:
+            reason = f"到货晚于 {pick} 的拣货日。"
+        elif "shelf-life" in (result["target"].get("reason") or ""):
+            reason = "该批次未满足保质期要求。"
+        return (f"{line['supplierName']}，{line['availableDate']} 可用，{line['expirationDate']} 到期。"
+                f"{reason}{totals}。拣货名单不变，{statuses}。")
+    totals = " ".join(f"{qty} {line['unit']}{'' if qty == 1 else 's'} → {prior['ready']} ready." for qty in counts)
+    statuses = ", ".join(f"{r['customerName']} (#{r['rank']}) {'ready' if r['ready'] else 'blocked'}" for r in rows)
+    return (f"{line['supplierName']} · available {line['availableDate']}, expires {line['expirationDate']}. "
+            f"{totals} Pick list for {pick} unchanged. {statuses}. "
+            + (result["target"].get("reason") or "")).strip()
+
+
+def _receipt_summary(result, chinese=False):
+    if result.get("unchangedOrders"):
+        return _unchanged_summary(result, chinese)
     target = result["target"]
     prior = result["comparison"]
     line = result["receiptLine"]
@@ -72,19 +97,72 @@ def _receipt_summary(result):
     return context + " ".join(parts)
 
 
-def _receipt_fallback(results):
+def _receipt_fallback(results, chinese=False):
     # A follow-up may test both a late delivery and an on-time alternative.
     # Preserve every distinct scenario, including ones that change no orders.
     summaries, evidence = [], {}
     receipts = [r for r in results if "receiptLine" in r and "comparison" in r]
     for row in receipts:
-        text = _receipt_summary(row)
+        text = _receipt_summary(row, chinese)
         if text not in summaries:
             summaries.append(text)
         for item in row["evidence"]:
             evidence[item["type"], item["id"]] = item
     records = sorted(evidence.values(), key=lambda item: item["type"] != "shipment")
     return {"evidence": records}, " ".join(summaries)
+
+
+def _review_unchanged(answer, results, result, review, chinese):
+    """The model selects an action. All visible customer outcomes come from the current trial."""
+    rows = result["unchangedOrders"]
+    expected = {key: sorted(row["rank"] for row in rows if row["ready"] is ready)
+                for key, ready in (("readyRanks", True), ("blockedRanks", False))}
+    review = review if isinstance(review, dict) else {}
+    reported = {}
+    for key in expected:
+        ranks = review.get(key)
+        if isinstance(ranks, list) and all(type(rank) is int for rank in ranks):
+            reported[key] = sorted(ranks)
+    check = _claim("receipt-orders", reported, expected,
+                   "Check each order against the current pick list at both quantities.")
+    records, summary = _receipt_fallback(results, chinese)
+    step = review.get("nextStep")
+    allowed = ("review",) if result["target"]["ready"] else ("alternative", "escalate")
+    if not check["ok"] or step not in allowed:
+        if check["ok"]:
+            check = _claim("receipt-action", "unsupported", " or ".join(allowed),
+                           "The next step must match the target's current coverage.")
+        return check, (records, summary)
+    # Correct structured data can still accompany contradictory free text,
+    # including in a caveat or a model-written evidence label. Project only checked fields.
+    if chinese:
+        headline = "到货试算 · 拣货名单不变"
+        actions = {
+            "alternative": ("核实备选货源", "确认合格库存能否在拣货日当天或更早到位，重新试算后再承诺发货。"),
+            "escalate": ("协调受阻订单", "在早会上说明缺口，确认新的到货时间后再向客户承诺。"),
+            "review": ("复核原分配", "没有这批到货，目标订单也已配齐。"),
+        }
+    else:
+        headline = "Receipt check · No change to the pick list"
+        actions = {
+            "alternative": ("Check another source", "Confirm eligible stock can arrive by the pick day. "
+                            "Re-run the trial before promising shipment."),
+            "escalate": ("Escalate the blocked order", "Flag the missed coverage at standup and confirm a new ETA "
+                         "before making a customer commitment."),
+            "review": ("Review the existing allocation", "The target is already covered without this receipt."),
+        }
+    title, detail = actions[step]
+    if sum("receiptLine" in row and "comparison" in row for row in results) > 1:
+        headline = "按到货方案比较拣货名单" if chinese else "Pick lists by receipt scenario"
+        line = result["receiptLine"]
+        title = f"{line['supplierName']} · {line['availableDate']} · {title}"
+    answer.update({
+        "answerSource": "receipt-review", "summary": summary, "headline": headline,
+        "actions": [{"title": title, "detail": detail, "priority": "now", "evidence": records["evidence"][:6]}],
+        "metrics": [], "assumptions": [],
+        "caveats": ["订单状态来自本轮只读试算。" if chinese else "Order status comes from the current read-only simulation."],
+    })
+    return check, None
 
 
 def _hold_summary(result):
@@ -141,10 +219,12 @@ def scope_checks(answer, facts):
     return checks
 
 
-def validate_decisions(answer, results):
+def validate_decisions(answer, results, question=""):
     """Check the current turn only. Never use earlier numbers to validate a new allocation."""
     checks = []
+    chinese = bool(re.search(r"[\u4e00-\u9fff]", question or ""))
     receipt_check = answer.pop("receiptCheck", None)
+    receipt_review = answer.pop("receiptReview", None)
     # A window may contain a main comparison and a separate baseline lookup.
     comparisons = [r for r in results if r.get("receiptLine") and r.get("comparison", {}).get("receiptQty")
                    and r["comparison"].get("target") and r["target"]["ready"] != r["comparison"]["target"]["ready"]]
@@ -163,7 +243,7 @@ def validate_decisions(answer, results):
             checks.append(_claim("receipt-advice", "ready", "blocked",
                                  f"Rank {target['rank']} is blocked at quantity {blocked}."))
         if not all(check["ok"] for check in checks):
-            return checks, _receipt_fallback(results)
+            return checks, _receipt_fallback(results, chinese)
     for result in results:
         groups = result.get("reassignmentGroups", [])
         if (groups and result["summary"]["unallocatedEligibleQty"] == 0
@@ -185,6 +265,11 @@ def validate_decisions(answer, results):
             checks.append(_claim("lot-destinations", 1, len(groups),
                                  "The reassigned orders have multiple destination lot groups."))
             return checks, (result, _hold_summary(result))
+    unchanged = [r for r in results if r.get("unchangedOrders")]
+    if unchanged:
+        check, correction = _review_unchanged(answer, results, unchanged[-1], receipt_review, chinese)
+        checks.append(check)
+        return checks, correction
     return checks, None
 
 

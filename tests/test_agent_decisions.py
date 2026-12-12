@@ -67,6 +67,100 @@ class DecisionTest(unittest.TestCase):
         self.assertFalse(late["target"]["ready"])
         self.assertIsNone(late["target"]["minimumQualifiedQty"])
 
+    def test_late_followup_rechecks_the_previous_swap_before_answer_and_memory(self):
+        first = {"summary": "One pack clears Snowcap Outfitters. Two packs clear Main Street Market.",
+                 "receiptCheck": {"targetRank": 92, "readyQty": 2, "blockedQty": 1}}
+        wrong = "Nothing entered, nothing displaced, so Snowcap Outfitters keeps its slot."
+        late = dict(self.args, availableDate="2026-12-15")
+        bad = {"summary": "117 ready at both quantities. " + wrong, "headline": wrong,
+               "actions": [{"title": wrong, "detail": wrong}], "assumptions": [wrong],
+               "caveats": [wrong], "metrics": [{"label": wrong, "value": "117"}]}
+        for review, accepted in (
+            (None, False),
+            ({"blockedRanks": [92], "readyRanks": [98], "nextStep": "escalate"}, False),
+            ({"blockedRanks": [92], "readyRanks": [], "nextStep": "escalate"}, False),
+            ({"blockedRanks": [98, 92], "readyRanks": [], "nextStep": "review"}, False),
+            ({"blockedRanks": [98, 92], "readyRanks": [], "nextStep": "alternative"}, True),
+        ):
+            with self.subTest(review=review):
+                service = agent.AgentService(self.api, agent.MemoryRateLimiter())
+                replies = []
+                for args, response in ((self.args, first), (late, dict(bad, receiptReview=review))):
+                    call = {"id": "test", "type": "function",
+                            "function": {"name": "simulate_receipt", "arguments": json.dumps(args)}}
+                    replies.extend([{"choices": [{"message": {"tool_calls": [call]}}]},
+                                    {"choices": [{"message": {"content": json.dumps(response)}}]}])
+                with patch.object(agent, "live_available", return_value=True), \
+                        patch.object(agent, "llm_config", return_value={"model": "test"}), \
+                        patch.object(agent, "chat", side_effect=replies) as chat:
+                    one = service.ask("Compare two packs against one.", DAY)
+                    two = service.ask("Same line but a day late. Recalculate both.", DAY,
+                                      session_id=one["sessionId"])
+                self.assertEqual(one["grounding"], "full")
+                self.assertTrue(two["contextUsed"])
+                tool = json.loads(chat.call_args.args[0][-1]["content"])
+                self.assertEqual([(r["rank"], r["ready"]) for r in tool["unchangedOrders"]],
+                                 [(92, False), (98, False)])
+                self.assertIn("117 ready", two["summary"])
+                self.assertIn("Main Street Market (#92) blocked", two["summary"])
+                self.assertIn("Snowcap Outfitters (#98) blocked", two["summary"])
+                self.assertNotIn("keeps its slot", json.dumps(two))
+                history = service.sessions.turns(one["sessionId"], f"{DAY}|demo")
+                self.assertNotIn("keeps its slot", history[-1]["answer"])
+                self.assertIn("Snowcap Outfitters (#98) blocked", history[-1]["answer"])
+                self.assertEqual(two["groundingReport"]["evidence"]["verified"], 3)
+                self.assertEqual(two["grounding"], "full" if accepted else "partial")
+                self.assertEqual(two["answerSource"], "receipt-review" if accepted else "simulation")
+                self.assertEqual(two["groundingReport"]["claims"][0]["ok"], accepted)
+                self.assertNotIn("receiptReview", two)
+
+    def test_no_change_uses_actual_membership_not_totals_or_previous_status(self):
+        tools = DeskTools(self.api)
+        self.assertNotIn("unchangedOrders", self.receipt)
+        other = self.ranking["priorities"][1]["shipmentLineId"]
+        late = dict(self.args, availableDate="2026-12-15", extraQty=1, compareToExtra=2)
+        tools.remember_receipt(self.args, self.receipt["evidence"])
+        unrelated = tools.tool_simulate_receipt(**dict(late, shipmentLineId=other))
+        self.assertEqual([r["rank"] for r in unrelated["unchangedOrders"]], [92])
+        staged = tools.tool_simulate_receipt(**late)
+        self.assertEqual([(r["rank"], r["ready"]) for r in staged["unchangedOrders"]],
+                         [(92, False), (98, False)])
+        # A genuinely ready order stays ready. A second customer is not necessarily blocked.
+        dispatch = tools.dispatch()
+        ready_id = next(key for key in dispatch.ids if key in dispatch.baseline)
+        tools.remember_receipt(self.args, [*self.receipt["evidence"], {"type": "order", "id": ready_id}])
+        expired = tools.tool_simulate_receipt(**dict(self.args, expirationDate="2026-12-30"))
+        rows = {row["orderId"]: row["ready"] for row in expired["unchangedOrders"]}
+        self.assertTrue(rows[ready_id])
+        self.assertFalse(rows[self.args["orderId"]])
+        self.assertNotIn("unchangedOrders", tools.tool_simulate_receipt(**self.args))
+
+    def test_current_receipt_handles_chinese_and_a_second_delivery_window(self):
+        tools = DeskTools(self.api)
+        tools.remember_receipt(self.args, self.receipt["evidence"])
+        late = tools.tool_simulate_receipt(**dict(self.args, availableDate="2026-12-15"))
+        review = {"blockedRanks": [92, 98], "readyRanks": [], "nextStep": "escalate"}
+        answer = {"summary": "第二位客户仍然能配齐。", "receiptReview": review}
+        agent._grounding(answer, {"question": "晚一天到还能配齐吗？", "tools": [late]})
+        self.assertIn("到货晚于 2026-12-14", answer["summary"])
+        self.assertIn("Snowcap Outfitters (#98) 受阻", answer["summary"])
+        self.assertIn("Main Street Market (#92) 受阻", answer["summary"])
+        self.assertIn("协调受阻订单", answer["actions"][0]["title"])
+        self.assertEqual(answer["grounding"], "full")
+        fallback = tools.tool_simulate_receipt(**dict(
+            self.args, shipmentLineId=self.ranking["priorities"][1]["shipmentLineId"]))
+        answer = {"summary": "Check both receipts.", "receiptReview": review,
+                  "receiptCheck": {"targetRank": 92, "readyQty": 2, "blockedQty": 1}}
+        agent._grounding(answer, {"tools": [late, fallback]})
+        self.assertEqual(answer["grounding"], "full", answer["groundingReport"])
+        self.assertIn("by receipt scenario", answer["headline"])
+        self.assertIn("Cocoa Ridge", answer["actions"][0]["title"])
+        first, second = answer["summary"].split("Harvest Hollow")
+        self.assertIn("Snowcap Outfitters (#98) blocked", first)
+        self.assertNotIn("118 ready", first)
+        self.assertIn("118 ready", second)
+        self.assertIn("Losing coverage", second)
+
     def test_full_lot_distribution_outside_sample(self):
         groups = self.hold["reassignmentGroups"]
         self.assertEqual({g["lots"][0]["expirationDate"]: g["orderCount"] for g in groups},

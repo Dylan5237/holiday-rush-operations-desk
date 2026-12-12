@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 import re
 
-from .data import SNAPSHOT, RequestError, label, units
+from .data import PICK_DAY, SNAPSHOT, RequestError, label, units
 from .metrics import warehouse_overview
 from .policies import RECEIPT_ITEM, compare as compare_policies, load_maximum_plans
 from .weather_production import production_stats
@@ -190,6 +190,12 @@ class DeskTools:
         self._dispatch = {}
         self.question = ""
         self.focus_lot_id = None
+        self._receipt_orders = {}
+
+    def remember_receipt(self, args, evidence):
+        """Carry IDs, never a previous allocation, into a new trial on the same line."""
+        key = (args.get("pickDay") or PICK_DAY.isoformat(), args.get("shipmentLineId"), args.get("sku"))
+        self._receipt_orders[key] = [e["id"] for e in evidence if e["type"] == "order"]
 
     def dispatch(self, pick_day=None):
         key = pick_day or None
@@ -282,8 +288,24 @@ class DeskTools:
         line_quantity = units(line["Quantity"]) if line else None
         supplier_id = d.shipments[line["ShipmentId"]]["SupplierId"]
         unit = receipt_unit(sku)
-        changed = result["enteredOrders"][:8] + result["displacedOrders"][:8]
-        return {
+        changed = [row for view in (result, prior_result) for key in ("enteredOrders", "displacedOrders")
+                   for row in view[key][:8]]
+        # Equal totals can hide a swap. Require identical membership at zero,
+        # the comparison quantity and the requested quantity before using one status.
+        unchanged = []
+        if not changed and (quantity or comparison_quantity):
+            previous = self._receipt_orders.get((d.pick_day.isoformat(), shipmentLineId, sku), [])
+            rows = {row["orderId"]: row for row in result["orders"]}
+            # Keep the target first. Bound the follow-up to three other records
+            # so the full comparison and linked orders fit in the tool message.
+            ids = [orderId, *previous] if orderId in previous else [orderId]
+            for key in dict.fromkeys(ids):
+                if key in rows:
+                    unchanged.append({k: rows[key][k] for k in
+                                      ("orderId", "rank", "customerName", "committedShipDate", "ready")})
+                if len(unchanged) == 4:
+                    break
+        answer = {
             "ok": True, "context": result["context"], "summary": summary,
             "basis": ("Changes at the requested quantity are relative to comparison.receiptQty. "
                       "Changes inside comparison are relative to zero receipt. Check target.ready separately."),
@@ -332,9 +354,16 @@ class DeskTools:
                 _evidence("order", orderId, f"Target rank {target['rank']} · {target['customerName']}"),
                 _evidence("shipment", shipmentLineId, "Inbound shipment line"),
                 *[_evidence("order", row["orderId"], f"Order rank {row['rank']} · {row['customerName']}")
-                  for row in changed + prior_result["enteredOrders"][:8] + prior_result["displacedOrders"][:8]],
+                  for row in unchanged + changed],
             ]),
         }
+        if unchanged:
+            answer["unchangedOrders"] = unchanged
+            answer["basis"] = ("The ready set equals the zero-receipt baseline at both quantities. "
+                               "Each listed order's ready flag applies at both quantities.")
+            answer["_summary"] += " Both quantities: " + ", ".join(
+                f"#{row['rank']} {'ready' if row['ready'] else 'blocked'}" for row in unchanged)
+        return answer
 
     def tool_minimum_receipt(self, orderId, shipmentLineId, sku, availableDate, expirationDate, pickDay=None):
         pick = _date(pickDay, "pickDay")

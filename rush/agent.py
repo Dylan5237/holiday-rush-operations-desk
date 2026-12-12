@@ -135,10 +135,11 @@ Rules:
 - For PART001, one pack = one inventory unit. The product's 12 ct and shipment line quantity are never conversion factors. Compare the requested quantities in ONE simulate_receipt call on the selected line.
 - For each quantity check its own target.ready. At comparison.receiptQty use comparison.target and comparison.enteredOrders. At receiptLine.receivedQty use target, enteredOrders and displacedOrders relative to that comparison. Equal totals can hide a customer change. Name who gains and loses. Name the customer with the earlier committedShipDate explicitly. Never advise less than the minimum to clear the target.
 - When a simulate_receipt result compares against a positive quantity AND the target changes readiness, include one extra top-level key "receiptCheck": {"targetRank": integer, "readyQty": integer, "blockedQty": integer}. Report the target rank and the two tested receipt quantities at which that target is respectively ready and blocked. Use the last such comparison. These are quantities, not ready order counts.
+- If simulate_receipt returns unchangedOrders, use each current ready flag. No movement does not mean an order was ready. Do not carry forward a previous slot. For the last such result add a top-level "receiptReview" with "blockedRanks" and "readyRanks" arrays of integers, plus "nextStep". Include every listed rank exactly once and use [] for an empty group. Choose "alternative" or "escalate" for a blocked target, "review" for a ready one. The desk renders these outcomes from the simulation.
 - For lot holds, cite blockedCount, reassignedCount and newlyReadyCount. Report the complete split by expiry from reassignmentGroups. Sample orders cannot establish destinations for the whole group. Check unallocatedEligibleQty before giving advice. At zero, no replacement stock is spare: flag the lost customer for escalation. Do not assign another lot to them.
 - If a month/day has no year, resolve it to the next occurrence on or after the pick day and state the resolved date. Never treat a future month/day as a past date; use dateResolution from the tool result when present.
 
-Return exactly this JSON shape:
+Return this JSON shape, adding receiptCheck or receiptReview only when required above:
 {
   "headline": "short decision headline",
   "summary": "2-4 sentences for Sam",
@@ -447,8 +448,9 @@ def _normalise_answer(value):
         "caveats": [],
         "confidence": str(value.get("confidence") or "medium").lower(),
     }
-    if "receiptCheck" in value:
-        answer["receiptCheck"] = value["receiptCheck"]
+    for key in ("receiptCheck", "receiptReview"):
+        if key in value:
+            answer[key] = value[key]
     if answer["confidence"] not in {"high", "medium", "low"}:
         answer["confidence"] = "medium"
     for action in value.get("actions") or []:
@@ -708,10 +710,12 @@ def _claims(texts, fields, ranks, current_fields=None):
 
 
 def _grounding(answer, facts):
-    decisions, correction = validate_decisions(answer, facts.get("tools", []))
+    decisions, correction = validate_decisions(answer, facts.get("tools", []), facts.get("question", ""))
     if correction:
         withhold_advice(answer, *correction)
         _align_evidence(answer, correction[0]["evidence"])
+    elif answer.get("answerSource") == "receipt-review":
+        _align_evidence(answer, [item for result in facts["tools"] for item in result.get("evidence", [])])
     values, fields, ranks, derived = _fact_sets(facts)
     texts = [answer.get("summary", "")] + [
         action.get("detail", "") for action in answer.get("actions") or []
@@ -1282,6 +1286,8 @@ class AgentService:
         prior_fields = {}
         for turn in turns:
             for tool in turn.get("tools") or []:
+                if tool.get("name") == "simulate_receipt":
+                    tools.remember_receipt(tool.get("arguments") or {}, tool.get("evidence") or [])
                 prior_numbers.update(str(value) for value in tool.get("numbers") or [])
                 for key, values in (tool.get("fields") or {}).items():
                     prior_fields.setdefault(key, []).extend(values)

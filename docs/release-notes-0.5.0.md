@@ -1,5 +1,7 @@
 # Holiday Rush AI Operations Desk 0.5.0
 
+**Public demo update.** [Revision e11b0d4](https://github.com/Dylan5237/holiday-rush-operations-desk/commit/e11b0d4e5b26dd7328046346b4abfdb311354175) added an order check for delayed receipts. In the [public retest](final-validation.md#public-deployment-check), a December 15 delivery left both #92 and #98 blocked for the December 14 pick. The v0.5.0 tag and IPM archive preserve the original release.
+
 ## Morning Review in Today
 
 Sam can check three decisions before the 8 a.m. standup or work through them individually. The review compares inbound shipments, tests partial receipts, examines the consequences of a conditional lot hold and compares fulfillment policies. Every decision links back to its evidence.
@@ -14,7 +16,7 @@ Sam can check three decisions before the 8 a.m. standup or work through them ind
 
 Follow [the source setup](../README.md#run-locally-with-sco) for the complete application or the [IPM guide](ipm.md) for the backend. Load `holiday-rush-sco-0.5.0.tgz` into a fresh SCO instance and check `zpm "list holiday-rush-sco"` for version 0.5.0. Initialize the snapshot and serve the UI from the same source version.
 
-[Verification](final-validation.md) covers 56 unit tests, earlier live comparisons on two model routes and a clean archive import of 30,938 rows. It also identifies the separate browser handoff and native analytics checks from the earlier review.
+[Verification](final-validation.md) covers 56 unit tests for the original release, 59 for the updated demo source, live comparisons on two model routes and a clean archive import of 30,938 rows. It also identifies the separate browser handoff and native analytics checks from the earlier review.
 
 ## Operational limits
 

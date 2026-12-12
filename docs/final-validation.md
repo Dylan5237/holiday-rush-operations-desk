@@ -9,7 +9,7 @@ python -m unittest discover -s tests -q
 python -m scripts.verify http://127.0.0.1:58174 --source sco --native
 ```
 
-The agent revision passed **56 unit tests** on the pinned dataset. The previous 0.5.0 review covered 33 tests. The local IPM package was built and loaded into a separate, fresh SCO Community Edition instance. The import inserted and read back **30,938** rows. Counts for missing, extra, mismatched, duplicate, invalid and orphaned rows were all zero. The earlier review covered native analytics and an unchanged lot baseline after simulation. Use the [current verifier](../scripts/verify.py) for 0.5.0.
+The [public demo revision](#public-deployment-check) passed **59 unit tests** on the pinned dataset. The original v0.5.0 release passed 56. The local IPM package was built and loaded into a separate, fresh SCO Community Edition instance. The import inserted and read back **30,938** rows. Counts for missing, extra, mismatched, duplicate, invalid and orphaned rows were all zero. The earlier review covered native analytics and an unchanged lot baseline after simulation. Use the [current verifier](../scripts/verify.py) for 0.5.0.
 
 | Observation | Result |
 | --- | --- |
@@ -58,11 +58,26 @@ The revised 0.5.0 IPM archive was installed in a fresh, isolated SCO instance us
 
 On December 12, 2026, a fresh SCO instance with no source mount loaded `holiday-rush-sco 0.5.0` through `zpm "install holiday-rush-sco"`. The [IPM guide](ipm.md) includes the repository setup needed for an empty namespace. The 57 runtime files matched the signed-off source after line-ending normalization. All 30,938 rows were imported and read back with no mismatches.
 
-The tagged verifier compared the entire lot-hold summary against an earlier field list. The 0.5.0 response also includes `unallocatedEligibleQty: 0`. The verifier on `main` checks the additional field explicitly and rejects a missing or nonzero value. It passed the public SCO checks for dispatch, FEFO, supplier OTD, humidity, issue linkage and warehouse overview. The application and IPM package were unchanged.
+The tagged verifier compared the entire lot-hold summary against an earlier field list. The 0.5.0 response also includes `unallocatedEligibleQty: 0`. The verifier on `main` checks the additional field explicitly and rejects a missing or nonzero value. It passed the public SCO checks for dispatch, FEFO, supplier OTD, humidity, issue linkage and warehouse overview. This verifier change was separate from the receipt fix below.
 
 ## Public deployment check
 
-On December 12, 2026, the [public SCO desk](https://43.139.159.100/holiday-rush/) served the 0.5.0 runtime from `2fbf236`. The home page and key browser scripts matched the release. Today returned 140 due, 117 ready, 23 blocked and a 50-pack shortage. The standup brief was read-only.
+### Current demo · December 12, 2026
+
+The [public SCO desk](https://43.139.159.100/holiday-rush/) runs [e11b0d4](https://github.com/Dylan5237/holiday-rush-operations-desk/commit/e11b0d4e5b26dd7328046346b4abfdb311354175). The receipt check now uses the current allocation to determine which customers are ready. The original v0.5.0 downloads predate this fix. Use the [source setup](../README.md#run-locally-with-sco) to reproduce the demo.
+
+We tested the same two questions with live DeepSeek in an isolated SCO session and again on the public desk. In Morning Review, select Cocoa Ridge's 440-pack line and compare one pack with two for a December 14 pick. Keep the January 14, 2027 expiry and change only the arrival date in the follow-up.
+
+| Arrival | Ready with 1 pack | Ready with 2 packs | Customer outcome |
+| --- | ---: | ---: | --- |
+| December 14 | 118 | 118 | One pack covers Snowcap Outfitters (#98). Two cover Main Street Market (#92) instead. |
+| December 15 | 117 | 117 | Both #92 and #98 remain blocked at either quantity. |
+
+The public follow-up reran the simulation, verified both blocked ranks and linked both orders and the shipment. The desk advised checking an alternative source. The stored conversation matched the displayed answers. Replaying the original incorrect reply offline now withholds the advice and shows the current simulation. The [decision tests](../tests/test_agent_decisions.py) also cover reversed quantities, mixed arrival dates and conflicting model text.
+
+### Original v0.5.0 check
+
+At launch, the public desk served the runtime from `2fbf236`. The home page and key browser scripts matched the release. Today returned 140 due, 117 ready, 23 blocked and a 50-pack shortage. The standup brief was read-only.
 
 One separate two-turn DeepSeek session checked a December 14 pick. The first answer gave 118 ready orders for either one or two packs. Moving from one to two put Main Street Market (#92, committed December 11) in the ready set and removed Snowcap Outfitters (#98, committed December 12). The follow-up reused the session and correctly reported 117 at both quantities for a December 15 arrival. It advised against relying on that receipt for the pick.
 

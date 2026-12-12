@@ -20,7 +20,9 @@ When **Live AI** is available, open **Ask Partner** from Step 1 before switching
 
 ## Run locally with SCO
 
-Use the 0.5.0 source folder, Python 3.10+, Git, Docker Compose v2 and a running Docker engine with access to the InterSystems container registry. From the repository root run
+To reproduce the public demo, use `main` or [download the demo source at e11b0d4](https://github.com/Dylan5237/holiday-rush-operations-desk/archive/e11b0d4e5b26dd7328046346b4abfdb311354175.zip). This revision includes the [delayed-receipt fix](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/docs/final-validation.md#public-deployment-check). The original v0.5.0 source and IPM archives predate that fix.
+
+You need Python 3.10+, Git, Docker Compose v2 and a running Docker engine with access to the InterSystems container registry. From the repository root run
 
 ```shell
 python scripts/setup.py --serve
@@ -95,7 +97,9 @@ The selected object travels with Sam’s question. In the supplier conversation 
 
 ![Two cropped Ask Partner answers from the same Live AI session, including the verified records and prior-turn indicator](docs/screenshot-live-ai-0.5.0.png)
 
-The model chooses among 14 read-only domain tools, with up to six calls per answer and four model rounds. Code computes allocations, supplier rates and policy changes. Grounding compares figures, selected business claims and cited IDs with tool outputs and documented derived fields. A verified record does not guarantee every sentence. For a customer commitment, open the order list. The [release check](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/docs/final-validation.md#public-deployment-check) shows why.
+The model chooses among 14 read-only domain tools, with up to six calls per answer and four model rounds. Code computes allocations, supplier rates and policy changes. Grounding compares figures, selected business claims and cited IDs with tool outputs and documented derived fields.
+
+If the shipment slips past pick day, Ask Partner rechecks the affected orders against the new simulation. An unchanged pick list can mean both customers are still blocked. The desk checks the model’s ready and blocked lists before showing its suggested next step. Open the order records before promising shipment.
 
 With no provider, **Ask Partner** offers deterministic tool queries. The live path can send the question and selected context to a model provider. The session store can retain questions, answers and tool context for follow-ups. The normal SQLite path reuses up to four prior turns in a 30-minute window for the same session, pick day and humidity basis. The metrics table separately records operational data such as question length, timings and token use. Use the contest data only.
 

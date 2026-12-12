@@ -4,6 +4,8 @@ The `holiday-rush-sco` package contains the IRIS REST application classes, Embed
 
 ## Choose a 0.5.0 installation
 
+The public demo includes the [delayed-receipt fix](final-validation.md#public-deployment-check) added after the v0.5.0 packages were built. To reproduce that behavior, use the [SCO source setup](../README.md#run-locally-with-sco). The steps below reproduce the original packaged backend.
+
 Both the [published community package](https://pm.community.intersystems.com/packages/holiday-rush-sco) and the [0.5.0 archive](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/download/v0.5.0/holiday-rush-sco-0.5.0.tgz) were installed on separate fresh SCO instances. Each import read back 30,938 rows. Choose one installation path per instance. If you need an exact version after the registry moves on, use the archive.
 
 ### Enable IPM in the SC namespace

@@ -54,7 +54,7 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
         <header class="actions-head">
           <div class="actions-head-copy">
             <span class="actions-kicker">Prepared materials</span>
-            <p>Prepared from the pinned snapshot and the current decisions. Drafts only — nothing is sent or executed.</p>
+            <p>Review before sharing. Nothing is sent or executed.</p>
           </div>
           <div class="actions-head-side" id="actions-head-side"></div>
         </header>
@@ -133,7 +133,6 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
   function renderHeader() {
     const context = state.data?.context || {};
     els.headSide.innerHTML = `
-      <span class="badge badge-draft">Draft only · not sent</span>
       <span class="badge badge-neutral">Read-only</span>
     `;
     els.context.innerHTML = `
@@ -141,7 +140,6 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
       <div><span>ERP Snapshot</span><strong class="mono">${escapeHtml(context.snapshotDate || '—')}</strong></div>
       <div><span>Weather basis</span><strong>${escapeHtml(state.data?.scenario?.humidityLabel || getWeatherMode())}</strong></div>
       <div><span>Dataset</span><strong class="mono">${escapeHtml(String(context.datasetVersion || '').slice(0, 12) || '—')}</strong></div>
-      <div class="actions-context-note">Materials follow the current Pick Day and the selected chase line. They are not approvals, tasks or sent messages.</div>
     `;
   }
 
@@ -257,12 +255,6 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
             : `<button type="button" class="btn btn-ghost btn-sm" data-action="regenerate">${state.confirmRegenerate ? 'Confirm regenerate' : 'Regenerate'}</button>`}
         </div>
       </div>
-      <div class="actions-meta-line">
-        <span>Prepared <strong>${escapeHtml(formatTimestamp(artifact.generatedAt || ''))}</strong></span>
-        <span>Source <strong>${escapeHtml(artifact.scenario?.humidityLabel || getWeatherMode())}</strong></span>
-        <span>Pick Day <strong class="mono">${escapeHtml(artifact.scenario?.pickDay || currentContext().pickDay || getPickDay())}</strong></span>
-        <span>Read-only · no ERP writes</span>
-      </div>
       ${cache.previous != null ? `<div class="today-draft-stale is-edited">
         <strong>Review status changed after this brief was edited.</strong>
         <span>Current preview only. Regenerate before sharing.</span>
@@ -275,13 +267,18 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
       ${earlier}
       <textarea class="actions-body" id="actions-body" spellcheck="true" ${cache.joint || cache.reviewedDraft || stale ? 'readonly' : ''}>${escapeHtml(cache.body)}</textarea>
       <p class="actions-boundary">${escapeHtml(boundaryOf(artifact))}</p>
-      <div class="actions-sources">
-        <div class="actions-sources-head">Verified sources</div>
+      <details class="actions-sources">
+        <summary class="actions-sources-head">Verified sources <span>· ${(artifact.sources || []).length}</span></summary>
+        <div class="actions-meta-line">
+          <span>Prepared <strong>${escapeHtml(formatTimestamp(artifact.generatedAt || ''))}</strong></span>
+          <span>Source <strong>${escapeHtml(artifact.scenario?.humidityLabel || getWeatherMode())}</strong></span>
+          <span>Pick Day <strong class="mono">${escapeHtml(artifact.scenario?.pickDay || currentContext().pickDay || getPickDay())}</strong></span>
+        </div>
         <div class="brief-evidence">${(artifact.sources || []).map((source) => evidenceChip(source)).join('') || '<span class="cell-secondary">No record links for this material.</span>'}</div>
-      </div>
+      </details>
       <div class="actions-footer">
         <button type="button" class="btn btn-secondary btn-sm" data-action="open-decision">Open the decision in Today →</button>
-        <span class="cell-secondary">${cache.edited ? 'Edited in this browser · ' : ''}Nothing has been sent.</span>
+        ${cache.edited ? '<span class="cell-secondary">Edited in this browser</span>' : ''}
       </div>
     `;
   }

@@ -1,7 +1,7 @@
 import { escapeHtml as esc, copyText } from '../format.js';
 import { shiftSession } from './shift-session.js';
 
-export function createShiftReview({ tr, refresh, current, restore, host }) {
+export function createShiftReview({ tr, advanceNotice, refresh, current, restore, host }) {
   const session = shiftSession();
   const site = session.secure;
   let enabled = false, record = null, waiting = false, needsCheck = false;
@@ -29,9 +29,10 @@ export function createShiftReview({ tr, refresh, current, restore, host }) {
 
   function nextShift(r) {
     const plan = r.minimum.plan, displaced = plan.displaced;
-    const check = (line, qty) => qty ? `<li>${esc(line.supplierName)} · ${qty} × ${esc(line.itemName)} ·
-      ${tr('Confirm by', '确认到货截止日')} ${esc(line.availableDate)} · ${tr('expiry after', '到期日须晚于')} ${r.cutoff}
-      <code>${esc(line.lineId)}</code></li>` : '';
+    const check = (line, qty) => qty ? `<li><b>${esc(line.supplierName)} · ${qty} × ${esc(line.itemName)}</b>
+      · ${tr('Confirm by', '确认到货截止日')} ${esc(line.availableDate)} · ${tr('expiry after', '到期日须晚于')} ${r.cutoff}
+      ${advanceNotice(line)}
+      <code class="jp-native-id">${esc(line.lineId)}</code></li>` : '';
     const names = displaced.slice(0, 2).map(k => `#${r.orders[k].rank} ${esc(r.orders[k].customerName)}`).join(' · ');
     return `<section class="jp-next">
       <h3>${tr('Next shift · still to verify', '下一班仍需核验')}</h3>
@@ -44,7 +45,8 @@ export function createShiftReview({ tr, refresh, current, restore, host }) {
         ${check(r.receipt, r.receipt.usable)}${check(r.relief, r.minimum.quantity)}
         <li>${tr('Inspect indoor humidity and lot condition. No lot has been placed on hold.',
           '检查室内湿度和实物状态。尚未实际暂扣任何批次。')}
-          ${r.hold ? `<code>${esc(r.hold.lotId)} · ${esc(r.hold.itemName)} × ${r.hold.quantity}</code>` : ''}</li>
+          ${r.hold ? `<span>${esc(r.hold.itemName)} × ${r.hold.quantity} · ${tr('Lot','批次')} ${esc(r.hold.lotId.slice(0,8))}</span>
+          <code class="jp-native-id">${esc(r.hold.lotId)}</code>` : ''}</li>
         ${displaced.length ? `<li><button class="jp-link" data-jlist="displaced">
           ${tr('Review displaced orders', '复核退出订单')} (${displaced.length}) ↗</button> · ${names}</li>` : ''}
       </ol>
@@ -60,7 +62,7 @@ export function createShiftReview({ tr, refresh, current, restore, host }) {
       ${allowed ? button('start',tr('Run in SCO','在 SCO 中复算'),true) :
         `<span>${tr('Choose a feasible plan in Synthetic replay to run SCO.', '请选择合成回放中的可行方案。')}</span>`}
       <input type="password" autocomplete="off" spellcheck="false" data-shift-key placeholder="${label}" aria-label="${label}" maxlength="80">
-      ${button('recover',transfer ? tr('Take over','接管演练') : tr('Recover handover','恢复交接'))}
+      ${button('recover',transfer ? tr('Take over','接管演练') : tr('Open read-only handover','打开只读交接'))}
     </div>
     ${site ? `<div class="jp-transfer">
       <small>${transfer ? tr('Taking over ends access on the previous device and cancels earlier reader access.',
@@ -71,16 +73,16 @@ export function createShiftReview({ tr, refresh, current, restore, host }) {
     </div>` : ''}`;
   }
 
-  function actions(owner, same, matching, state) {
+  function actions(owner, same, matching, state, selected) {
     const inactive = ['withdrawn','stale'].includes(state);
     const approved = state === 'confirmed';
     const usable = same && (state === 'ready' || approved);
     const controls = [
       state !== 'withdrawn' && button('check',tr('Check status','刷新状态')),
-      owner && same && state === 'ready' && button('confirm',tr('Confirm for next shift','确认交给下一班'),true),
+      owner && same && selected && state === 'ready' && button('confirm',tr(`Confirm +${selected.extra} for next shift`, `确认追加 ${selected.extra} 份并交接`),true),
       owner && same && approved && button('copy',tr('Copy read-only code','复制只读交接码'),site),
       !owner && same && approved && `<span>${tr('Read only · recheck status before using', '只读 · 使用前请刷新状态')}</span>`,
-      !matching && (approved || state === 'ready') && button('restore',tr('Load these assumptions','载入该组假设')),
+      !matching && (approved || state === 'ready') && button('restore',tr('Restore saved inputs','恢复已保存的条件')),
       site && owner && (usable || (same && state === 'pending')) && button('move',tr('Move to another device','换设备')),
       owner && record?.decisionId && state !== 'withdrawn' && button('withdraw',tr('Withdraw handover','撤回交接')),
       ((!owner && record) || state === 'withdrawn' || (!site && (inactive || !record)) || accessLost) &&
@@ -127,7 +129,7 @@ export function createShiftReview({ tr, refresh, current, restore, host }) {
           `少补一份（+${lower.quantity}），SCO 无法保留全部受保护订单。`);
     return `<div class="jp-native-proof">
       <b>${tr('Why this minimum?', '为什么这是最低补货量？')}</b> ${reason}
-      ${lower ? `<code>${tr('Rejected snapshot','未通过的快照')} · ${esc(lower.snapshotId)}</code>` : ''}
+      ${lower ? `<code class="jp-native-id">${tr('Rejected snapshot','未通过的快照')} · ${esc(lower.snapshotId)}</code>` : ''}
     </div>`;
   }
 
@@ -143,24 +145,30 @@ export function createShiftReview({ tr, refresh, current, restore, host }) {
     const allowed = r.minimum.feasible && r.scenario.weatherMode === 'demo';
     const selected = record?.options?.find(row => row.snapshotId === record.snapshotId);
     return `<section id="jp-shift" class="jp-shift" tabindex="-1" aria-busy="${waiting}" aria-labelledby="jp-shift-title">
-      <div class="jp-subhead"><h3 id="jp-shift-title">${tr('SCO scenario review','SCO 原生情景复核')}</h3>
+      <div class="jp-subhead"><h3 id="jp-shift-title">${tr('SCO Scenario Analysis','SCO 原生情景分析')}</h3>
         <span class="jp-tag">${site ? tr('Isolated rehearsal', '隔离演练') : tr('Private local rehearsal', '本机私有演练')}</span></div>
-      <p>${tr('Compare extra quantities in SCO snapshots. The inspection issue stays open. Approval saves a shift decision only.',
-        '在 SCO 独立快照中比较追加数量。确认仅保存交接决策，现场检查事项保持开放。')}</p>
+      ${!record || (same && state === 'ready') ? `<p>${tr('SCO compares separate snapshots. Confirmation saves a handover only. The inspection issue stays open.',
+        '在 SCO 独立快照中比较追加数量。确认仅保存交接决策，现场检查事项保持开放。')}</p>` : ''}
+      ${record?.expiresAt ? `<div class="jp-access"><b>${owner ? tr('Owner','负责人') : tr('Read only','只读')}</b> ·
+        ${tr('Access ends','权限到期')} ${esc(localTime(record.expiresAt))}</div>` : ''}
       ${!session.bound() ? welcome(allowed) : ''}
       ${record ? `<div class="jp-shift-state" role="status">
-        ${site && waiting ? tr('Checking SCO…', '正在核对 SCO…') :
+        <strong class="jp-state-title${stale || ['withdrawn','stale'].includes(state) ? ' is-warning' : ''}">${site && waiting ? tr('Checking SCO…', '正在核对 SCO…') :
         state === 'withdrawn' ? tr('Withdrawn. This handover cannot be used.', '已撤回，原交接记录已失效。') :
         state === 'stale' ? tr('The source data or inspection changed. Recheck first.', '数据或事项状态已变化，需重新核对。') :
         stale && matching ? tr('Check SCO again before using this handover.', '请刷新 SCO 状态后再使用这份交接。') :
-        stale ? tr('Different inputs. No current approval. To keep the existing handover, open a new tab and enter the new assumptions there.',
+        stale ? tr('Different inputs. This plan is unapproved. Restore the saved inputs or explore changes in a new tab.',
           '条件已变，当前方案未获确认。若要保留原交接，请在新标签页中设置新条件并复核。') :
         pending ? tr('Queued in SCO. The worker checks about every 30 seconds. Keep this tab and check back later.',
           '已进入 SCO 队列，通常每 30 秒处理一项。请保留当前标签页，稍后可刷新状态。') :
         final ? tr('Confirmed for handover · inspection still pending', '已确认交接 · 现场检查仍待完成') :
         state === 'ready' ? tr('Ready for your review · no changes made to ERP', '可人工复核 · 业务数据未变更') :
-        tr('SCO did not verify the plan. Confirmation blocked.', '原生核验未通过，禁止确认。')}
-        ${record.runId ? `<code>SCO ${esc(record.runId)} · ${esc(record.nativeStatus)} · ${esc(record.scenario.context.pickDay)} · ${esc(record.decisionId.slice(0,10))}</code>` : ''}
+        tr('SCO did not verify the plan. Confirmation blocked.', '原生核验未通过，禁止确认。')}</strong>
+        ${record.runId && same ? `<div class="jp-records">
+          <span>${esc(record.nativeStatus)} · ${esc(record.scenario.context.pickDay)} · ${esc(record.decisionId.slice(0,10))}</span>
+          <label><input type="checkbox" data-jaudit> ${tr('Show SCO record IDs', '显示 SCO 记录编号')}</label>
+          <code class="jp-native-id">SCO ${esc(record.runId)} · ${esc(record.decisionId)}</code>
+        </div>` : ''}
         ${same && pending ? `<p>${tr(
           `Checking ${r.locked.length} protected orders and a target of ${r.scenario.target}. Testing +${r.minimum.quantity} and the lower bound in separate snapshots.`,
           `本次保护 ${r.locked.length} 单，目标 ${r.scenario.target} 单。SCO 正在独立快照中核验追加 ${r.minimum.quantity} 份的方案及其下界。`)}</p>` : ''}
@@ -170,16 +178,17 @@ export function createShiftReview({ tr, refresh, current, restore, host }) {
             : o.rule === 'HR2Preserve' ? tr('Keep every current order','保留当前覆盖的每一单') : tr('Highest coverage','最高履约量')}</strong>
           <b>+${o.extra} → ${o.ready} / ${r.due}</b>
           <small>${tr('Displaced', '退出')} ${o.displaced} · ${tr('Overdue lost', '逾期失保')} ${o.lateLost}</small>
-          <code>${esc(o.snapshotId)}</code></div>`).join('')}</div>
+          <code class="jp-native-id">${esc(o.rule)} · ${esc(o.snapshotId)}</code></div>`).join('')}</div>
           ${proof(r)}
+          ${!final && r.receipt.usable ? advanceNotice(r.receipt, true) : ''}
+          ${!final && r.minimum.quantity ? advanceNotice(r.relief, true) : ''}
           ${state === 'ready' || r.minimum.plan.lostOverdue.length ? risk(r) : ''}
-          <small>${tr('Order IDs matched · check indoor conditions before holding a lot', '订单名单一致 · 暂扣前仍需核查室内情况')}</small>
-          <code>${esc(record.issueId)} · ${tr('Open','开放')} ${esc(record.confirmedAt || '')}</code>
+          <small>${tr('Order IDs matched · Inspection issue open', '订单名单一致 · 检查事项保持开放')}
+            ${record.confirmedAt ? ` · ${tr('Confirmed', '确认于')} ${esc(localTime(record.confirmedAt))}` : ''}</small>
+          <code class="jp-native-id">${esc(record.issueId)} · ${tr('Open','开放')} ${esc(record.confirmedAt || '')}</code>
           ${final && record.approval ? nextShift(r) : ''}` : ''}
       </div>` : ''}
-      ${record?.expiresAt ? `<small>${owner ? tr('Owner','负责人') : tr('Read only','只读')} ·
-        ${tr('Access ends','权限到期')} ${esc(localTime(record.expiresAt))}</small>` : ''}
-      ${session.bound() ? actions(owner,same,matching,state) : ''}
+      ${session.bound() ? actions(owner,same,matching,state,selected) : ''}
       ${waiting && !record ? `<span role="status">${tr('Checking SCO…','正在核对 SCO…')}</span>` : ''}
       ${message ? `<p role="status" class="jp-shift-message">${esc(message)}</p>` : ''}
       ${manual && same ? `<input class="jp-code" readonly autocomplete="off" aria-label="${tr('Select and copy code','选中并复制交接码')}">` : ''}

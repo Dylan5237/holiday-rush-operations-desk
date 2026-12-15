@@ -781,7 +781,6 @@ export function createTodayView({
     els.summary.innerHTML = `
       <div class="today-summary-main">
         <span class="today-date">${escapeHtml(data.greeting?.dayLabel || formatDateLabel(state.pickDay))}</span>
-        <span class="today-context">Pick ${escapeHtml(data.context?.pickDay || state.pickDay)} · Snapshot ${escapeHtml(data.context?.snapshotDate || '—')} · ${escapeHtml(data.scenario?.humidityLabel || '')}</span>
         <div class="today-summary-metrics">
           <span class="today-kpi">Ready <b>${formatInt(ready)}</b><small>/${formatInt(situation.due)} · ${readyPct}%</small></span>
           <span class="today-kpi">Blocked <b class="is-danger">${formatInt(blocked)}</b></span>
@@ -820,10 +819,9 @@ export function createTodayView({
     els.queueHead.innerHTML = `
       <div class="today-queue-head">
         <div>
-          <span class="today-kicker">Priority queue</span>
           <strong>Today's work</strong>
         </div>
-        <span class="today-queue-count">${formatInt(data.decisions.length)} items · ranked by impact</span>
+        <span class="today-queue-count">${formatInt(data.decisions.length)} priorities</span>
       </div>
       <button type="button" class="today-review-entry" data-action="review-start">
         <span class="today-review-entry-mark" aria-hidden="true">
@@ -831,7 +829,7 @@ export function createTodayView({
         </span>
         <span class="today-review-entry-copy">
           <b>${progress ? 'Resume Review' : 'Start Morning Review'}</b>
-          <small>${progress ? `${escapeHtml(reviewProgressText())} · optional review` : 'Optional 3-step morning check'}</small>
+          <small>${progress ? `${escapeHtml(reviewProgressText())}` : 'Review all three priorities'}</small>
         </span>
         <span class="today-review-entry-arrow" aria-hidden="true">→</span>
       </button>
@@ -855,14 +853,12 @@ export function createTodayView({
               <span class="today-queue-top">
                 ${state.review.active && stepIndex >= 0 ? `<span class="today-review-step-label">Step ${stepIndex + 1}</span>` : ''}
                 ${priorityBadge(decision)}
-                <span class="today-queue-object">${escapeHtml(objectLabel(decision, data))}</span>
                 <span class="today-queue-side">
                   <span class="today-queue-impact" data-tone="${queueImpactTone(decision)}">${escapeHtml(queueImpact(decision))}</span>
                   ${status !== 'pending' ? `<span class="today-review-flag is-${status}">${escapeHtml(reviewStatusLabel(status))}</span>` : ''}
                 </span>
               </span>
-              <span class="today-queue-title">${escapeHtml(decision.title)}</span>
-              <span class="today-queue-sub">${escapeHtml(decision.subtitle || '')}</span>
+              <span class="today-queue-title">${decision.id === 'candy-canes' ? 'Follow up on Candy Canes' : escapeHtml(decision.title)}</span>
             </span>
             <span class="today-queue-arrow" aria-hidden="true">›</span>
           </button>`;
@@ -882,7 +878,7 @@ export function createTodayView({
         <div><strong>Standup kit</strong><span>08:00 floor huddle</span></div>
         ${brief ? '' : artifact ? '<span class="today-standup-ready">Prepared</span>' : ''}
       </div>
-      ${brief?.joint ? joint.summary() : '<p>Morning brief, chase draft, conditional hold plan and customer list are generated from this snapshot.</p>'}
+      ${brief?.joint ? joint.summary() : ''}
       ${error ? `<div class="today-standup-error">${escapeHtml(error.message || 'The brief could not be prepared.')}</div>` : ''}
       <div class="today-standup-actions">
         <button type="button" class="btn btn-secondary btn-sm" data-action="standup-copy" ${loading || brief?.previous != null || brief?.blocked || (brief && !brief.body) ? 'disabled' : ''}>${loading ? 'Preparing…' : 'Copy standup brief'}</button>
@@ -932,6 +928,7 @@ export function createTodayView({
       els.workspace.innerHTML = `${renderReviewSummary()}${renderReviewFooter()}`;
       return;
     }
+    const comparing = els.workspace.querySelector('.today-candidates')?.open;
     const tabs = workspaceTabs(decision);
     if (!tabs.some(([key]) => key === state.workspaceTab)) state.workspaceTab = 'decision';
     const data = state.data;
@@ -943,16 +940,17 @@ export function createTodayView({
       <div class="today-ws-head">
         <div class="today-ws-copy">
           <div class="today-ws-top">${priorityBadge(decision)}<span class="today-ws-object">${escapeHtml(objectLabel(decision, data))}</span></div>
-          <h2>${escapeHtml(decision.title)}</h2>
-          <p>${escapeHtml(decision.subtitle || '')}</p>
+          <h2>${decision.id === 'candy-canes'
+            ? `${formatInt(data.situation.blocked)} orders waiting for ${escapeHtml(objectLabel(decision, data).replace(/\s*\(\d+ ct\)$/, ''))}`
+            : escapeHtml(decision.title)}</h2>
         </div>
         <div class="today-ws-actions">
-          <button type="button" class="btn btn-secondary btn-sm" data-action="ask">Ask about this</button>
+          ${state.review.active ? '' : '<button type="button" class="btn btn-secondary btn-sm" data-action="ask">Ask about this</button>'}
           ${decision.id === 'gingerbread-hold' ? '<button type="button" class="btn btn-secondary btn-sm" data-action="open-lot-hold-demo">Run lot hold demo</button>' : ''}
-          ${state.workspaceTab === 'draft' ? '' : `<button type="button" class="btn btn-secondary btn-sm" data-action="primary">${escapeHtml(primaryLabel(decision))}</button>`}
+          ${state.workspaceTab === 'draft' || state.review.active ? '' : `<button type="button" class="btn btn-secondary btn-sm" data-action="primary">${escapeHtml(primaryLabel(decision))}</button>`}
         </div>
       </div>
-      <div class="today-hero">
+      ${state.workspaceTab === 'decision' ? `<div class="today-hero">
         ${renderRecommendation(decision, data, line)}
         <div class="today-impact" role="list">
           ${impactCells(decision, data, line)
@@ -966,8 +964,7 @@ export function createTodayView({
             )
             .join('')}
         </div>
-        <div class="today-rec-evidence"><span>Verified evidence</span>${mainEvidence(decision, line).map((item) => evidenceChip(item)).join('')}</div>
-      </div>
+      </div>` : ''}
       <div class="today-ws-tabs" role="tablist" aria-label="Decision workspace">
         ${tabs
           .map(
@@ -990,6 +987,8 @@ export function createTodayView({
       </div>
       ${state.review.active ? renderReviewFooter() : ''}
     `;
+    const candidates = els.workspace.querySelector('.today-candidates');
+    if (comparing && candidates) candidates.open = true;
   }
 
   function reviewPrimaryAction(decision, status) {
@@ -1007,7 +1006,7 @@ export function createTodayView({
       if (state.simError) return { label: 'Retry Impact Calculation', action: 'review-simulate' };
       if (reviewSimCurrent()) {
         return {
-          label: status === 'needs_recheck' ? 'Re-check Chase Draft →' : 'Review Chase Draft →',
+          label: status === 'needs_recheck' ? `Re-check draft for ${formatInt(state.sim.qty)} units →` : `Review draft for ${formatInt(state.sim.qty)} units →`,
           action: 'review-to-draft',
         };
       }
@@ -1139,9 +1138,9 @@ export function createTodayView({
         <header class="today-review-summary-head">
           <div class="today-review-summary-head-copy">
             <span class="today-kicker">Morning Review</span>
-            <h2>Morning Review Summary — Standup Action Plan</h2>
+            <h2>Standup summary</h2>
             <div class="today-review-scope">
-              <span>Read-only</span><span>Drafts not sent</span><span>ERP unchanged</span>
+              <span>Drafts not sent</span><span>ERP unchanged</span>
             </div>
           </div>
           <span class="today-review-summary-badge${complete ? ' is-complete' : ''}">${complete ? 'Review complete' : 'Review in progress'}</span>
@@ -1201,7 +1200,7 @@ export function createTodayView({
       const rate = (decision.options || []).find((item) => item.shipmentLineId === line?.shipmentLineId)?.otdRate ?? line?.otdRate;
       const fullReady = receipt.fullReady ?? data.situation.ready;
       return [
-        { label: 'Ready', parts: [{ text: `${formatInt(data.situation.ready)} → ` }, { text: formatInt(fullReady), tone: fullReady > data.situation.ready ? 'positive' : '' }], detail: 'if the full line lands' },
+        { label: 'Ready', parts: [{ text: `${formatInt(data.situation.ready)} → ` }, { text: formatInt(fullReady), tone: fullReady > data.situation.ready ? 'positive' : '' }], detail: receipt.minimumToClearAll == null ? 'if the full line lands' : `if ${formatInt(receipt.minimumToClearAll)} arrive by pick day` },
         { label: 'Blocked', parts: [{ text: `${formatInt(data.situation.blocked)} → ` }, { text: '0', tone: 'positive' }], detail: 'orders' },
         { label: 'Minimum ask', value: `${formatInt(receipt.minimumToClearAll ?? 0)} units`, detail: 'clears all blocked orders' },
         { label: 'Supplier OTD', value: `${formatRate(rate)}%`, detail: 'selected line · committed' },
@@ -1267,13 +1266,12 @@ export function createTodayView({
       return `
         <div class="today-recommendation">
           <div class="today-rec-copy">
-            <span class="today-rec-label">Recommended line</span>
-            <strong>${escapeHtml(recommended?.supplierName || '—')} · ${formatInt(recommended?.quantity ?? 0)} units</strong>
-            <span>ETA ${escapeHtml((recommended?.eta || '').slice(0, 10) || '—')} · ${formatRate(rate)}% OTD · 1 of ${formatInt(data.situation.pastEtaLines)} past-ETA lines · unlocks all ${formatInt(data.situation.blocked)} blocked orders</span>
-            <span class="today-rec-basis">${escapeHtml(decision.lineBasisShort || `All ${formatInt((decision.options || []).length)} lines unlock the same ${formatInt(data.situation.blocked)} orders; the deterministic rule prefers past-ETA lines, then supplier OTD, ETA, order rank and quantity.`)} This recommendation stays fixed when you sort the comparison.</span>
+            <span class="today-rec-label">Recommended follow-up</span>
+            <strong>Ask ${escapeHtml(recommended?.supplierName || '—')} for ${formatInt(decision.receipt.minimumToClearAll)} units</strong>
+            <span>${formatInt(recommended?.quantity ?? 0)} units in transit · ETA ${escapeHtml((recommended?.eta || '').slice(0, 10) || '—')} · ${formatRate(rate)}% on time</span>
             ${usingOther ? `<span class="today-rec-selected">Draft and simulation now use ${escapeHtml(line.supplierName)} ${formatInt(line.quantity)} units. <button type="button" class="today-link" data-action="reset-line">Use recommended</button></span>` : ''}
           </div>
-          <button type="button" class="today-link" data-action="compare-lines">Compare candidates →</button>
+          <button type="button" class="today-link" data-action="compare-lines">Compare lines →</button>
         </div>
       `;
     }
@@ -1282,9 +1280,8 @@ export function createTodayView({
         <div class="today-recommendation">
           <div class="today-rec-copy">
             <span class="today-rec-label">Recommendation</span>
-            <strong>${escapeHtml(decision.recommendation || '')}</strong>
-            <span>${escapeHtml(decision.recommendationDetail || '')}</span>
-            <span class="today-rec-basis">Prepared contingency only · read-only simulation · no hold executed.</span>
+            <strong>Inspect the lot before placing a hold</strong>
+            <span>Outdoor humidity is a warning. No defect is confirmed and no hold has been placed.</span>
           </div>
         </div>
       `;
@@ -1293,8 +1290,8 @@ export function createTodayView({
       <div class="today-recommendation">
         <div class="today-rec-copy">
           <span class="today-rec-label">Recommendation</span>
-          <strong>${escapeHtml(decision.recommendation || '')}</strong>
-          <span>${escapeHtml(decision.recommendationDetail || '')}</span>
+          <strong>Keep promise-date priority</strong>
+          <span>For more orders, compare the protected plan before switching priorities.</span>
         </div>
       </div>
     `;
@@ -1311,8 +1308,55 @@ export function createTodayView({
   function renderCandyDecision(decision, line) {
     const options = rankedOptions(decision);
     const receipt = decision.receipt || {};
+    const target = receipt.target?.orderId === line?.targetOrderId ? receipt.target : null;
     return `
-      <div class="today-block today-candidates">
+      <div class="today-block today-whatif">
+        <div class="today-block-head">
+          <h3>Test a delivery</h3>
+          <span>${escapeHtml(line.supplierName)} · ${escapeHtml(line.shipmentLineId.slice(0, 8))}</span>
+        </div>
+        <div class="today-whatif-controls">
+          <div class="today-whatif-field">
+            <label for="today-sim-qty">Units to test</label>
+            <div class="today-whatif-inline">
+              <input class="text-input mono" id="today-sim-qty" type="number" min="1" max="${formatInt(line?.quantity ?? 1)}" value="${formatInt(state.simParams.qty)}">
+              <span class="cell-secondary mono">of ${formatInt(line?.quantity ?? 0)}</span>
+            </div>
+            <div class="today-quick-row">
+              ${[1, 2, 25, 50].map((qty) => `<button type="button" class="btn btn-ghost btn-xs" data-sim-qty="${qty}">${qty}u</button>`).join('')}
+              <button type="button" class="btn btn-ghost btn-xs" data-sim-qty="full">Full line</button>
+            </div>
+          </div>
+          <div class="today-whatif-field">
+            <label for="today-sim-date">Assumed arrival</label>
+            <input class="text-input mono" id="today-sim-date" type="date" min="${escapeHtml(state.data.context.pickDay)}" value="${escapeHtml(state.simParams.availableDate || state.data.context.pickDay)}">
+          </div>
+          <div class="today-whatif-field">
+            <label for="today-sim-compare">Compare with</label>
+            <select class="select-input" id="today-sim-compare">
+              <option value="0"${state.simParams.compare === 0 ? ' selected' : ''}>No receipt</option>
+              <option value="1"${state.simParams.compare === 1 ? ' selected' : ''}>1 unit</option>
+            </select>
+          </div>
+          <div class="today-whatif-action">
+            <button type="button" class="btn btn-primary btn-sm" data-action="simulate" ${state.simLoading ? 'disabled' : ''}>${state.simLoading ? 'Calculating…' : 'Calculate impact'}</button>
+            <span class="cell-secondary">Simulation only</span>
+          </div>
+        </div>
+        ${target ? `<p class="today-test-target">
+          <strong>#${formatInt(target.rank)} ${escapeHtml(target.customerName)}</strong> · due ${escapeHtml(target.committedShipDate)}
+          ${line.minimumQualifiedQty != null ? `<span> · ${formatInt(line.minimumQualifiedQty)} ${line.minimumQualifiedQty === 1 ? 'unit' : 'units'} needed by pick day</span>` : ''}
+        </p>` : ''}
+        ${renderSimResult(decision, line)}
+      </div>
+
+      <button type="button" class="today-joint-prompt" data-action="joint-open">
+        <span>What if the gingerbread lot is also held?</span>
+        <b>Plan together →</b>
+      </button>
+
+      <details class="today-block today-candidates">
+        <summary>Compare ${formatInt(options.length)} supply lines</summary>
         <div class="today-block-head">
           <h3>Candidate lines</h3>
           <div class="today-rank" role="group" aria-label="Candidate line sorting">
@@ -1320,7 +1364,7 @@ export function createTodayView({
             ${RANK_BASES.map(([key, label]) => `<button type="button" class="today-rank-btn${state.rankBasis === key ? ' is-active' : ''}" data-rank-basis="${key}" aria-pressed="${state.rankBasis === key}">${escapeHtml(label)}</button>`).join('')}
           </div>
         </div>
-        <div class="today-union"><strong>Order-ID union:</strong> all ${formatInt(options.length)} lines unlock the same ${formatInt(state.data.situation.blocked)} blocked orders. Do not add the line counts together.</div>
+        <div class="today-union">Each line can cover the same ${formatInt(state.data.situation.blocked)} blocked orders. Count each order once.</div>
         <div class="today-table-wrap">
           <table class="today-table">
             <thead><tr><th>Supplier</th><th class="num">Qty</th><th>ETA</th><th class="num">OTD</th><th class="num">Unlocks</th><th></th></tr></thead>
@@ -1345,46 +1389,13 @@ export function createTodayView({
             </tbody>
           </table>
         </div>
-        <p class="today-note">Selecting a line updates the what-if and draft below; the recommendation stays visible for comparison.</p>
-      </div>
-
-      <div class="today-block today-whatif">
-        <div class="today-block-head">
-          <h3>Receipt what-if</h3>
-          <span>Selected line · read-only · computed by the engine</span>
-        </div>
-        <div class="today-whatif-controls">
-          <div class="today-whatif-field">
-            <label for="today-sim-qty">Units received</label>
-            <div class="today-whatif-inline">
-              <input class="text-input mono" id="today-sim-qty" type="number" min="1" max="${formatInt(line?.quantity ?? 1)}" value="${formatInt(state.simParams.qty)}">
-              <span class="cell-secondary mono">of ${formatInt(line?.quantity ?? 0)}</span>
-            </div>
-            <div class="today-quick-row">
-              ${[1, 2, 25, 50].map((qty) => `<button type="button" class="btn btn-ghost btn-xs" data-sim-qty="${qty}">${qty}u</button>`).join('')}
-              <button type="button" class="btn btn-ghost btn-xs" data-sim-qty="full">Full line</button>
-            </div>
-          </div>
-          <div class="today-whatif-field">
-            <label for="today-sim-date">Assumed arrival</label>
-            <input class="text-input mono" id="today-sim-date" type="date" min="${escapeHtml(state.data.context.pickDay)}" value="${escapeHtml(state.simParams.availableDate || state.data.context.pickDay)}">
-            <label for="today-sim-compare">Compare with</label>
-            <select class="select-input" id="today-sim-compare">
-              <option value="0"${state.simParams.compare === 0 ? ' selected' : ''}>No receipt</option>
-              <option value="1"${state.simParams.compare === 1 ? ' selected' : ''}>1 unit</option>
-            </select>
-          </div>
-          <div class="today-whatif-action">
-            <button type="button" class="btn btn-primary btn-sm" data-action="simulate" ${state.simLoading ? 'disabled' : ''}>${state.simLoading ? 'Calculating…' : 'Calculate impact'}</button>
-            <span class="cell-secondary">${formatInt(receipt.minimumToClearAll ?? 0)} units clears all ${formatInt(state.data.situation.blocked)} blocked orders</span>
-          </div>
-        </div>
-        ${renderSimResult(decision, line)}
-      </div>
+        <p class="today-note">Selecting a line updates the simulation and draft. The recommendation stays fixed.</p>
+      </details>
 
       <div class="today-block">
         <details class="today-why-details">
           <summary>Why this recommendation</summary>
+          <p class="today-note">${escapeHtml(decision.lineBasisShort || decision.recommendationDetail)}</p>
           <ul class="today-why">${(decision.why || []).slice(0, 4).map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
         </details>
       </div>
@@ -1399,23 +1410,26 @@ export function createTodayView({
       return renderErrorBanner({ title: 'The receipt simulation could not be calculated', error: state.simError, retryAction: 'today-sim-retry' });
     }
     if (!state.sim) {
-      return `<div class="today-whatif-empty">Run the what-if to see entered and displaced orders under these assumptions.</div>`;
+      return '';
     }
     const result = state.sim.result;
     const summary = result.summary || {};
+    const swap = result.enteredOrders?.length === 1 && result.displacedOrders?.length === 1
+      ? `Same total. #${result.enteredOrders[0].rank} replaces #${result.displacedOrders[0].rank}.` : '';
     const rows = [
       ...(result.enteredOrders || []).map((row) => ({ ...row, effect: 'entered' })),
       ...(result.displacedOrders || []).map((row) => ({ ...row, effect: 'displaced' })),
     ].sort((left, right) => (left.rank ?? 9999) - (right.rank ?? 9999));
     return `
-      <div class="today-sim-result">
+      <div class="today-sim-result" role="status">
+        ${simQty() < decision.receipt.minimumToClearAll ? `<p class="today-partial">Partial receipt · ${formatInt(simQty())} of ${formatInt(decision.receipt.minimumToClearAll)} units needed to clear all blocked orders.</p>` : ''}
         <div class="today-sim-metrics">
           <div><span>Ready</span><strong class="${summary.simulatedReady > summary.comparisonReady ? 'is-positive' : ''}">${formatInt(summary.comparisonReady)} → ${formatInt(summary.simulatedReady)}</strong></div>
           <div><span>Entered</span><strong class="${summary.enteredCount > 0 ? 'is-positive' : ''}">${formatInt(summary.enteredCount)}</strong></div>
           <div><span>Displaced</span><strong class="${summary.displacedCount > 0 ? 'is-warning' : ''}">${formatInt(summary.displacedCount)}</strong></div>
           <div><span>Target</span><strong><span class="today-target-pill ${result.target?.ready ? 'is-positive' : 'is-danger'}">${result.target?.ready ? 'Ready' : 'Blocked'}</span></strong><small>${result.target?.minimumQualifiedQty != null ? `minimum ${formatInt(result.target.minimumQualifiedQty)} units` : ''}</small></div>
         </div>
-        <p class="today-sim-note">${escapeHtml(result.swapNote || summary.note || (simQty() === line?.quantity ? 'Full line simulated.' : 'Partial receipt simulated.'))} The receipt is not recorded; SCO stock is unchanged.</p>
+        <p class="today-sim-note">${escapeHtml(swap || result.swapNote || summary.note || '')} Stock is unchanged.</p>
         ${state.sim.availableDate > state.data.context.pickDay ? `<p class="today-note is-warning">This receipt becomes available after the pick day; the pick-day queue is unchanged. Use it to test delayed arrival.</p>` : ''}
         <div class="today-sim-foot">
           ${rows.length
@@ -1434,7 +1448,8 @@ export function createTodayView({
                 ${rows.length > 10 ? `<p class="today-note">${formatInt(rows.length - 10)} more orders are in the full result.</p>` : ''}
               </details>`
             : '<p class="today-note">No orders enter or leave the ready queue under these assumptions.</p>'}
-          <button type="button" class="btn btn-secondary btn-sm" data-action="sim-use-draft">Use these assumptions in the chase draft</button>
+          ${state.review.active && reviewStatus('candy-canes') === 'pending' ? '' :
+            '<button type="button" class="btn btn-secondary btn-sm" data-action="sim-use-draft">Use these assumptions in the chase draft</button>'}
         </div>
       </div>
     `;
@@ -1443,18 +1458,12 @@ export function createTodayView({
   function renderHoldDecision(decision) {
     const lot = decision.lot || {};
     const hold = state.holdSim;
-    const baseline = decision.impact || [];
     const blocked = hold?.blockedOrders || [];
     return `
-      <div class="today-block">
-        <h3>Why this recommendation</h3>
-        <ul class="today-why">${(decision.why || []).map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
-      </div>
-
       <div class="today-block today-hold">
         <div class="today-block-head">
           <h3>Conditional hold simulation</h3>
-          <span>Read-only · native SCO stock unchanged · not executed</span>
+          <span>Only if inspection confirms a defect</span>
         </div>
         <div class="today-hold-facts">
           <div><span>Lot</span><strong class="mono">${escapeHtml(lot.lotId || '—')}</strong></div>
@@ -1462,20 +1471,9 @@ export function createTodayView({
           <div><span>Quantity</span><strong class="mono">${formatInt(lot.quantity ?? 0)} units</strong></div>
           <div><span>Expires</span><strong class="mono">${escapeHtml(lot.expirationDate || '—')}</strong></div>
         </div>
-        <div class="today-hold-metrics">
-          <div><span>Ready</span><strong>${formatInt(baseline[0]?.value ?? 0)} → ${formatInt(hold?.summary?.simulatedReady ?? baseline[1]?.value ?? 0)}</strong><small>${hold ? 'simulated' : 'if held'}</small></div>
-          <div><span>Reassigned</span><strong>${formatInt(hold?.summary?.reassignedCount ?? baseline[2]?.value ?? 0)}</strong><small>orders move lots</small></div>
-          <div><span>Blocked</span><strong>${formatInt(hold?.summary?.blockedCount ?? baseline[3]?.value ?? 0)}</strong><small>order loses coverage</small></div>
-          <div><span>Native stock</span><strong class="is-positive">Unchanged</strong><small>read-only</small></div>
-        </div>
         ${state.holdLoading ? `<div class="today-loading-panel today-whatif-loading"><span class="today-loading-dot"></span><span>Recalculating lot allocation…</span></div>` : ''}
         ${state.holdError ? renderErrorBanner({ title: 'The lot hold simulation could not be calculated', error: state.holdError, retryAction: 'today-hold-retry' }) : ''}
-        <div class="today-boundary-row">
-          <span class="today-boundary is-advisory">Outdoor signal · advisory trigger</span>
-          <span class="today-boundary is-sim">Conditional hold · read-only simulation</span>
-          <span class="today-boundary is-confirmed">Confirmed lot defect · none recorded</span>
-        </div>
-        <p class="today-note">No hold is executed. Proceed only if the physical quality inspection confirms an issue; the reassignment and customer-impact material below are prepared, not posted.</p>
+        <p class="today-note">This tests the hold alone. If a delivery also arrives, <button type="button" class="today-link" data-action="joint-open">check both events together →</button></p>
         ${hold ? `
           <div class="today-hold-result">
             ${blocked.length ? `
@@ -1504,11 +1502,6 @@ export function createTodayView({
     const sensitivity = decision.sensitivity || [];
     const sensitivityRow = sensitivity.find((row) => row.extraUnits === state.sensitivity) || sensitivity[0];
     return `
-      <div class="today-block">
-        <h3>Why this recommendation</h3>
-        <ul class="today-why">${(decision.why || []).map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
-      </div>
-
       <div class="today-block">
         <div class="today-block-head">
           <h3>Plan comparison</h3>
@@ -1617,6 +1610,8 @@ export function createTodayView({
               <button type="button" class="btn btn-primary btn-xs" data-action="draft-copy" ${locked ? 'disabled' : ''}>Copy</button>
             </div>
           </div>
+          ${isChase && !stale && !reviewStale && draft.params.askQty < decision.receipt.minimumToClearAll
+            ? `<p class="today-partial">Partial request · ${formatInt(draft.params.askQty)} of ${formatInt(decision.receipt.minimumToClearAll)} units needed to clear all blocked orders.</p>` : ''}
           ${locked && !stale && !reviewStale ? '<p class="today-note">Mark this step reviewed to enable copying and downloading.</p>' : ''}
           ${stale || reviewStale ? `<div class="today-draft-stale ${draft.edited ? 'is-edited' : ''}">
             <strong>${reviewStale ? 'The assumptions changed after this draft was prepared.' : draft.edited ? 'Manual edits may not match the latest assumptions.' : 'The assumptions changed since this draft was generated.'}</strong>
@@ -1627,7 +1622,7 @@ export function createTodayView({
             isChase
               ? `<div class="today-draft-fields">
                   <label>To <input class="text-input" id="today-draft-to" value="${escapeHtml(draft.to)}"></label>
-                  <label>Subject <input class="text-input" id="today-draft-subject" value="${escapeHtml(draft.subject)}"></label>
+                  <label>Subject <textarea class="text-input" rows="2" id="today-draft-subject">${escapeHtml(draft.subject)}</textarea></label>
                 </div>`
               : ''
           }
@@ -1700,6 +1695,7 @@ export function createTodayView({
       (item) => !selectedRecords.some((selected) => selected.type === item.type && selected.id === item.id),
     );
     return `
+      <div class="today-rec-evidence"><span>Verified evidence</span>${mainEvidence(decision, line).map((item) => evidenceChip(item)).join('')}</div>
       <div class="today-evidence-grid">
         <div class="today-block">
           <h3>Context</h3>
@@ -1731,6 +1727,8 @@ export function createTodayView({
         </div>
       </div>
       <div class="today-block">
+        ${decision.id !== 'candy-canes' ? `<h3>Why this recommendation</h3>
+        <ul class="today-why">${(decision.why || []).map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}
         <h3>Assumptions and boundary</h3>
         <ul class="today-why">
           ${assumptions.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}
@@ -1807,6 +1805,7 @@ export function createTodayView({
       `08:00 Standup · ${state.pickDay} · Morning Review`,
       `${reviewProgressText()}${counts.pending ? ` · ${counts.pending} pending` : ''}`,
       `${due} due · ${ready} ready · ${blocked} blocked · ERP snapshot ${state.data.context.snapshotDate}`,
+      'Separate scenarios. Check the joint plan if both the receipt and the hold occur.',
     ];
     for (const step of REVIEW_STEPS) {
       const status = reviewStatus(step.id);
@@ -1822,7 +1821,7 @@ export function createTodayView({
         lines.push(
           `Procurement · ${snapshot.supplier} · ${snapshot.quantity}u line`,
           `PO ${snapshot.po} · ETA ${snapshot.eta} · committed ${snapshot.committed}`,
-          `Confirm ${snapshot.draftAskQty}u for ${snapshot.draftAvailableDate}. Clearing all ${snapshot.blocked} blocked orders requires ${snapshot.minAsk}u by ${state.pickDay}.`,
+          `${snapshot.draftAskQty < snapshot.minAsk ? 'Partial request · ' : ''}Confirm ${snapshot.draftAskQty}u for ${snapshot.draftAvailableDate}. Clearing all ${snapshot.blocked} blocked orders requires ${snapshot.minAsk}u by ${state.pickDay}.`,
         );
         if (snapshot.sim) {
           const sim = snapshot.sim;
@@ -1831,7 +1830,7 @@ export function createTodayView({
       } else if (step.id === 'gingerbread-hold') {
         lines.push(
           `Quality · Inspect ${snapshot.itemName} on the floor by 08:30. Outdoor humidity is advisory.`,
-          `Only if QC confirms a defect, hold ${snapshot.quantity}u from lot ${snapshot.lotId}. ${snapshot.baselineReady} → ${snapshot.simulatedReady} ready · ${snapshot.reassigned} reassigned · ${snapshot.blocked} blocked.`,
+          `Hold alone · Only if QC confirms a defect, hold ${snapshot.quantity}u from lot ${snapshot.lotId}. ${snapshot.baselineReady} → ${snapshot.simulatedReady} ready · ${snapshot.reassigned} reassigned · ${snapshot.blocked} blocked.`,
         );
         if (snapshot.affected) lines.push(`Customer service · If held, contact ${snapshot.affected}.`);
       } else {
@@ -2046,6 +2045,7 @@ export function createTodayView({
       state.simError = error;
     }
     renderWorkspace();
+    panel.querySelector('.today-sim-result')?.scrollIntoView({ block: 'nearest' });
   }
 
   async function runHoldSimulation() {
@@ -2284,6 +2284,7 @@ export function createTodayView({
     if (rank) {
       state.rankBasis = rank.getAttribute('data-rank-basis');
       renderWorkspace();
+      panel.querySelector('.today-rank-btn.is-active')?.focus();
       return;
     }
     const lineNode = event.target.closest('[data-line-id]');
@@ -2291,6 +2292,8 @@ export function createTodayView({
       const lineId = lineNode.getAttribute('data-line-id');
       if (lineId) {
         const changed = state.selectedLineId !== lineId;
+        const comparison = panel.querySelector('.today-candidates');
+        if (comparison) comparison.open = false;
         const keepEditedDraft = changed && Boolean(state.draft?.edited);
         state.selectedLineId = lineId;
         if (changed) {
@@ -2494,7 +2497,12 @@ export function createTodayView({
     if (action === 'compare-lines') {
       state.workspaceTab = 'decision';
       renderWorkspace();
-      window.requestAnimationFrame(() => panel.querySelector('.today-table-wrap')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+      const comparison = panel.querySelector('.today-candidates');
+      if (comparison) {
+        comparison.open = true;
+        comparison.querySelector('summary').focus();
+        comparison.scrollIntoView({ block: 'start' });
+      }
       return;
     }
     if (action === 'reset-line') {
@@ -2635,6 +2643,8 @@ export function createTodayView({
       state.draft.edited = true;
     }
     if (targetId === 'today-draft-subject') {
+      // Keep the subject a single line in downloads even when it wraps on screen.
+      if (event.target.value.includes('\n')) event.target.value = event.target.value.replace(/\n+/g, ' ');
       state.draft.subject = event.target.value;
       state.draft.edited = true;
     }

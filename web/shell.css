@@ -441,7 +441,16 @@ tbody tr.is-focused-shipment td { background: #EFF6FF !important; box-shadow: in
 }
 .ask-close:hover { background: var(--bg-subtle); color: var(--text-primary); }
 .ask-context-scenario { display: block; margin-top: 3px; padding-top: 3px; border-top: 1px dashed var(--border-soft); font-size: 10px; color: var(--text-secondary); }
+.global-ask { width: min(530px, 100vw); }
 .global-ask .ask-thread { background: #F8FAFC; }
+.global-ask [hidden] { display: none; }
+.global-ask .det-queries summary { font-weight: 650; cursor: pointer; font-size: 13px; color: var(--brand-hover); }
+.global-ask .det-queries summary span { color: var(--text-secondary); font-size: 12px; font-weight: 400; margin-left: 12px; }
+.global-ask .det-query-list { margin-top: 10px; }
+.global-ask .det-query, .global-ask .det-query-run, .global-ask .today-ask-note { font-size: 12.5px; line-height: 1.5; }
+.global-ask .ask-answer .brief-action-title { font-size: 15px; }
+.global-ask .ask-answer .brief-action-detail { font-size: 14px; line-height: 1.65; margin-block: 10px; }
+.global-ask .ask-joint-context summary { padding-block: 7px; font-size: 13px; }
 .global-ask .today-ask-context { background: var(--brand-soft); }
 
 @media (max-width: 1439px) {

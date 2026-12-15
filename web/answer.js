@@ -135,7 +135,26 @@ export function renderMetrics(metrics, { compact = false } = {}) {
   `;
 }
 
-export function renderActions(actions, { compact = false } = {}) {
+// Break long, verified explanations only at sentence boundaries. Keep every word in order.
+function actionParagraphs(detail, joint) {
+  if (!detail) return '';
+  const paragraphs = [];
+  if (joint && typeof Intl.Segmenter === 'function') {
+    const sentences = new Intl.Segmenter(document.documentElement.lang, { granularity: 'sentence' });
+    let group = '';
+    let count = 0;
+    for (const { segment } of sentences.segment(detail)) {
+      group += segment;
+      if (++count % 3 === 0) { paragraphs.push(group); group = ''; }
+    }
+    if (group) paragraphs.push(group);
+  } else {
+    paragraphs.push(detail);
+  }
+  return paragraphs.map(text => `<p class="brief-action-detail">${escapeHtml(text)}</p>`).join('');
+}
+
+export function renderActions(actions, { compact = false, joint = false } = {}) {
   if (!Array.isArray(actions) || actions.length === 0) return '';
   const priorityMeta = {
     now: { variant: 'blocked', text: 'Now' },
@@ -155,7 +174,7 @@ export function renderActions(actions, { compact = false } = {}) {
             ${renderBadge(priority.variant, '', priority.text)}
             <h3 class="brief-action-title">${escapeHtml(action.title || 'Recommended action')}</h3>
           </div>
-          ${action.detail ? `<p class="brief-action-detail">${escapeHtml(action.detail)}</p>` : ''}
+          ${actionParagraphs(action.detail, joint)}
           ${evidence ? `<div class="brief-evidence">${evidence}</div>` : ''}
         </li>`;
         })
@@ -199,11 +218,13 @@ export function renderAnswerCard(answer) {
         ${answer?.contextUsed ? renderBadge('info', '↺', 'Uses prior turns') : ''}
         ${answer?.scenario?.humidityLabel ? renderBadge('neutral', '', `Humidity: ${answer.scenario.humidityLabel}`) : ''}
       </div>
-      <h4 class="ask-answer-headline">${escapeHtml(answer?.headline || 'Answer')}</h4>
-      ${answer?.summary ? `<p class="ask-answer-summary">${escapeHtml(answer.summary)}</p>` : ''}
+      ${joint ? `<h4 class="ask-answer-headline">${escapeHtml(answer.headline)} · ${escapeHtml(answer.decisionId.slice(0,10))}</h4>` :
+        `<h4 class="ask-answer-headline">${escapeHtml(answer?.headline || 'Answer')}</h4>
+        ${answer?.summary ? `<p class="ask-answer-summary">${escapeHtml(answer.summary)}</p>` : ''}`}
       ${renderMetrics(answer?.metrics, { compact: true })}
-      ${renderActions(answer?.actions, { compact: true })}
-      ${joint ? `<details class="ask-joint-context"><summary>${document.documentElement.lang === 'zh-CN' ? '计算条件与核验记录' : 'Assumptions and verification'}</summary>` : ''}
+      ${renderActions(answer?.actions, { compact: true, joint })}
+      ${joint ? `<details class="ask-joint-context"><summary>${document.documentElement.lang === 'zh-CN' ? '计算条件与核验记录' : 'Assumptions and verification'}</summary>
+        <p>${escapeHtml(answer.summary)}</p>` : ''}
       ${
         caveats.length
           ? `<ul class="ask-caveats">${caveats.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`

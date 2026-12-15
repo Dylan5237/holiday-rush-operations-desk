@@ -5,10 +5,10 @@ import { createShiftReview } from './shift.js';
 export const tr = (en, zh) => document.documentElement.lang === 'zh-CN' ? zh : en;
 const labels = {
   overdue: ['Protect overdue promises', '保护原已覆盖的逾期承诺'],
-  current: ['Keep the joint list', '保留联合情景名单'],
+  current: ['Keep the current orders', '保留联合情景全部已覆盖订单'],
   maximum: ['Maximize count', '优先履约数量'],
-  original: ['Keep the original list', '保留原始名单'],
-  receipt: ['Keep the receipt-only list', '保留仅到货后的名单'],
+  original: ['Keep the original orders', '保留原始全部已覆盖订单'],
+  receipt: ['Keep receipt-only orders', '保留仅到货后的全部已覆盖订单'],
 };
 const nameOf = policy => tr(...labels[policy]);
 const option = (val, label, chosen) => `<option value="${esc(val)}" ${val === chosen ? 'selected' : ''}>${esc(label)}</option>`;
@@ -82,7 +82,7 @@ function pathway(r) {
   const stages = [
     [tr('Original', '原始覆盖'), basis.original.length, 'original'],
     [tr('Receipt only', '仅首批到货'), basis.receipt.length, 'receipt'],
-    [r.hold ? tr('With hold decision', '加入暂扣条件') : tr('No hold', '未暂扣'), basis.current.length, 'current'],
+    [r.hold ? tr('Receipt + hold', '到货与暂扣同时发生') : tr('No hold', '未暂扣'), basis.current.length, 'current'],
     [tr('Selected plan', '所选方案'), best.plan?.ready ?? null, 'plan'],
   ];
   return `<div class="jp-path" aria-label="${tr('Whole orders covered', '完整覆盖订单数')}">${stages.map(([label, n, key], i) => {
@@ -108,7 +108,7 @@ function interaction(r) {
   const rank = k => '#' + r.orders[k].rank;
   let note;
   if (count !== check.additiveCount) {
-    note = tr(`Adding the two effects predicts ${check.additiveCount}. Reallocating every order gives ${count}.`,
+    note = tr(`Adding the two effects predicts ${check.additiveCount}. Only ${count} orders still have every component.`,
       `单项影响相加会得到 ${check.additiveCount} 单，按承诺顺序联合分配后实际为 ${count} 单。`);
   } else if (check.wronglyIncluded.length || check.wronglyExcluded.length) {
     const lost = check.wronglyIncluded.map(rank).join(', ');
@@ -139,7 +139,7 @@ function choices(r) {
         / ${r.due}
       </label>
     </div>
-    <div class="jp-choice jp-cols"><span>${tr('Same goal & extra line', '同一目标、同一补货线')}</span><span>${tr('Locked', '锁定')}</span><span>${tr('Ready', '可履约')}</span><span>${tr('Min. extra', '最低追加')}</span></div>
+    <div class="jp-choice jp-cols"><span>${tr('Priority', '优先保护对象')}</span><span>${tr('Protected', '已保护')}</span><span>${tr('Ready', '可履约')}</span><span>${tr('Min. extra', '最低追加')}</span></div>
     ${['maximum','overdue','current','original','receipt'].map(key => {
       const option = tradeoffs[key];
       return `<button type="button" class="jp-choice" data-jpolicy="${key}" aria-pressed="${key === s.policy}">
@@ -147,7 +147,7 @@ function choices(r) {
         <b>${option.quantity == null ? tr('No fit', '不可行') : '+' + option.quantity}</b></button>`;
     }).join('')}
     <div class="jp-footnote">${s.protectOrderIds.length ? `${tr('Manual locks apply to every row', '每种策略都包含手动保护')} · ${s.protectOrderIds.map(k => pin(r,k)).join(' ')}` :
-    tr('Select a policy or protect individual orders below.', '可切换策略，也可在下方指定保护订单。')}</div>
+    tr('You can also protect a specific order below.', '也可在下方指定保护某笔订单。')}</div>
   </section>`;
 }
 
@@ -164,12 +164,12 @@ function serviceLevels(r) {
   </section>`;
 }
 
-function advanceNotice(line) {
+function advanceNotice(line, nameSupplier = false) {
   if (!line.advanceDays) return '';
-  const day = shortDate(line.committedDate);
-  return `<small class="jp-early">${tr(
-    `Committed ${day}. Verify early delivery by ${line.availableDate}.`,
-    `供应承诺日为 ${day}，须确认能否提前 ${line.advanceDays} 天至 ${line.availableDate} 到货。`)}</small>`;
+  const day = esc(shortDate(line.committedDate));
+  return `<small class="jp-early">${nameSupplier ? `${esc(line.supplierName)} · ` : ''}${tr(
+    `Committed ${day}. Confirm delivery ${line.advanceDays} day${line.advanceDays === 1 ? '' : 's'} early by ${esc(line.availableDate)}.`,
+    `供应承诺日为 ${day}，须确认能否提前 ${line.advanceDays} 天至 ${esc(line.availableDate)} 到货。`)}</small>`;
 }
 
 function reasoning(r) {
@@ -180,18 +180,18 @@ function reasoning(r) {
   const displaced = best.plan?.displaced || [];
   const risk = now.maximum.lostOverdue;
   return `<section class="jp-proof">
-    <h3>${tr('Why this request?', '为什么要补这些？')}</h3>
+    <h3>${tr('What the plan requires', '方案前提与取舍')}</h3>
     ${warnings.length ? `<p class="jp-warning">${warnings.join(' · ')}</p>` : ''}
     <p>${[...r.materials].filter(m => m.short).map(m =>
-      `<b>${esc(sku({itemName:m.name}))}</b> · ${m.eligible} / ${m.demand} · ${tr('short', '缺口')} ${m.short}`).join('<br>') || tr('All materials are covered.', '物料足以覆盖所有订单。')}
+      `<b>${esc(sku({itemName:m.name}))}</b> · ${tr(`${m.eligible} of ${m.demand} units available (short ${m.short})`, `可用 ${m.eligible} 份，需求 ${m.demand} 份，缺 ${m.short} 份`)}`).join('<br>') || tr('All materials are covered.', '物料足以覆盖所有订单。')}
     ${holdImpact.lost.length ? `<button class="jp-link" data-jlist="lost">${tr('Lost after hold', '暂扣后失去覆盖')} ${holdImpact.lost.length} ↘</button>` : ''}</p>
     <div class="jp-proof-point">${best.feasible ? `
-      <b>${best.quantity ? `${esc(relief.supplierName)} · +${best.quantity} ${esc(sku(relief))}` :
+      <b>${best.quantity ? `${esc(relief.supplierName)} · +${best.quantity} × ${esc(sku(relief))}` :
         tr('No additional receipt is needed.', '无需额外补货。')}</b>
       ${less ? `<div>${less.locksFeasible ?
         tr(`One fewer (+${less.quantity}) covers at most ${less.bestReady} orders.`, `少补一份（+${less.quantity}）最多履约 ${less.bestReady} 单。`) :
         tr(`With +${less.quantity}, some locked orders cannot be covered.`, `仅补 ${less.quantity} 份时，无法满足全部锁定订单。`)}</div>` : ''}
-      ${best.quantity || receipt.usable ? `<small>${tr('Conditional on arrival and shelf life', '以实际到货和效期核实为准')} · ${esc((best.quantity ? relief : receipt).lineId.slice(0,8))}</small>` : ''}
+      ${best.quantity || receipt.usable ? `<small>${best.quantity ? tr('Extra line', '追加供应线') : tr('First receipt', '首批到货')} ${esc((best.quantity ? relief : receipt).lineId.slice(0,8))} · ${tr('Verify arrival and expiry', '须核实到货与效期')}</small>` : ''}
       ${receipt.usable ? advanceNotice(receipt) : ''}
       ${best.quantity ? advanceNotice(relief) : ''}` :
       `<b>${tr('Target infeasible on this line', '这条供应线无法满足目标')}</b>
@@ -202,8 +202,10 @@ function reasoning(r) {
     ${best.plan ? `<p><b>${displaced.length ? tr('Displaced', '失去覆盖') : tr('No current orders displaced', '当前覆盖名单全部保留')}</b>
       ${displaced.slice(0,2).map(k => `<span class="jp-risk-order">${shortOrder(r,k)} ${pin(r,k)}</span>`).join('')}
       ${displaced.length > 2 ? `<button class="jp-link" data-jlist="displaced">${tr('All', '全部')} ${displaced.length} ↘</button>` : ''}</p>` : ''}
-    <div class="jp-footnote">${tr('Before extra supply, without pins', '不追加补货、未手动锁单时')} · ${tr('Overdue protected', '保护逾期')} <b>${now.overdue?.ready ?? '—'}</b> / ${tr('Maximum', '最大量')} <b>${now.maximum.ready}</b>
-      ${risk.length ? `<button class="jp-link is-risk" data-jlist="risk">${tr('Overdue at risk', '逾期风险')} · ${shortOrder(r,risk[0])}${risk.length > 1 ? ` +${risk.length-1}` : ''} ↘</button>` : ''}</div>
+    <div class="jp-footnote jp-counterfactual">
+      ${tr('Comparison · No extra units or manual locks', '对照情景 · 不追加且不手动保护')}
+      <div>${tr('Protect overdue', '保护逾期')} <b>${now.overdue?.ready ?? '—'}</b> · ${tr('Maximize count', '最大量')} <b>${now.maximum.ready}</b></div>
+      ${risk.length ? `<button class="jp-link" data-jlist="risk">${tr('Maximizing would drop', '此时追求最大量会失去')} ${shortOrder(r,risk[0])}${risk.length > 1 ? ` +${risk.length-1}` : ''} ↘</button>` : ''}</div>
   </section>`;
 }
 
@@ -214,7 +216,7 @@ function groups(r) {
     entered: [tr('Entering', '新进入'), plan?.entered],
     displaced: [tr('Displaced', '退出'), plan?.displaced],
     retained: [tr('Retained', '继续覆盖'), plan?.retained],
-    locked: [tr('Locked', '锁定'), r.locked],
+    locked: [tr('Protected', '已保护'), r.locked],
     all: [tr('All due', '全部到期'), Object.keys(r.orders)],
     original: [tr('Original', '原始名单'), r.basis.original],
     holdOnly: [tr('Hold alone', '仅暂扣'), r.interaction.holdOnly],
@@ -253,14 +255,18 @@ function orderList(r, list, filter) {
   return `<section class="jp-ledger">
     <div class="jp-subhead">
       <h3>${tr('Customer promises', '客户承诺')}</h3>
+      <label class="jp-id-toggle"><input type="checkbox" data-jids> ${tr('Show order IDs', '显示订单编号')}</label>
       <input type="search" data-jsearch placeholder="${tr('Rank, customer or order ID', '顺位、客户或订单号')}" aria-label="${tr('Find in selected list', '在所选名单查找')}" value="${esc(filter)}">
     </div>
     <div class="jp-tabs">${Object.entries(catalog).filter(([k,[,keys]]) => keys && (['lost','entered','displaced','retained','locked','all',list].includes(k) || (k==='gained' && keys.length)))
       .map(([k, [label, keys]]) => `<button type="button" data-jlist="${k}" aria-pressed="${k===list}">${label} <b>${keys.length}</b></button>`).join('')}</div>
     <div class="jp-orders">${rows(r, list, filter)}</div>
-    <div class="jp-footnote">${tr('Entering, displaced and retained compare the plan with the joint list. Overdue means committed before the snapshot.', '进入、退出和保留均对照联合情景名单。逾期指承诺日早于快照日。')}</div>
+    <div class="jp-footnote">${tr('Changes are measured against the current allocation. Overdue means due before the snapshot.', '进出对照联合分配后的名单。逾期指承诺日早于快照日。')}</div>
     ${plan ? `<details class="jp-audit"><summary>${tr('Inspect FEFO lot use and decision inputs', '核对按效期先出的批次用量与决策输入')}</summary>
       <p>${tr('All components per order · earliest eligible expiry first', '逐单校验完整物料清单 · 有效批次按效期先出')}</p>
+      <code>${tr('First receipt','首批到货')} · ${esc(r.receipt.lineId)}</code>
+      <code>${tr('Extra supply','追加补货')} · ${esc(r.relief.lineId)}</code>
+      ${r.hold ? `<code>${tr('Conditional hold','有条件暂扣')} · ${esc(r.hold.lotId)}</code>` : ''}
       ${Object.entries(plan.lotUse).map(([k,v]) => `<div><code>${esc(k)}</code> × ${v}</div>`).join('')}
       <code>${r.version} · ${r.decisionId}</code><code>${r.scenario.context.ruleVersion} · ${r.scenario.context.datasetVersion}</code>
     </details>` : ''}
@@ -271,7 +277,7 @@ export function createJointDesk({ host, getSeed, getData, onChange, onBack, onAs
   let visible = false, busy = false, expanded = false, serial = 0, debounce = null;
   let result = null, scenario = null, catalog = null, failure = '', linked = null, preparing = false;
   let list = 'lost', filter = '', seedKey = '';
-  const shift = createShiftReview({ tr, refresh: render, current: () => result, restore, host });
+  const shift = createShiftReview({ tr, advanceNotice, refresh: render, current: () => result, restore, host });
   const language = () => document.documentElement.lang;
   const dayValid = () => {
     const seed = getSeed();
@@ -289,7 +295,7 @@ export function createJointDesk({ host, getSeed, getData, onChange, onBack, onAs
 
   function summary() {
     if (!linked) return `<button class="jp-summary" data-action="joint-open">${icon}
-      ${tr('Check the receipt and the hold together before standup', '晨会前，联合核查到货与暂扣的影响')} →</button>`;
+      ${tr('These are separate scenarios. Check both events together before standup', '下方是单项结果。晨会前联合核对到货和暂扣')} →</button>`;
     return `<div class="jp-summary">
       ${attached() ? `${icon}<strong>${tr('Joint plan', '联合决策')} · ${result.decisionId.slice(0,10)}</strong> ${result.minimum.plan.ready}/${result.due} · +${result.minimum.quantity} ${esc(sku(result.relief))}` :
       tr('Joint plan out of date. Review the changed inputs before sharing.', '联合方案已过期，交接前请重新复核变更条件。')}
@@ -453,6 +459,7 @@ export function createJointDesk({ host, getSeed, getData, onChange, onBack, onAs
     const edit = host.querySelector('.jp-inputs');
     if (edit && !failure) expanded = edit.open;
     const previous = host.scrollTop;
+    const showIds = host.querySelector('[data-jids]')?.checked;
     host.innerHTML = `<div class="jp">
       <header class="jp-head">
         <div><button class="jp-link" data-jact="back">← ${tr('Back', '返回')}</button>
@@ -479,6 +486,8 @@ export function createJointDesk({ host, getSeed, getData, onChange, onBack, onAs
           '仅作演练。执行前须核实到货并完成室内检查。原始业务数据未变更。')}</footer>` : ''}
     </div>`;
     shift.restoreCode();
+    const ids = host.querySelector('[data-jids]');
+    if (ids && showIds) ids.checked = true;
     host.scrollTop = previous;
   }
 

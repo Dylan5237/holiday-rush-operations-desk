@@ -103,7 +103,6 @@ export function createAskDrawer({
           <h2 class="ask-title" id="global-ask-title">Ask Partner</h2>
           <span class="ask-mode" id="global-ask-mode"></span>
         </div>
-        <p class="cell-secondary ask-subtitle" id="global-ask-subtitle">Contextual questions over read-only tools. The current business object and scenario are attached.</p>
       </div>
       <button type="button" class="btn-icon ask-close" id="global-ask-close" aria-label="Close Ask Partner">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
@@ -120,20 +119,16 @@ export function createAskDrawer({
       </div>
     </form>
     <p class="today-ask-note" id="global-ask-note" hidden></p>
-    <section class="det-queries" id="global-ask-queries">
-      <div class="det-queries-head">
-        <span>Deterministic tool queries</span>
-        <span class="det-queries-hint">Read-only engine · no model</span>
-      </div>
+    <details class="det-queries" id="global-ask-queries" open>
+      <summary>Quick checks <span>Read-only · no model call</span></summary>
       <div class="det-query-list" id="global-ask-query-list"></div>
-    </section>
+    </details>
   `;
 
   document.body.append(backdrop, drawer);
 
   const els = {
     mode: drawer.querySelector('#global-ask-mode'),
-    subtitle: drawer.querySelector('#global-ask-subtitle'),
     close: drawer.querySelector('#global-ask-close'),
     context: drawer.querySelector('#global-ask-context'),
     thread: drawer.querySelector('#global-ask-thread'),
@@ -198,13 +193,14 @@ export function createAskDrawer({
     els.mode.textContent = label;
     els.note.hidden = false;
     els.note.textContent = checking
-      ? 'Checking the server-side model configuration. The deterministic engine remains available below.'
+      ? 'Checking AI availability. Quick checks still work.'
       : liveMode
-        ? 'Live model. The deterministic engine computes the numbers; the partner only plans, calls read-only tools and explains.'
+        ? 'The engine calculates the numbers. AI explains them using read-only tools.'
         : state.statusError
-          ? 'AI status could not be checked. The deterministic queries below still call the read-only engine.'
-          : 'Live AI is not configured in this preview. The deterministic queries below call the same read-only engine and show raw results; they are not model answers.';
+          ? 'AI status is unavailable. Quick checks still work.'
+          : 'Free-form questions are unavailable. Choose a quick check.';
     els.note.classList.toggle('is-live', liveMode);
+    els.form.hidden = checking || !liveMode;
     els.input.disabled = checking || !liveMode;
     els.input.placeholder = liveMode
       ? 'Ask about this order, shipment, lot or policy…'
@@ -216,11 +212,9 @@ export function createAskDrawer({
       els.note.textContent = liveMode
         ? tr('The model selects a read-only question. The engine verifies the plan and every order.',
           '模型仅选择只读查询，由引擎复算方案和订单。')
-        : tr('Use the checks below. No model call is made.', '使用下方查询直接核算，不调用模型。');
+        : tr('Free-form questions are unavailable. Choose a quick check.', '当前不支持自由提问，请选择快捷核对。');
       if (!liveMode) els.input.placeholder = tr('Free-form AI unavailable', '当前未启用自由问答');
     }
-    els.send.hidden = checking || !liveMode;
-    els.queries.hidden = false;
   }
 
   function renderContext() {
@@ -238,17 +232,18 @@ export function createAskDrawer({
 
   function renderThread() {
     if (!state.thread.length) {
+      els.queries.open = true;
       const liveMode = live();
       els.thread.innerHTML = `
         <div class="today-ask-empty">
-          <h3>${liveMode ? 'Ask about the selected decision' : 'Deterministic queries available'}</h3>
+          <h3>${liveMode ? 'Ask about the selected decision' : 'Check the selected decision'}</h3>
           <p>${state.focus?.type === 'joint' ? tr(
             'Check the receipt, hold and customer commitments as one plan. Change assumptions in Today to explore a new plan.',
             '用同一组假设核对到货、暂扣和客户承诺。可在今日工作台调整条件并重算。'
           ) : liveMode
-            ? 'The partner plans with read-only tools and shows the records behind the answer. The current business object and simulation assumptions are attached.'
-            : 'This candidate runs without a live model key. Use the deterministic queries below to inspect the same orders, shipments, lots and policies with the Holiday Rush engine. No keyword answers or recorded AI responses are substituted.'}</p>
-          ${liveMode ? `<div class="ask-suggestions" role="group" aria-label="Suggested questions">
+            ? 'Ask about your current selection or run a quick check.'
+            : 'Inspect the orders, shipments and lots behind this decision.'}</p>
+          ${liveMode && state.focus?.type !== 'joint' ? `<div class="ask-suggestions" role="group" aria-label="Suggested questions">
             ${suggestions().map((question) => `<button type="button" class="ask-suggestion" data-suggestion="${escapeHtml(question)}">${escapeHtml(question)}</button>`).join('')}
           </div>` : ''}
         </div>`;
@@ -257,7 +252,7 @@ export function createAskDrawer({
     els.thread.innerHTML = state.thread
       .map((turn) => {
         if (turn.role === 'user') return `<div class="ask-turn is-user"><div class="ask-bubble">${escapeHtml(turn.text)}</div></div>`;
-        if (turn.role === 'query') return `<div class="ask-turn is-query"><div class="det-query-run"><span class="det-badge">Deterministic query</span><span>${escapeHtml(turn.text)}</span></div></div>`;
+        if (turn.role === 'query') return `<div class="ask-turn is-query"><div class="det-query-run"><span class="det-badge">Quick check</span><span>${escapeHtml(turn.text)}</span></div></div>`;
         if (turn.pending) return `<div class="ask-turn is-assistant"><div class="ask-thinking"><span class="brief-loading-dot"></span><span>Reading the pinned snapshot…</span></div></div>`;
         if (turn.deterministic) return `<div class="ask-turn is-assistant">${turn.deterministic}</div>`;
         if (turn.error) {
@@ -267,6 +262,7 @@ export function createAskDrawer({
       })
       .join('');
     const last = els.thread.lastElementChild;
+    if (last?.querySelector('.ask-answer')) els.queries.open = false;
     if (state.focus?.type === 'joint' && last?.querySelector('.ask-answer')) {
       els.thread.scrollTop += last.getBoundingClientRect().top - els.thread.getBoundingClientRect().top - 6;
     } else els.thread.scrollTop = els.thread.scrollHeight;

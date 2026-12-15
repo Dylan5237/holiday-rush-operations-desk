@@ -66,8 +66,12 @@ async function run(browser) {
     await at(action('review-start')).waitFor();
   };
   const initial = async () => {
+    assert.match(await at('.today-recommendation').innerText(), /Cocoa Ridge Chocolatiers for 50 units/);
     await act('review-start');
+    assert.match(await at('.today-test-target').innerText(), /#92 Main Street Market.*2 units needed by pick day/s);
+    assert.equal(await value('#today-sim-qty'), '2');
     await primary('review-simulate');
+    assert.match(await at('.today-partial').innerText(), /2 of 50 units/);
     await primary('review-to-draft');
     await at('#today-draft-body').waitFor();
     assert.equal(await value('#today-draft-qty'), '2');
@@ -134,6 +138,7 @@ async function run(browser) {
     await at('#today-review-brief').fill(manualBrief);
     await checkCopy('standup-copy', manualBrief);
     await click(action('review-open-item')+'[data-review-id="candy-canes"][data-review-tab="decision"]');
+    await click(action('compare-lines'));
     await click('button[data-line-id^="5b2b1e26"]');
     await click('.today-review-summary-link');
     const pending = await brief();

@@ -189,13 +189,12 @@
 }
 .actions-sources { padding: 10px 16px; border-top: 1px solid var(--border-soft); }
 .actions-sources-head {
-  margin-bottom: 5px;
-  font-size: 8.5px;
-  font-weight: 750;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--brand-hover);
+  cursor: pointer;
 }
+.actions-sources .actions-meta-line { margin-block: 10px; font-size: 12px; }
 .actions-footer {
   display: flex;
   align-items: center;
@@ -257,5 +256,7 @@
   .actions-meta-line { flex: 0 0 auto; padding: 5px 13px; }
   .actions-body { flex: 1 1 auto; min-height: 0; height: auto; overflow-y: auto; }
   .actions-boundary, .actions-sources, .actions-footer { flex: 0 0 auto; }
-  .actions-sources { max-height: 86px; overflow-y: auto; }
+  .actions-sources { max-height: 185px; overflow-y: auto; }
+  .actions-body { font-size: 14px; line-height: 1.65; }
+  .actions-head-copy p, .actions-boundary { font-size: 12px; line-height: 1.5; }
 }

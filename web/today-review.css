@@ -315,13 +315,16 @@
 .today-review-brief-error { margin: 6px 0; padding: 7px 9px; border: 1px solid var(--status-blocked-border); border-radius: 6px; background: var(--status-blocked-bg); color: var(--status-blocked-fg); font-size: 9.5px; line-height: 1.4; }
 .today-review-brief-error .today-link { display: inline-block; margin-left: 6px; color: var(--status-blocked-fg); }
 
-/* Short desktop viewports keep natural flow: the review footer follows the
-   decision content instead of floating over the candidate table, simulator or
-   draft editor. The workspace remains scrollable and every control is reachable. */
-@media (min-width: 1024px) and (max-height: 860px),
-       (min-width: 1024px) and (max-width: 1400px) and (max-height: 920px) {
-  .today-review-footer { position: static; }
-}
+.today-review-footer .btn { font-size: 12px; min-height: 33px; }
+.today-review-entry-copy b { font-size: 13px; }
+.today-review-entry-copy small,
+.today-review-summary-copy b,
+.today-review-summary-copy small,
+.today-review-flag { font-size: 11px; }
+.today-review-item p, .today-review-item-actions .today-link,
+.today-review-brief-card textarea { font-size: 12.5px; line-height: 1.55; }
+.today-review-item p { margin-block: 6px; }
+.today-review-footer-left, .today-review-footer-right { flex-wrap: wrap; }
 
 @media (max-width: 1360px) {
   .today-review-summary-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; overflow-y: auto; }

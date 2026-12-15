@@ -100,6 +100,12 @@ async function run(browser) {
     assert.deepEqual(await page.locator('.jp-stage strong').allTextContents(),['117 / 140','140 / 140','131 / 140','135 / 140']);
     assert.deepEqual(await page.locator('[data-jpolicy] b').allTextContents(),['+0','+1','+4','+6','+19']);
     assert.match(await text('.jp-proof'), /#74 Hilltop General Store/);
+    assert.equal(await page.locator('.jp-proof .is-risk').count(),0);
+    assert.match(await text('.jp-counterfactual'), /Maximizing would drop #74/);
+    assert.equal(await at('.jp-row code').isVisible(),false);
+    await at('[data-jids]').check();
+    assert.match(await text('.jp-row code'),/^[a-f\d-]{36}$/i);
+    await at('[data-jids]').uncheck();
     assert.match(await text('.jp-proof'), /#113 Main Street Market/);
     assert.match(await text('.jp-early'), /2026-12-17.*2026-12-14/);
     assert.match(await text('.jp-interaction'), /predicts 139.*131/);
@@ -111,6 +117,7 @@ async function run(browser) {
     await result(1,135);
     await click('[data-jpolicy="maximum"]');
     await result(0,135);
+    assert.ok(await at('.jp-proof .is-risk[data-jlist="overdueLost"]').isVisible());
     await click('[data-jlist="overdueLost"]');
     assert.match(await text('.jp-orders'),/#74.*Hilltop General Store/s);
     await click('[data-jpolicy="overdue"]');
@@ -149,6 +156,8 @@ async function run(browser) {
     for (const word of [rev,'#121 Corner Pantry','Golden Oven Bakery','134']) {
       assert.ok((await text('.ask-answer')).includes(word),word);
     }
+    assert.ok(await page.locator('.ask-answer .brief-action-detail').count() >= 2);
+    assert.ok((await at('.jp-id-toggle input').boundingBox()).width <= 24);
     await shot('joint-ask');
     await click('.ask-answer [data-evidence-type="shipment"]');
     const shipment = '83cec37e-62fb-4075-854b-37ca435dac44';
@@ -330,6 +339,7 @@ async function nativeHandoff(browser) {
     await at('[data-shift="copy"]').waitFor();
     await at('.jp-shift').scrollIntoViewIfNeeded();
     await shot('native-approved');
+    await owner.at('[data-jaudit]').check();
     const chosen = await owner.text('.recommended code');
     await click('[data-shift="copy"]');
     await page.waitForFunction(() => window.copies.length > 0);
@@ -337,6 +347,8 @@ async function nativeHandoff(browser) {
     assert.ok(/^read_[a-f0-9]{64}$/.test(code));
     await other.at('[data-shift-key]').fill(code);
     await other.click('[data-shift="recover"]');
+    await owner.at('[data-jaudit]').check();
+    await other.at('[data-jaudit]').check();
     await other.at('.recommended code').waitFor();
     assert.equal(await other.text('.recommended code'),chosen);
     assert.equal(await other.text('.jp-next'), await owner.text('.jp-next'));

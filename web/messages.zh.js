@@ -1,5 +1,52 @@
 // English labels are stable keys. Numbered slots preserve order IDs, dates, and values.
 const rows = `
+{0} priorities	{0} 项优先工作
+Review all three priorities	依次复核三项工作
+Follow up on Candy Canes	跟进 Candy Canes 到货
+{0} orders waiting for {1}	{0} 单正等待 {1} 到货
+Re-check draft for {0} units →	重新核对 {0} 份催货草稿 →
+Review draft for {0} units →	复核 {0} 份催货草稿 →
+Standup summary	晨会汇总
+Recommended follow-up	建议跟进
+Ask {0} for {1} units	向 {0} 确认能否到货 {1} 份
+{0} units in transit · ETA {1} · {2}% on time	在途 {0} 份 · 预计到货 {1} · 准时率 {2}%
+Compare lines →	对比供应线 →
+Inspect the lot before placing a hold	现场检查后再决定是否暂扣
+Outdoor humidity is a warning. No defect is confirmed and no hold has been placed.	室外湿度仅作预警。尚未确认质量问题，未实际暂扣。
+Keep promise-date priority	继续按承诺日期优先
+For more orders, compare the protected plan before switching priorities.	若要多履约，请先比较保护逾期承诺的方案。
+Test a delivery	到货试算
+Units to test	试算数量
+Simulation only	仅模拟
+· due {0}	· 承诺日 {0}
+if {0} arrive by pick day	若拣货日前到齐 {0} 份（含当天）
+· {0} units needed by pick day	· 至迟拣货日需到货 {0} 份
+· {0} unit needed by pick day	· 至迟拣货日需到货 {0} 份
+What if the gingerbread lot is also held?	如果同时暂扣姜饼批次，履约会怎样？
+Plan together →	联合决策 →
+Compare {0} supply lines	对比 {0} 条供应线
+Each line can cover the same {0} blocked orders. Count each order once.	每条供应线可解锁的都是相同的 {0} 单，不可重复相加。
+Selecting a line updates the simulation and draft. The recommendation stays fixed.	选择供应线后，试算与草稿随之更新，推荐保持不变。
+Partial receipt · {0} of {1} units needed to clear all blocked orders.	部分到货 · 当前试算 {0} 份，解除全部阻塞需要 {1} 份。
+Partial request · {0} of {1} units needed to clear all blocked orders.	部分催货 · 当前请求 {0} 份，解除全部阻塞需要 {1} 份。
+Same total. #{0} replaces #{1}. Stock is unchanged.	总单数不变，#{0} 替换 #{1}。未改变实际库存。
+Stock is unchanged.	未改变实际库存。
+{0} Stock is unchanged.	{0} 未改变实际库存。
+Only if inspection confirms a defect	仅在现场确认质量问题后考虑暂扣
+This tests the hold alone. If a delivery also arrives,	此处仅模拟暂扣。若同时到货，请
+check both events together →	联合核对两件事 →
+Review before sharing. Nothing is sent or executed.	分享前请复核，未发送也未执行任何操作。
+Edited in this browser	已在本浏览器编辑
+Quick checks	快捷核对
+Quick check	快捷核对
+Read-only · no model call	只读核算 · 不调用模型
+Checking AI availability. Quick checks still work.	正在检查模型状态。仍可使用快捷核对。
+The engine calculates the numbers. AI explains them using read-only tools.	数字由引擎计算，AI 通过只读工具解释结果。
+AI status is unavailable. Quick checks still work.	未能获取 AI 状态，仍可使用快捷核对。
+Free-form questions are unavailable. Choose a quick check.	当前不支持自由提问，请选择快捷核对。
+Check the selected decision	核对当前决策
+Ask about your current selection or run a quick check.	可询问当前选项，也可以直接使用快捷核对。
+Inspect the orders, shipments and lots behind this decision.	查看该决策涉及的订单、运输与批次。
 Holiday Rush — Operations Desk	假日备货工作台
 Skip to main workspace	跳到主工作区
 Global operations context	工作台全局信息

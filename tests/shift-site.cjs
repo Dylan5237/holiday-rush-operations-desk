@@ -11,6 +11,13 @@ const shift = root + 'api/holiday-rush/shift';
 const cmd = op => '[data-shift="' + op + '"]';
 const click = (ui,op) => ui.click(cmd(op));
 const status = (ui,label) => ui.at('.jp-shift-state:has-text("' + label + '")').waitFor();
+async function selectedSnapshot(ui) {
+  await ui.at('[data-jaudit]').check();
+  await ui.at('.recommended code').waitFor();
+  const id = await ui.text('.recommended code');
+  assert.match(id,/HR2Minimum · [a-f\d-]{36}/i);
+  return id;
+}
 const settled = ui => ui.at('.jp-shift[aria-busy="false"]').waitFor({ timeout:30000 });
 
 async function clean(ui) {
@@ -108,7 +115,9 @@ async function run(browser) {
     await owner.at('.jp-shift[aria-busy="false"] .recommended').waitFor();
     assert.deepEqual(await owner.page.locator('.jp-native-options b').allTextContents(),
       ['+1 → 135 / 140','+4 → 135 / 140','+19 → 140 / 140']);
-    const snapshot = await owner.text('.recommended code');
+    assert.equal(await owner.at('.recommended code').isVisible(),false);
+    assert.match(await owner.text('.jp-shift .jp-early'), /Golden Oven Bakery.*Committed 2026-12-17.*3 days early by 2026-12-14/);
+    const snapshot = await selectedSnapshot(owner);
     assert.match(await owner.text('.jp-native-proof'),/With \+0, SCO can cover at most 134.*135 required/);
     assert.match(await owner.text('.jp-native-proof code'),/Rejected snapshot/);
     assert.match(await owner.text('.jp-shift-state .jp-warning'),/#113 Main Street Market/);
@@ -116,6 +125,8 @@ async function run(browser) {
     await click(owner,'confirm');
     await owner.at(cmd('copy')).waitFor();
     assert.match(await owner.text('.jp-next'),/Cocoa Ridge.*Golden Oven.*258f96f8.*Main Street Market/s);
+    assert.match(await owner.text('.jp-next'),/Committed 2026-12-17.*3 days early/);
+    assert.ok(await owner.at('.jp-next .jp-early').isVisible());
     await owner.shot('04-confirmed');
     await owner.page.route(shift,route=>route.abort(),{times:1});
     await click(owner,'check');
@@ -126,7 +137,7 @@ async function run(browser) {
     assert.equal(await owner.at(cmd('withdraw')).count(),1);
     await click(owner,'check');
     await owner.at('.jp-next').waitFor();
-    assert.equal(await owner.text('.recommended code'),snapshot);
+    assert.equal(await selectedSnapshot(owner),snapshot);
     note('Interrupted check hides unverified evidence and preserves owner withdrawal authority');
     // Inject one stale response without altering the underlying SCO inspection.
     await owner.page.route(shift,route=>route.fulfill({
@@ -140,7 +151,7 @@ async function run(browser) {
     assert.ok(await owner.at(cmd('check')).isVisible());
     await click(owner,'check');
     await owner.at('.jp-next').waitFor();
-    assert.equal(await owner.text('.recommended code'),snapshot);
+    assert.equal(await selectedSnapshot(owner),snapshot);
     note('A stale response offers a fresh check without reviving a prior approval');
     await owner.page.evaluate(() => {
       window.normalCopy = navigator.clipboard.writeText;
@@ -166,7 +177,9 @@ async function run(browser) {
     assert.equal(await owner.at('.jp-code').count(),0);
     note('Manual copy survives language changes and clears on replacement without storing a code');
     await redeem(reader,ticket);
-    assert.equal(await reader.text('.recommended code'),snapshot);
+    assert.equal(await reader.text('.jp-next'),await owner.text('.jp-next'));
+    assert.equal(await selectedSnapshot(reader),snapshot);
+    assert.equal(await selectedSnapshot(owner),snapshot);
     assert.equal(await reader.text('.jp-next'),await owner.text('.jp-next'));
     await reader.click('.jp-next [data-jlist="entered"]');
     assert.equal(await reader.page.locator('.jp-orders .jp-row').count(),5);
@@ -178,6 +191,7 @@ async function run(browser) {
     await reader.result(4,135);
     await status(reader,'Different inputs');
     assert.match(await reader.text('.jp-shift-state'),/new tab/);
+    assert.match(await reader.text(cmd('restore')),/Restore saved inputs/);
     assert.equal(await reader.at('.jp-next').count(),0);
     await reader.click('[data-jpolicy="overdue"]');
     await reader.result(1,135);
@@ -189,11 +203,11 @@ async function run(browser) {
     await click(reader,'restore');
     await reader.result(1,135);
     await reader.at('.jp-next').waitFor();
-    assert.equal(await reader.text('.recommended code'),snapshot);
+    assert.equal(await selectedSnapshot(reader),snapshot);
     note('Changed assumptions block old actions and restoration recomputes the decision');
     const transfer = await issue(owner,'owner');
     await redeem(next,transfer,true);
-    assert.equal(await next.text('.recommended code'),snapshot);
+    assert.equal(await selectedSnapshot(next),snapshot);
     await next.at(cmd('copy')).waitFor();
     for (const ui of [owner,reader]) {
       await click(ui,'check');

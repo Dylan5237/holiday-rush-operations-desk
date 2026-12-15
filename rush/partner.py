@@ -633,6 +633,9 @@ def _artifact(kind, title, filename, sections, sources, context, scenario=None, 
 
 
 def build_artifact(api, kind, params=None, pick_day=None, weather_mode="demo"):
+    if kind == "joint-plan":
+        from .joint_explain import artifact
+        return artifact(api, params, _pick_day(pick_day).isoformat(), _weather_mode(weather_mode))
     kind = str(kind or "").strip()
     if kind not in ARTIFACT_KINDS:
         raise RequestError("INVALID_ARTIFACT", "Choose a supported artifact kind")
@@ -899,6 +902,9 @@ def focus_context(api, focus, pick_day=None):
 def partner_ask(api, question, pick_day=None, weather_mode="demo", session_id=None, focus=None, client=None):
     pick = _pick_day(pick_day)
     mode = _weather_mode(weather_mode)
+    if isinstance(focus, dict) and focus.get("type") == "joint":
+        from .joint_explain import answer
+        return answer(api, question, pick.isoformat(), mode, focus, client)
     focus_info = focus_context(api, focus, pick)
     service = api.agent_service()
     from .agent import live_available

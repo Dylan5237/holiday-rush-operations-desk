@@ -1,5 +1,6 @@
 import { fetchPartnerArtifact, fetchPartnerToday, isAbortError } from '../api.js';
 import { evidenceChip } from '../answer.js';
+import { tr } from './joint.js';
 import { copyText, escapeHtml, formatInt, formatTimestamp, renderErrorBanner } from '../format.js';
 
 const CATEGORY = {
@@ -175,6 +176,7 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
   }
 
   function staleReason(kind, cache) {
+    if (cache?.joint) return cache.blocked || '';
     if (cache?.previous != null) return 'Review status changed after this brief was edited.';
     if (!cache?.artifact || cache.signature || cache.reviewedDraft) return '';
     const artifact = cache.artifact;
@@ -244,12 +246,13 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
         <div>
           <div class="actions-editor-meta"><span class="actions-category">${escapeHtml(CATEGORY[item.kind] || 'Material')}</span><span class="badge badge-draft">Draft · not sent</span></div>
           <h3>${escapeHtml(artifact.title)}</h3>
-          <p>${cache.signature || cache.reviewedDraft ? 'Morning Review · current session' : escapeHtml(item.description || '')}</p>
+          <p>${cache.joint ? `${tr('Joint plan · read only', '联合方案 · 只读')} · ${artifact.decisionId.slice(0,10)}` :
+            cache.signature || cache.reviewedDraft ? 'Morning Review · current session' : escapeHtml(item.description || '')}</p>
         </div>
         <div class="actions-editor-actions">
           <button type="button" class="btn btn-primary btn-sm" data-action="copy" ${stale || !cache.body ? 'disabled' : ''}>Copy</button>
           <button type="button" class="btn btn-secondary btn-sm" data-action="download" ${stale || !cache.body ? 'disabled' : ''}>Download .md</button>
-          ${cache.reviewedDraft
+          ${cache.joint ? '' : cache.reviewedDraft
             ? '<button type="button" class="btn btn-ghost btn-sm" data-action="open-draft">Edit in Today →</button>'
             : `<button type="button" class="btn btn-ghost btn-sm" data-action="regenerate">${state.confirmRegenerate ? 'Confirm regenerate' : 'Regenerate'}</button>`}
         </div>
@@ -270,7 +273,7 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
         <button type="button" class="btn btn-secondary btn-xs" data-action="regenerate">${state.confirmRegenerate ? 'Confirm regenerate' : 'Regenerate'}</button>
       </div>` : ''}
       ${earlier}
-      <textarea class="actions-body" id="actions-body" spellcheck="true" ${cache.reviewedDraft || stale ? 'readonly' : ''}>${escapeHtml(cache.body)}</textarea>
+      <textarea class="actions-body" id="actions-body" spellcheck="true" ${cache.joint || cache.reviewedDraft || stale ? 'readonly' : ''}>${escapeHtml(cache.body)}</textarea>
       <p class="actions-boundary">${escapeHtml(boundaryOf(artifact))}</p>
       <div class="actions-sources">
         <div class="actions-sources-head">Verified sources</div>
@@ -391,6 +394,7 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
     }
     if (action === 'open-decision') {
       if (typeof onOpenView === 'function') {
+        if (cache?.joint) return onOpenView('brief', { tab: 'joint' });
         onOpenView('brief', { decision: DECISION_FOR_KIND[state.selectedKind] || 'candy-canes' });
       }
     }
@@ -399,7 +403,7 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
   function onInput(event) {
     if (event.target.id !== 'actions-body') return;
     const cache = material(state.selectedKind);
-    if (!cache || cache.blocked || cache.reviewedDraft || staleReason(state.selectedKind, cache)) return;
+    if (!cache || cache.joint || cache.blocked || cache.reviewedDraft || staleReason(state.selectedKind, cache)) return;
     cache.body = event.target.value;
     els.editor.querySelectorAll('[data-action="copy"], [data-action="download"]').forEach((button) => {
       button.disabled = !cache.body;

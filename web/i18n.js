@@ -124,6 +124,7 @@ export function initializeLanguage(toggle) {
   toggle.addEventListener('click', () => {
     const next = locale === 'en' ? 'zh-CN' : 'en';
     setLanguage(next);
+    document.dispatchEvent(new Event('desk-language'));
     try { localStorage.setItem(preferenceKey, next); } catch { /* Keep the selection for this page. */ }
   });
 }

@@ -4,6 +4,12 @@ Same-origin JSON under `/api/holiday-rush`. Default warehouse `LOC-WARE-001`, sn
 
 `GET /health` returns `status`, `source` (`sco` or `official-csv`) and `datasetVersion`.
 
+## Joint planning in the 0.6.0 candidate
+
+`GET /dispatch/joint?pickDay=2026-12-14` lists eligible warehouse lots, in-transit shipment lines and the current context. `POST /dispatch/joint` computes a read-only plan using one initial receipt, an optional single lot hold, a distinct additional line and an order protection rule. Both methods use the existing API prefix.
+
+The [joint planning guide](joint-planning.md#decision-contract) includes the complete request, counterfactuals, order-level evidence, bounds, error behavior and revision checks. The joint paths in `POST /partner/ask` and `POST /partner/artifact` require both the scenario and its decision ID. The optional [HTTPS handover](handover.md#exchange-contract) uses a separate, authenticated IRIS application on a dedicated exercise instance. Neither the agent nor the ordinary desk API has a route to start or confirm an exercise.
+
 ## Today and Ask Partner in 0.5.0
 
 The Today workspace makes the following requests under the same API prefix.

@@ -2,6 +2,10 @@
 
 The `holiday-rush-sco` package contains the IRIS REST application classes, Embedded Python rules, supplier and humidity analytics, weather Production service, and synthetic humidity replay. Use the pinned SCO Community Edition `2026.1-1.7.3` and its `SC` namespace. The official CrunchCo CSVs are provided separately by the pinned contest setup repository. The browser workbench is served from the source repository.
 
+## 0.6.0 candidate
+
+Use the matching 0.6.0 archive in a fresh isolated instance. The archive carries the joint engine and optional exercise files. IPM loads only the standard `HolidayRush` package. It leaves the handover classes, template, service account and application unregistered. Initialize the ordinary API first. The [isolated handover guide](handover.md#archive-only-backend) covers activation and verification without a source mount. The registry and public release links below describe the previous version.
+
 ## Choose a 0.5.0 installation
 
 The public demo includes the [delayed-receipt fix](final-validation.md#public-deployment-check) added after the v0.5.0 packages were built. To reproduce that behavior, use the [SCO source setup](../README.md#run-locally-with-sco). The steps below reproduce the original packaged backend.
@@ -88,10 +92,10 @@ Open [the workbench](http://127.0.0.1:58174/). The 0.5.0 UI opens on Today. Choo
 
 ## Build the archive
 
-After loading the source package, write the archive to a directory writable by IRIS:
+After loading the 0.6.0 source package, write the archive to a directory writable by IRIS.
 
 ```objectscript
-zpm "package -p /writable/path/holiday-rush-sco-0.5.0/ holiday-rush-sco"
+zpm "package -p /writable/path/holiday-rush-sco-0.6.0/ holiday-rush-sco"
 ```
 
-The generated file is `/writable/path/holiday-rush-sco-0.5.0.tgz`. The [0.5.0 release](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/tag/v0.5.0) includes the tested archive and SHA-256 checksums. Open Exchange publishes packages to the community IPM registry after release approval. See the [official IPM publishing guide](https://docs.openexchange.intersystems.com/apps/ipm/).
+The generated file is `/writable/path/holiday-rush-sco-0.6.0.tgz`. The [0.5.0 release](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/tag/v0.5.0) includes the previous archive and its SHA-256 checksums. Open Exchange publishes packages to the community IPM registry after release approval. See the [official IPM publishing guide](https://docs.openexchange.intersystems.com/apps/ipm/).

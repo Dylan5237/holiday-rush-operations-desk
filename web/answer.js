@@ -20,6 +20,12 @@ export const EVIDENCE_ICONS = {
 const NAVIGABLE = new Set(['order', 'item', 'supplier', 'shipment', 'issue', 'lot', 'policy']);
 
 export function modeBadge(answer, status) {
+  if (answer?.answerSource === 'joint') {
+    const zh = document.documentElement.lang === 'zh-CN';
+    if (answer.mode === 'live') return renderBadge('ready', '✓', zh ? 'AI 选取证据 · 引擎核算' : 'AI-selected view · engine facts');
+    if (answer.mode === 'fallback') return renderBadge('warn', '!', zh ? 'AI 未通过校验 · 仅展示核算结果' : 'AI withheld · verified plan only');
+    return renderBadge('info', '✓', zh ? '联合引擎复算' : 'Recomputed plan');
+  }
   if (answer?.answerSource === 'simulation') return renderBadge('warn', '!', 'Simulation · AI advice withheld');
   const mode = answer?.mode || status?.mode || 'disabled';
   const meta = MODE_META[mode] || MODE_META.disabled;
@@ -182,11 +188,12 @@ export function renderTrace(trace, { open = false } = {}) {
 
 export function renderAnswerCard(answer) {
   const caveats = answer?.caveats || [];
+  const joint = answer?.answerSource === 'joint';
   return `
     <article class="ask-answer">
       <div class="ask-answer-meta">
         ${modeBadge(answer)}
-        ${confidenceBadge(answer)}
+        ${joint ? '' : confidenceBadge(answer)}
         ${groundingBadge(answer)}
         ${evidenceBadge(answer)}
         ${answer?.contextUsed ? renderBadge('info', '↺', 'Uses prior turns') : ''}
@@ -196,6 +203,7 @@ export function renderAnswerCard(answer) {
       ${answer?.summary ? `<p class="ask-answer-summary">${escapeHtml(answer.summary)}</p>` : ''}
       ${renderMetrics(answer?.metrics, { compact: true })}
       ${renderActions(answer?.actions, { compact: true })}
+      ${joint ? `<details class="ask-joint-context"><summary>${document.documentElement.lang === 'zh-CN' ? '计算条件与核验记录' : 'Assumptions and verification'}</summary>` : ''}
       ${
         caveats.length
           ? `<ul class="ask-caveats">${caveats.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`
@@ -203,6 +211,7 @@ export function renderAnswerCard(answer) {
       }
       ${renderGroundingReport(answer)}
       ${renderTrace(answer?.toolTrace)}
+      ${joint ? '</details>' : ''}
     </article>
   `;
 }

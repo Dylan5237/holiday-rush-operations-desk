@@ -6,6 +6,7 @@ import {
   isAbortError,
 } from '../api.js';
 import { evidenceChip } from '../answer.js';
+import { createJointDesk, tr } from './joint.js';
 import {
   addCalendarDays,
   copyText,
@@ -152,6 +153,7 @@ export function createTodayView({
   onOpenActions,
   onOpenLotHoldDemo,
   onAsk,
+  onResetAsk,
   onData,
 }) {
   const state = {
@@ -199,6 +201,21 @@ export function createTodayView({
   };
 
   let els = {};
+  let joint;
+
+  function jointSeed() {
+    const candy = reviewDecisionById('candy-canes');
+    const line = selectedLine(candy);
+    const sim = state.sim || state.review.simResults['candy-canes'];
+    const applied = sim && sim.lineId === line?.shipmentLineId;
+    return {
+      pickDay: getPickDay(), weatherMode: getWeatherMode(), lineId: line?.shipmentLineId,
+      qty: applied ? sim.qty : (state.data?.situation.bottleneck?.shortfall || 0),
+      availableDate: applied ? sim.availableDate : getPickDay(),
+      inputQty: state.simParams.qty, inputDate: state.simParams.availableDate,
+      draftQty: state.draftParams.askQty, draftDate: state.draftParams.availableDate,
+    };
+  }
 
   function mount() {
     if (state.mounted) return;
@@ -209,6 +226,7 @@ export function createTodayView({
           <aside class="today-queue" aria-label="Priority work queue">
             <div id="today-queue-head"></div>
             <div class="today-queue-list" id="today-queue-list"></div>
+            <div id="today-joint"></div>
             <div class="today-standup" id="today-standup"></div>
             <div class="today-signals" id="today-signals"></div>
           </aside>
@@ -223,7 +241,20 @@ export function createTodayView({
       standup: panel.querySelector('#today-standup'),
       signals: panel.querySelector('#today-signals'),
       workspace: panel.querySelector('#today-workspace'),
+      joint: panel.querySelector('#today-joint'),
     };
+    joint = createJointDesk({
+      host: els.workspace, getData: () => state.data, getSeed: jointSeed,
+      onChange: () => { renderQueue(); renderStandup(); },
+      onBack: render, onAsk, onKit: onOpenActions, onResetAsk,
+    });
+    document.addEventListener('desk-language', () => {
+      if (state.data) {
+        renderQueue();
+        renderStandup();
+        if (joint.isOpen() || state.review.summaryOpen) renderWorkspace();
+      }
+    });
     panel.addEventListener('click', onClick);
     panel.addEventListener('input', onInput);
     panel.addEventListener('change', onChange);
@@ -349,6 +380,7 @@ export function createTodayView({
   }
 
   function reviewCheckDecision(id, reason) {
+    if (id === 'candy-canes') joint.seedChanged();
     const decision = reviewDecisionById(id);
     if (!decision) return false;
     const status = reviewStatus(id);
@@ -610,8 +642,10 @@ export function createTodayView({
     const pickChanged = Boolean(state.pickDay && state.pickDay !== nextPick);
     const weatherChanged = Boolean(state.weatherMode && state.weatherMode !== nextWeather);
     const changed = pickChanged || weatherChanged;
+    const resumeJoint = changed && joint.isOpen();
     const reviewSelection = state.review.active ? { id: state.selectedId, tab: state.workspaceTab } : null;
     if (changed) {
+      joint.reset();
       if (pickChanged) {
         reviewDowngradeAll(null, 'Pick Day changed; re-check this decision against the new pinned snapshot.');
         state.review.reviewedInputs = {};
@@ -672,6 +706,7 @@ export function createTodayView({
       state.error = error;
     }
     render();
+    if (resumeJoint && state.data) await joint.open();
   }
 
   function render() {
@@ -753,7 +788,7 @@ export function createTodayView({
           <span class="today-kpi">Short <b class="is-warning">-${formatInt(short)}</b></span>
           <span class="today-kpi">OTD <b class="${otdTone}">${escapeHtml(otd)}</b></span>
         </div>
-        <span class="today-readonly-note"><span class="today-readonly-dot" aria-hidden="true"></span>Read-only</span>
+        <span class="today-readonly-note"><span class="today-readonly-dot" aria-hidden="true"></span>ERP read-only</span>
       </div>
     `;
   }
@@ -807,9 +842,10 @@ export function createTodayView({
     const data = state.data;
     if (!data) return;
     renderQueueHead();
+    els.joint.innerHTML = joint.entry();
     els.queueList.innerHTML = data.decisions
       .map((decision) => {
-        const selected = decision.id === state.selectedId;
+        const selected = !joint.isOpen() && decision.id === state.selectedId;
         const status = reviewStatus(decision.id);
         const stepIndex = REVIEW_STEPS.findIndex((step) => step.id === decision.id);
         return `
@@ -846,7 +882,7 @@ export function createTodayView({
         <div><strong>Standup kit</strong><span>08:00 floor huddle</span></div>
         ${brief ? '' : artifact ? '<span class="today-standup-ready">Prepared</span>' : ''}
       </div>
-      <p>Morning brief, chase draft, conditional hold plan and customer list are generated from this snapshot.</p>
+      ${brief?.joint ? joint.summary() : '<p>Morning brief, chase draft, conditional hold plan and customer list are generated from this snapshot.</p>'}
       ${error ? `<div class="today-standup-error">${escapeHtml(error.message || 'The brief could not be prepared.')}</div>` : ''}
       <div class="today-standup-actions">
         <button type="button" class="btn btn-secondary btn-sm" data-action="standup-copy" ${loading || brief?.previous != null || brief?.blocked || (brief && !brief.body) ? 'disabled' : ''}>${loading ? 'Preparing…' : 'Copy standup brief'}</button>
@@ -882,6 +918,8 @@ export function createTodayView({
   }
 
   function renderWorkspace() {
+    if (joint.isOpen()) return joint.render();
+    els.workspace.classList.remove('jp-active', 'jp-pending');
     const decision = selectedDecision();
     if (!decision) {
       els.workspace.innerHTML = `<div class="today-empty">Select an item from the priority queue.</div>`;
@@ -1108,6 +1146,7 @@ export function createTodayView({
           </div>
           <span class="today-review-summary-badge${complete ? ' is-complete' : ''}">${complete ? 'Review complete' : 'Review in progress'}</span>
         </header>
+        ${joint.summary()}
         <div class="today-review-summary-grid">
           <section class="today-review-summary-card today-review-decisions">
             <div class="today-review-summary-section">
@@ -1131,11 +1170,11 @@ export function createTodayView({
             <div class="today-review-card-head today-review-brief-head">
               <div>
                 <h3>8:00 AM Standup Brief</h3>
-                <span>Editable draft · generated from the pinned snapshot</span>
+                <span>${brief.joint ? tr('Joint plan · verified inputs', '联合方案 · 已校验输入') : 'Editable draft · generated from the pinned snapshot'}</span>
               </div>
               <span class="today-draft-status">Draft · not sent</span>
             </div>
-            <textarea class="today-review-brief" id="today-review-brief" spellcheck="true" aria-label="Editable standup brief" ${brief.previous != null ? 'readonly' : ''}>${escapeHtml(brief.body)}</textarea>
+            <textarea class="today-review-brief" id="today-review-brief" spellcheck="true" aria-label="Standup brief" ${brief.joint || brief.previous != null ? 'readonly' : ''}>${escapeHtml(brief.blocked || brief.body)}</textarea>
             ${brief.previous != null ? `
               <div class="today-review-stale-banner is-inline">
                 <span class="today-review-stale-mark" aria-hidden="true">!</span>
@@ -1148,7 +1187,7 @@ export function createTodayView({
             <div class="today-review-brief-actions">
               <button type="button" class="btn btn-secondary btn-sm" data-action="review-summary-copy" ${brief.previous != null || !brief.body ? 'disabled' : ''}>Copy Standup Brief</button>
               <button type="button" class="btn btn-secondary btn-sm" data-action="review-summary-actions">Open in Action Kit</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-action="review-summary-regenerate">${brief.previous != null ? 'Regenerate brief' : 'Reset to generated'}</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-action="review-summary-regenerate" ${brief.joint ? 'hidden' : ''}>${brief.previous != null ? 'Regenerate brief' : 'Reset to generated'}</button>
             </div>
             <p class="today-review-boundary">Read-only review. Drafts are not sent; ERP and SCO stock are unchanged.</p>
           </section>
@@ -1804,6 +1843,8 @@ export function createTodayView({
   }
 
   function getReviewMaterial(kind) {
+    const combined = joint?.material(kind);
+    if (combined) return combined;
     const step = REVIEW_STEPS.find((row) => artifactKind(row) === kind);
     if (!state.review.started || (!step && kind !== 'standup-brief')) return null;
     if (!state.data || state.pickDay !== getPickDay() || state.weatherMode !== getWeatherMode()) {
@@ -1849,7 +1890,7 @@ export function createTodayView({
 
   function regenerateReviewBrief() {
     const brief = getReviewMaterial('standup-brief');
-    if (!brief || brief.blocked) return;
+    if (!brief || brief.blocked || brief.joint) return;
     const message = document.documentElement.lang === 'zh-CN'
       ? '用本次复核结果替换手工编辑的内容？'
       : 'Replace your manual edits with the current review?';
@@ -1998,6 +2039,7 @@ export function createTodayView({
         context: state.data.context,
       }, 'today-simulate');
       state.sim = { result, lineId: line.shipmentLineId, qty, compare: compareQty, availableDate };
+      joint.seedChanged();
       state.simLoading = false;
     } catch (error) {
       state.simLoading = false;
@@ -2029,7 +2071,7 @@ export function createTodayView({
   }
 
   async function copyStandup() {
-    if (state.review.started) return copyReviewBrief('standup-copy');
+    if (state.review.started || joint.isLinked()) return copyReviewBrief('standup-copy');
     if (state.standup.loading) return;
     const params = getChaseContext() || {};
     const day = state.pickDay;
@@ -2065,6 +2107,7 @@ export function createTodayView({
   }
 
   function getAskFocus() {
+    if (joint.isOpen() || (joint.isLinked() && state.review.summaryOpen)) return joint.focus();
     const decision = selectedDecision();
     if (!decision) return null;
     const line = selectedLine(decision);
@@ -2133,6 +2176,8 @@ export function createTodayView({
 
   function focusRoute(route) {
     if (!route || !state.data) return;
+    if (route.tab === 'joint') return joint.open();
+    joint.leave();
     const decisionId = route.decision;
     if (decisionId && state.data.decisions.some((item) => item.id === decisionId)) {
       rememberDraft();
@@ -2166,6 +2211,7 @@ export function createTodayView({
   }
 
   function onClick(event) {
+    if (event.target.closest('.jp') && !event.target.closest('[data-action]')) return joint.click(event.target);
     const evidence = event.target.closest('[data-evidence-type]');
     if (evidence) {
       const type = evidence.getAttribute('data-evidence-type');
@@ -2185,6 +2231,8 @@ export function createTodayView({
     }
     const queue = event.target.closest('[data-decision-id]');
     if (queue) {
+      const wasJoint = joint.isOpen();
+      joint.leave();
       const id = queue.getAttribute('data-decision-id');
       if (id && id !== state.selectedId) {
         rememberDraft();
@@ -2203,7 +2251,7 @@ export function createTodayView({
         renderQueue();
         renderStandup();
         renderWorkspace();
-      } else if (id && state.review.active && state.review.summaryOpen) {
+      } else if (id && (wasJoint || (state.review.active && state.review.summaryOpen))) {
         state.review.summaryOpen = false;
         renderQueue();
         renderStandup();
@@ -2311,6 +2359,9 @@ export function createTodayView({
   }
 
   function onAction(action, node) {
+    if (action === 'joint-open') return joint.open();
+    if (action === 'joint-unlink') { joint.unlink(); render(); return; }
+    if (['review-start','review-summary','review-exit'].includes(action)) joint.leave();
     const decision = selectedDecision();
     if (action === 'review-start') {
       startReview();
@@ -2537,10 +2588,11 @@ export function createTodayView({
   }
 
   function onInput(event) {
+    if (event.target.closest('.jp')) return joint.input(event.target);
     const targetId = event.target.id;
     if (targetId === 'today-review-brief') {
       const brief = getReviewMaterial('standup-brief');
-      if (brief && !brief.blocked && brief.previous == null) {
+      if (brief && !brief.joint && !brief.blocked && brief.previous == null) {
         brief.body = event.target.value;
         brief.edited = true;
         const copy = panel.querySelector('[data-action="review-summary-copy"]');
@@ -2594,6 +2646,7 @@ export function createTodayView({
   }
 
   function onChange(event) {
+    if (event.target.closest('.jp')) return joint.change(event.target);
     if (event.target.id === 'today-sim-qty') {
       const value = Number(event.target.value);
       state.simParams.qty = Number.isFinite(value) ? value : state.simParams.qty;
@@ -2636,6 +2689,11 @@ export function createTodayView({
     load,
     focusRoute,
     getAskFocus,
+    getJointFocus: () => joint?.isLinked() ? joint.focus() : null,
+    getJointLine: id => joint?.line(id),
+    invalidateJoint: () => joint?.reset(),
+    hasCurrentData: () => !!state.data && !state.loading && state.pickDay === getPickDay()
+      && state.weatherMode === getWeatherMode(),
     getChaseContext,
     getReviewMaterial,
     regenerateReviewBrief,

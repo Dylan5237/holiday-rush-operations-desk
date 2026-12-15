@@ -1,5 +1,9 @@
 # Holiday Rush AI Operations Desk
 
+**0.6.0 candidate · [Joint planning](docs/joint-planning.md) · [SCO review and shift handover](docs/handover.md)**
+
+Open **Today → Plan together** in this build. A shipment clears a shortage, then a quality hold puts nine commitments back at risk. Protect overdue orders and try to cover 135. One more pack gets Sam there but displaces Main Street Market. Keeping every currently covered customer order takes four. Use **SCO review** on a separate, opt-in exercise instance to check the order lists, inspect the rejected lower quantity and pass a reviewed plan to another browser. The public links below still refer to 0.5.0.
+
 **TL;DR** — Sam has 20 minutes before the warehouse standup. Of 140 orders due, 23 need the same missing item. Holiday Rush uses InterSystems Supply Chain Orchestrator (SCO) to show which shipment to chase, whose order a partial delivery would protect and when to inspect a lot. In 0.5.0, **Morning Review** turns those decisions into an editable handoff. **Ask Partner** can use 14 read-only tools to explain the evidence. Sam decides what to send.
 
 [Open the 0.5.0 SCO demo](https://43.139.159.100/holiday-rush/) · [Watch the 4:01 walkthrough](https://www.youtube.com/watch?v=sep1cCbBQwA) · [Release and downloads](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/tag/v0.5.0) · [Open Exchange](https://openexchange.intersystems.com/package/Holiday-Rush-AI-Operations-Desk-1)

@@ -1,0 +1,143 @@
+{
+  "name": "HolidayRushJointV2",
+  "transformation": {
+    "name": "HRJointSupplyV2",
+    "rules": [
+      {
+        "name": "HR2Minimum",
+        "description": "Reach the target with the least extra supply",
+        "type": "ObjectScript",
+        "expression": "##class(HolidayRushRehearsal.PromiseScenario).Transform()",
+        "parameters": [
+          "inputRef",
+          "minimum",
+          "baseLocks"
+        ]
+      },
+      {
+        "name": "HR2Preserve",
+        "description": "Retain all covered orders and reach the target",
+        "type": "ObjectScript",
+        "expression": "##class(HolidayRushRehearsal.PromiseScenario).Transform()",
+        "parameters": [
+          "inputRef",
+          "preserve",
+          "keepAll"
+        ]
+      },
+      {
+        "name": "HR2Coverage",
+        "description": "Reach the highest attainable coverage with the least extra supply",
+        "type": "ObjectScript",
+        "expression": "##class(HolidayRushRehearsal.PromiseScenario).Transform()",
+        "parameters": [
+          "inputRef",
+          "coverage",
+          "baseLocks"
+        ]
+      },
+      {
+        "name": "HR2Below",
+        "description": "Try one unit below the minimum",
+        "type": "ObjectScript",
+        "expression": "##class(HolidayRushRehearsal.PromiseScenario).Transform()",
+        "parameters": [
+          "inputRef",
+          "below",
+          "baseLocks"
+        ]
+      }
+    ]
+  },
+  "validation": {
+    "name": "HRPromiseChecksV2",
+    "rules": [
+      {
+        "name": "HR2MeetTarget",
+        "description": "Full orders, named protections and target",
+        "type": "ObjectScript",
+        "expression": "##class(HolidayRushRehearsal.PromiseScenario).Meets()",
+        "parameters": [
+          "acceptable"
+        ]
+      }
+    ]
+  },
+  "impact": {
+    "name": "HRPromiseImpactsV2",
+    "rules": [
+      {
+        "name": "HR2ExtraUnits",
+        "description": "Extra units requested",
+        "type": "ObjectScript",
+        "expression": "##class(HolidayRushRehearsal.PromiseScenario).Measure()",
+        "parameters": [
+          "extraUnits"
+        ]
+      },
+      {
+        "name": "HR2Ready",
+        "description": "Entire orders covered",
+        "type": "ObjectScript",
+        "expression": "##class(HolidayRushRehearsal.PromiseScenario).Measure()",
+        "parameters": [
+          "ready"
+        ]
+      },
+      {
+        "name": "HR2Displaced",
+        "description": "Covered customers' orders displaced",
+        "type": "ObjectScript",
+        "expression": "##class(HolidayRushRehearsal.PromiseScenario).Measure()",
+        "parameters": [
+          "displaced"
+        ]
+      },
+      {
+        "name": "HR2OverdueLost",
+        "description": "Previously covered late orders displaced",
+        "type": "ObjectScript",
+        "expression": "##class(HolidayRushRehearsal.PromiseScenario).Measure()",
+        "parameters": [
+          "lateLost"
+        ]
+      },
+      {
+        "name": "HR2Manifest",
+        "description": "Exact selected order ID digest",
+        "type": "ObjectScript",
+        "expression": "##class(HolidayRushRehearsal.PromiseScenario).Measure()",
+        "parameters": [
+          "manifest"
+        ]
+      }
+    ]
+  },
+  "recommendation": "HolidayRushRehearsal.PreferFewer",
+  "transformationValidationRulesMapping": [
+    {
+      "transformationRuleName": "HR2Minimum",
+      "validationRuleNames": [
+        "HR2MeetTarget"
+      ]
+    },
+    {
+      "transformationRuleName": "HR2Preserve",
+      "validationRuleNames": [
+        "HR2MeetTarget"
+      ]
+    },
+    {
+      "transformationRuleName": "HR2Coverage",
+      "validationRuleNames": [
+        "HR2MeetTarget"
+      ]
+    },
+    {
+      "transformationRuleName": "HR2Below",
+      "validationRuleNames": [
+        "HR2MeetTarget"
+      ]
+    }
+  ]
+}

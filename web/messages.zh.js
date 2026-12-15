@@ -50,6 +50,7 @@ Humidity & Alerts	湿度与预警
 Warehouse Overview	仓库总览
 Read-Only	只读
 Read-only	只读
+ERP read-only	ERP 只读
 Loading…	加载中…
 Loading metrics	正在加载指标
 Loading records	正在加载记录

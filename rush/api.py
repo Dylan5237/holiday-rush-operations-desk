@@ -77,6 +77,9 @@ class Api:
     def get(self, route, query):
         if route == "/health":
             return {"status": "ok", "source": self.source, "datasetVersion": DATASET_VERSION}
+        if route == "/dispatch/joint":
+            from .joint import choices
+            return choices(self.dispatch_for(query))
         if route == "/partner/today":
             from .partner import build_today
             return build_today(self, date_param(query, "pickDay", PICK_DAY), query.get("weatherMode", "demo"))
@@ -136,6 +139,9 @@ class Api:
 
     def post(self, route, body, client=None):
         started = time.perf_counter()
+        if route == "/dispatch/joint":
+            from .joint import decide
+            return decide(self, body)
         if route == "/partner/artifact":
             from .partner import build_artifact
             return build_artifact(
@@ -188,7 +194,10 @@ class Api:
             if isinstance(raw_body, (bytes, bytearray)):
                 raw_body = raw_body.decode("utf-8")
             if isinstance(raw_body, str):
-                body = json.loads(raw_body or "{}")
+                try:
+                    body = json.loads(raw_body or "{}")
+                except (ValueError, RecursionError) as exc:
+                    raise RequestError("INVALID_JSON", "Request body must be valid JSON") from exc
             else:
                 body = raw_body or {}
             if not isinstance(body, dict):
@@ -196,8 +205,10 @@ class Api:
             return 200, self.post(route, body, client)
         except RequestError as error:
             return error.status, {"error": {"code": error.code, "message": str(error)}}
-        except (ValueError, UnicodeDecodeError):
+        except UnicodeDecodeError:
             return 400, {"error": {"code": "INVALID_JSON", "message": "Request body must be valid JSON"}}
+        except ValueError:
+            return 500, {"error": {"code": "INVALID_DATA", "message": "Snapshot data could not be processed"}}
 
 
 def csv_api(folder, state):
@@ -206,6 +217,10 @@ def csv_api(folder, state):
 
 @lru_cache(maxsize=1)
 def sco_api():
+    return read_sco()
+
+
+def read_sco():
     from .sco_data import load_sco
 
     tables = load_sco()

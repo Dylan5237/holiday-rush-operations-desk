@@ -182,6 +182,10 @@ export function createSuppliersView({ panel, announcePolite }) {
     state.selectedSupplierId = supplierId || '';
     state.focusShipmentId = shipmentId || '';
     state.focusLineId = lineId || '';
+    if (state.focusShipmentId) {
+      state.shipmentFilter = 'all';
+      state.shipmentSearch = '';
+    }
     syncBasisToggle();
 
     state.loading = true;
@@ -588,9 +592,10 @@ export function createSuppliersView({ panel, announcePolite }) {
     return {
       type: 'supplier',
       id: state.selectedSupplierId,
-      label: supplier?.name || state.selectedSupplierId,
+      basis: state.basis,
+      label: supplier?.supplierName || state.selectedSupplierId,
       suggestions: [
-        `How reliable is ${supplier?.name || state.selectedSupplierId}?`,
+        `How reliable is ${supplier?.supplierName || state.selectedSupplierId}?`,
         'Which past-ETA line should we chase first?',
       ],
     };

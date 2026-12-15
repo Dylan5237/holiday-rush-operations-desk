@@ -179,6 +179,7 @@ const askDrawer = createAskDrawer({
 
 function currentAskFocus() {
   if (state.activeView === 'brief') return views.brief.getAskFocus?.() || null;
+  if (state.activeView === 'actions') return views.brief.getJointFocus?.() || null;
   if (state.activeView === 'dispatch') return views.dispatch.getAskFocus?.() || null;
   if (state.activeView === 'fefo') return views.fefo.getAskFocus?.() || null;
   if (state.activeView === 'suppliers') return views.suppliers.getAskFocus?.() || null;
@@ -191,6 +192,8 @@ function openGlobalAsk(trigger = null) {
 }
 
 function chaseLineById(lineId) {
+  const joint = views.brief.getJointLine?.(lineId);
+  if (joint) return joint;
   const decisions = state.partner?.decisions || [];
   for (const decision of decisions) {
     const match = (decision.options || []).find((row) => row.shipmentLineId === lineId);
@@ -254,6 +257,7 @@ const views = {
     onOpenActions: (kind) => activateView('actions', { route: kind ? { kind } : {}, historyMode: 'push' }),
     onOpenLotHoldDemo: (trigger) => lotHoldDemo.open(trigger),
     onAsk: (focus, trigger) => askDrawer.open({ focus, trigger }),
+    onResetAsk: (id) => askDrawer.invalidateDecision(id),
     onData: (data) => {
       state.partner = data;
       updateSidebarBadges();
@@ -568,7 +572,11 @@ function activateView(viewId, { route = {}, historyMode = 'push', focusPanel = f
     window.history.replaceState(null, '', targetHash);
   }
   const shouldLoad = viewId === 'actions' || state.dirtyViews.has(viewId) || Object.keys(route).length > 0;
-  if (shouldLoad && !skipLoad) {
+  if (!skipLoad && viewId === 'brief' && route.tab === 'joint' && !state.dirtyViews.has(viewId)
+      && views.brief.hasCurrentData()) {
+    // Do not let a late Today reload replace a more recent Morning Review action.
+    views.brief.focusRoute(route);
+  } else if (shouldLoad && !skipLoad) {
     loadView(viewId, route);
   } else if (viewId === 'brief') {
     views.brief.mount();
@@ -601,6 +609,7 @@ async function loadPartnerSummary() {
 function setPickDay(nextDay) {
   if (!nextDay || nextDay === state.pickDay) return;
   state.pickDay = nextDay;
+  if (state.activeView !== 'brief') views.brief.invalidateJoint();
   dom.pickDaySelect.value = nextDay;
   state.dirtyViews.add('brief');
   state.dirtyViews.add('dispatch');
@@ -627,6 +636,7 @@ function setWeatherMode(nextMode, { fromView = false } = {}) {
     return;
   }
   state.weatherMode = nextMode;
+  if (state.activeView !== 'brief') views.brief.invalidateJoint();
   dom.weatherModeSelect.value = nextMode;
   state.dirtyViews.add('brief');
   state.dirtyViews.add('humidity');

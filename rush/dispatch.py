@@ -152,7 +152,8 @@ class Dispatch:
             if order == key
         ]
 
-    def assigned_lots(self, ready, receipt=None, extra=0, *, through_rank=None, excluded_lot=None):
+    def assigned_lots(self, ready, receipt=None, extra=0, *, through_rank=None, excluded_lot=None,
+                      receipts=()):
         batches = defaultdict(list)
         for item, lots in self.lots.items():
             batches[item] = [
@@ -160,10 +161,11 @@ class Dispatch:
                 for lot in lots
                 if lot["id"] != excluded_lot and self.lot_status(lot) == "ELIGIBLE_BACKUP"
             ]
-        if receipt and extra and receipt.available <= self.pick_day and receipt.expiry > self.cutoff:
-            assumed = (receipt.expiry.isoformat(), f"assumed:{receipt.line_id}", extra, True)
-            batches[receipt.item_id].append(assumed)
-            batches[receipt.item_id].sort(key=lambda lot: lot[:2])
+        for inbound, amount in ((receipt, extra), *receipts):
+            if inbound and amount and inbound.available <= self.pick_day and inbound.expiry > self.cutoff:
+                assumed = (inbound.expiry.isoformat(), f"assumed:{inbound.line_id}", amount, True)
+                batches[inbound.item_id].append(assumed)
+                batches[inbound.item_id].sort(key=lambda lot: lot[:2])
         queues = {item: deque(lots) for item, lots in batches.items()}
         for order in self.ids[:through_rank]:
             if order not in ready:
@@ -294,6 +296,9 @@ class Dispatch:
 
     def matching_inbound(self, key, item=None):
         parts = {item} if item else set(self.baseline_shortages.get(key, {}))
+        return self.inbound_for(parts)
+
+    def inbound_for(self, parts):
         candidates = []
         for line in self.inbound.values():
             if line["ProductId"] not in parts:

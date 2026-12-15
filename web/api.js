@@ -294,6 +294,14 @@ export function fetchPartnerToday({ pickDay, weatherMode } = {}, channel = 'part
   return requestJson('/partner/today', { pickDay, weatherMode }, channel);
 }
 
+export function fetchJointChoices(context) {
+  return requestJson('/dispatch/joint', context, 'joint-choices');
+}
+
+export function calculateJoint(scenario) {
+  return postJson('/dispatch/joint', scenario, 'joint-plan');
+}
+
 export function fetchPartnerArtifact({ kind, params, pickDay, weatherMode } = {}, channel = 'partner-artifact') {
   return postJson('/partner/artifact', { kind, params, pickDay, weatherMode }, channel, { timeoutMs: 30000 });
 }

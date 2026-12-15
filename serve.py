@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -9,12 +10,14 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from rush.api import PREFIX, csv_api
+from scripts.local_bridge import PATH as REHEARSAL_PATH, local_bridge
 
 
 ROOT = Path(__file__).resolve().parent
+API_PATH = re.compile(re.escape(PREFIX) + r"(?:/[a-zA-Z0-9-]+)+")
 
 
-def handler_for(api, upstream):
+def handler_for(api, upstream, rehearsal=None):
     class Handler(SimpleHTTPRequestHandler):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, directory=ROOT / "web", **kwargs)
@@ -23,10 +26,14 @@ def handler_for(api, upstream):
             self.send_header("X-Robots-Tag", "noindex, nofollow")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
+            if rehearsal:
+                self.send_header("Content-Security-Policy", "frame-ancestors 'none'; form-action 'self'; base-uri 'self'")
             super().end_headers()
 
         def do_GET(self):
             selected = urlsplit(self.path)
+            if selected.path == REHEARSAL_PATH:
+                return self.send_json(200, json.dumps({"enabled": rehearsal is not None}).encode())
             if selected.path == "/partner" or selected.path.startswith("/partner/"):
                 self.send_response(302)
                 self.send_header("Location", "/")
@@ -35,6 +42,8 @@ def handler_for(api, upstream):
                 return
             if not selected.path.startswith(PREFIX + "/"):
                 return super().do_GET()
+            if not API_PATH.fullmatch(selected.path):
+                return self.send_error(404)
             if api is not None:
                 status, payload = api.response(selected.path, selected.query)
                 return self.send_json(status, json.dumps(payload).encode())
@@ -51,15 +60,26 @@ def handler_for(api, upstream):
 
         def do_POST(self):
             selected = urlsplit(self.path)
-            if not selected.path.startswith(PREFIX + "/"):
+            local = selected.path == REHEARSAL_PATH
+            if local:
+                host = f"127.0.0.1:{self.server.server_port}"
+                if (not rehearsal or self.path != REHEARSAL_PATH or self.client_address[0] != "127.0.0.1"
+                        or self.headers.get("Host") != host or self.headers.get("Origin") != "http://" + host
+                        or self.headers.get("X-HR-Rehearsal") != "local"
+                        or self.headers.get_content_type() != "application/json"):
+                    return self.send_json(403, b'{"error":{"code":"REHEARSAL_DISABLED","message":"Local operator required"}}')
+            elif not API_PATH.fullmatch(selected.path):
                 return self.send_error(404)
             try:
                 length = int(self.headers.get("Content-Length") or 0)
             except ValueError:
                 length = 0
-            if length > 20_000:
+            if length < 0 or length > 20_000:
                 return self.send_json(413, b'{"error":{"code":"BODY_TOO_LARGE","message":"Request body is too large"}}')
             raw = self.rfile.read(length) if length else b""
+            if local:
+                status, payload = rehearsal(raw)
+                return self.send_json(status, json.dumps(payload).encode())
             if api is not None:
                 status, payload = api.response_post(selected.path, raw, self.client_address[0])
                 return self.send_json(status, json.dumps(payload).encode())
@@ -96,6 +116,7 @@ if __name__ == "__main__":
     parser.add_argument("--port", default=58174, type=int)
     parser.add_argument("--bind", default="127.0.0.1", help="Bind address; use 0.0.0.0 for a public candidate preview")
     parser.add_argument("--weather-state", default=ROOT / ".local/weather.sqlite3", type=Path)
+    parser.add_argument("--rehearsal-project", help="Enable local-only handovers on an isolated hr06... instance")
     args = parser.parse_args()
     if args.bind not in {"127.0.0.1", "0.0.0.0"}:
         parser.error("--bind must be 127.0.0.1 or 0.0.0.0")
@@ -106,6 +127,7 @@ if __name__ == "__main__":
             parser.error("The SCO gateway must be a loopback HTTP origin without credentials")
     local_api = csv_api(args.dataset, args.weather_state) if args.dataset else None
     upstream = args.sco_url.rstrip("/") if args.sco_url else None
-    with ThreadingHTTPServer((args.bind, args.port), handler_for(local_api, upstream)) as server:
+    bridge = local_bridge(args.rehearsal_project, upstream, args.bind) if args.rehearsal_project else None
+    with ThreadingHTTPServer((args.bind, args.port), handler_for(local_api, upstream, bridge)) as server:
         print(f"Holiday Rush at http://{args.bind}:{args.port}", flush=True)
         server.serve_forever()

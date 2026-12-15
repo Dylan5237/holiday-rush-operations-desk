@@ -11,14 +11,10 @@ import {
   isAbortError,
 } from './api.js';
 import { evidenceChip, renderAnswerCard } from './answer.js';
-import { escapeHtml, formatInt, formatNumber } from './format.js';
+import { tr } from './views/joint.js';
+import { escapeHtml, formatInt, formatNumber, formatPct } from './format.js';
 
 const MAX_QUESTION = 500;
-
-function formatRateValue(value) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number.toFixed(1) : '—';
-}
 
 function listRows(rows) {
   return (rows || [])
@@ -154,20 +150,34 @@ export function createAskDrawer({
     return state.status?.mode === 'live';
   }
 
+  let generation = 0;
+
   function resetSession() {
+    generation++;
+    state.asking = state.querying = false;
+    state.focus = null;
     state.sessionId = '';
     state.thread = [];
+    els.input.value = '';
+    updateCounter();
+    renderContext();
+    renderQueries();
     renderThread();
   }
 
   function focusPayload() {
     if (!state.focus) return null;
+    if (state.focus.type === 'joint') {
+      const { type, id, decisionId, scenario } = state.focus;
+      return { type, id, decisionId, scenario, language: document.documentElement.lang };
+    }
     const payload = { type: state.focus.type, id: state.focus.id };
     if (state.focus.scenario) payload.scenario = state.focus.scenario;
     return payload;
   }
 
   function suggestions() {
+    if (state.focus?.type === 'joint') return queryDefinitions().map(q => q.label);
     const own = state.focus?.suggestions || [];
     const fallback = getPartner?.()?.partner?.suggestions || [];
     return [...new Set([...own, ...fallback])].slice(0, 4);
@@ -202,6 +212,13 @@ export function createAskDrawer({
         ? 'Checking model availability…'
         : 'Free-form AI is unavailable without a server-side model key';
     els.send.disabled = checking || !liveMode || state.asking;
+    if (state.focus?.type === 'joint' && !checking) {
+      els.note.textContent = liveMode
+        ? tr('The model selects a read-only question. The engine verifies the plan and every order.',
+          '模型仅选择只读查询，由引擎复算方案和订单。')
+        : tr('Use the checks below. No model call is made.', '使用下方查询直接核算，不调用模型。');
+      if (!liveMode) els.input.placeholder = tr('Free-form AI unavailable', '当前未启用自由问答');
+    }
     els.send.hidden = checking || !liveMode;
     els.queries.hidden = false;
   }
@@ -215,7 +232,7 @@ export function createAskDrawer({
     els.context.innerHTML = `
       <span class="today-ask-context-label">Context</span>
       <span>${escapeHtml(state.focus.label)}</span>
-      ${state.focus.scenario ? `<span class="ask-context-scenario">${escapeHtml(state.focus.scenario)}</span>` : ''}
+      ${state.focus.scenario ? `<span class="ask-context-scenario">${escapeHtml(state.focus.description || state.focus.scenario)}</span>` : ''}
     `;
   }
 
@@ -225,7 +242,10 @@ export function createAskDrawer({
       els.thread.innerHTML = `
         <div class="today-ask-empty">
           <h3>${liveMode ? 'Ask about the selected decision' : 'Deterministic queries available'}</h3>
-          <p>${liveMode
+          <p>${state.focus?.type === 'joint' ? tr(
+            'Check the receipt, hold and customer commitments as one plan. Change assumptions in Today to explore a new plan.',
+            '用同一组假设核对到货、暂扣和客户承诺。可在今日工作台调整条件并重算。'
+          ) : liveMode
             ? 'The partner plans with read-only tools and shows the records behind the answer. The current business object and simulation assumptions are attached.'
             : 'This candidate runs without a live model key. Use the deterministic queries below to inspect the same orders, shipments, lots and policies with the Holiday Rush engine. No keyword answers or recorded AI responses are substituted.'}</p>
           ${liveMode ? `<div class="ask-suggestions" role="group" aria-label="Suggested questions">
@@ -246,11 +266,26 @@ export function createAskDrawer({
         return `<div class="ask-turn is-assistant">${renderAnswerCard(turn.answer)}</div>`;
       })
       .join('');
-    els.thread.scrollTop = els.thread.scrollHeight;
+    const last = els.thread.lastElementChild;
+    if (state.focus?.type === 'joint' && last?.querySelector('.ask-answer')) {
+      els.thread.scrollTop += last.getBoundingClientRect().top - els.thread.getBoundingClientRect().top - 6;
+    } else els.thread.scrollTop = els.thread.scrollHeight;
   }
 
   function queryDefinitions() {
     const focus = state.focus || {};
+    if (focus.type === 'joint') {
+      return [
+        ['flow', tr('What changed when the two events coincided?', '两件事一起发生时，覆盖名单怎样变化？')],
+        ['risk', tr('Which customers lose coverage after the hold?', '暂扣后哪些客户再次失去覆盖？')],
+        ['tradeoffs', tr('Whose overdue promise does maximum volume break?', '只追求数量会牺牲哪笔逾期承诺？')],
+        ['minimum', tr('Why is this the minimum extra supply?', '为什么这是最低补货量？')],
+      ].map(([topic, label]) => ({
+        id: 'joint-' + topic, label, joint: true,
+        run: () => askPartner({ question: label, pickDay: getPickDay(), weatherMode: getWeatherMode(),
+          focus: { ...focusPayload(), topic } }, 'joint-query'),
+      }));
+    }
     const list = [];
     if (focus.type === 'shipment' && focus.orderId) {
       list.push({
@@ -390,19 +425,24 @@ export function createAskDrawer({
         id: 'supplier-otd',
         label: 'Show supplier OTD and delivered shipments',
         run: async () => {
-          const report = await fetchSuppliersOtd({ basis: 'committed', supplierId: focus.id });
-          const overall = report.overall || {};
-          const supplier = (report.suppliers || [])[0] || {};
+          const basis = focus.basis === 'requested' ? 'requested' : 'committed';
+          const report = await fetchSuppliersOtd({ basis, supplierId: focus.id }, 'ask-supplier-otd');
+          const supplier = report.suppliers?.find(row => row.supplierId === focus.id);
+          if (!supplier || report.basis !== basis) {
+            throw new Error(tr('Check the selected supplier and date basis.', '请重新核对供应商和日期口径。'));
+          }
           return deterministicCard({
-            title: supplier.name || 'Supplier on-time delivery',
-            subtitle: 'Deduplicated delivered shipments, committed-date basis',
+            title: supplier.supplierName || focus.id,
+            subtitle: basis === 'requested'
+              ? tr('Delivered shipments · PO requested date', '已交付货运 · 采购单要求日')
+              : tr('Delivered shipments · supplier committed date', '已交付货运 · 供应商承诺日'),
             metrics: [
-              { label: 'OTD', value: `${formatRateValue(supplier.rate ?? supplier.commitRate)}%` },
-              { label: 'On time', value: formatInt(supplier.onTime ?? 0), detail: `of ${formatInt((supplier.onTime || 0) + (supplier.late || 0))}` },
+              { label: 'OTD', value: formatPct(supplier.onTime, supplier.delivered) },
+              { label: 'On time', value: formatInt(supplier.onTime), detail: `of ${formatInt(supplier.delivered)}` },
               { label: 'Late', value: formatInt(supplier.late ?? 0) },
               { label: 'In transit', value: formatInt(supplier.inTransit ?? 0) },
             ],
-            evidence: [{ type: 'supplier', id: focus.id, label: supplier.name || 'Supplier' }],
+            evidence: [{ type: 'supplier', id: focus.id, label: supplier.supplierName || focus.id }],
             source: 'GET /suppliers/otd',
           });
         },
@@ -455,14 +495,20 @@ export function createAskDrawer({
     const definition = queryDefinitions().find((query) => query.id === id);
     if (!definition) return;
     state.querying = true;
+    const token = generation;
     state.thread.push({ role: 'query', text: definition.label });
     state.thread.push({ role: 'assistant', pending: true });
     renderThread();
     renderQueries();
     try {
       const card = await definition.run();
-      state.thread[state.thread.length - 1] = { role: 'assistant', deterministic: card };
+      if (token !== generation) return;
+      if (definition.joint && card.decisionId !== state.focus?.decisionId) throw new Error('This plan changed.');
+      state.thread[state.thread.length - 1] = definition.joint
+        ? { role: 'assistant', answer: card }
+        : { role: 'assistant', deterministic: card };
     } catch (error) {
+      if (token !== generation) return;
       if (isAbortError(error)) {
         state.thread.pop();
       } else {
@@ -492,6 +538,9 @@ export function createAskDrawer({
   }
 
   function open({ focus = null, trigger = null } = {}) {
+    if ((focus?.type === 'joint' || state.focus?.type === 'joint') && focus?.decisionId !== state.focus?.decisionId) resetSession();
+    if (state.focus?.type === 'supplier' && focus?.type === 'supplier'
+        && (focus.id !== state.focus.id || focus.basis !== state.focus.basis)) resetSession();
     state.focus = focus;
     state.trigger = trigger || document.activeElement;
     state.open = true;
@@ -529,7 +578,8 @@ export function createAskDrawer({
 
   async function submitAsk(questionText) {
     const question = String(questionText ?? els.input.value ?? '').trim();
-    if (!live() || !question || state.asking || question.length > MAX_QUESTION) return;
+    if (!live() || !question || state.asking || state.querying || question.length > MAX_QUESTION) return;
+    const token = generation;
     state.asking = true;
     state.thread.push({ role: 'user', text: question });
     state.thread.push({ role: 'assistant', pending: true });
@@ -546,10 +596,13 @@ export function createAskDrawer({
         sessionId: state.sessionId,
         focus: focusPayload(),
       });
+      if (token !== generation) return;
+      if (state.focus?.type === 'joint' && answer.decisionId !== state.focus.decisionId) throw new Error('This plan changed.');
       if (answer.sessionId) state.sessionId = answer.sessionId;
       state.thread[state.thread.length - 1] = { role: 'assistant', answer };
       announcePolite?.('The partner answered with grounded evidence.');
     } catch (error) {
+      if (token !== generation) return;
       if (isAbortError(error)) state.thread.pop();
       else state.thread[state.thread.length - 1] = { role: 'assistant', error: { code: error?.code, message: error?.message } };
     }
@@ -597,6 +650,12 @@ export function createAskDrawer({
     open,
     close,
     resetSession,
+    invalidateDecision(id) {
+      if (state.focus?.decisionId === id) {
+        close();
+        resetSession();
+      }
+    },
     isOpen: () => state.open,
   };
 }

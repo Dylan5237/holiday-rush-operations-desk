@@ -1,0 +1,7 @@
+# Compose v2.24.4+. Use with compose.yaml when verifying a packaged backend.
+# The gateway and dataset still belong to the isolated project. No application source mount.
+services:
+  sco:
+    volumes: !override
+      - sco-data:/external
+      - ${SCO_DATASET_DIR}:/opt/crunchco-dataset:ro

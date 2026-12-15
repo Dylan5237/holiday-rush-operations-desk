@@ -11,6 +11,8 @@ XData UrlMap
 <Routes>
   <Route Url="/health" Method="GET" Call="Health"/>
   <Route Url="/dispatch/overview" Method="GET" Call="DispatchOverview"/>
+  <Route Url="/dispatch/joint" Method="GET" Call="JointOptions"/>
+  <Route Url="/dispatch/joint" Method="POST" Call="JointDecision"/>
   <Route Url="/dispatch/orders/:orderId/unlock-preview" Method="GET" Call="UnlockPreview"/>
   <Route Url="/dispatch/orders/:orderId" Method="GET" Call="Order"/>
   <Route Url="/dispatch/simulate" Method="GET" Call="Simulate"/>
@@ -38,6 +40,16 @@ ClassMethod Health() As %Status
 ClassMethod DispatchOverview() As %Status
 {
     Return ..Render("/dispatch/overview")
+}
+
+ClassMethod JointOptions() As %Status
+{
+    Return ..Render("/dispatch/joint")
+}
+
+ClassMethod JointDecision() As %Status
+{
+    Return ..RenderAgent("/dispatch/joint")
 }
 
 ClassMethod UnlockPreview(orderId As %String) As %Status

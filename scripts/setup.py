@@ -11,6 +11,11 @@ import time
 from urllib.error import URLError
 from urllib.request import urlopen
 
+if __package__:
+    from .local_bridge import check_project
+else:
+    from local_bridge import check_project
+
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / ".local"
@@ -48,7 +53,7 @@ def compose(*args, env, payload=None, capture=False):
     ).stdout
 
 
-def prepare_assets(dataset_override=None):
+def prepare_assets(dataset_override=None, gateway_folder=None):
     LOCAL.mkdir(exist_ok=True)
     if dataset_override:
         dataset = dataset_override.resolve()
@@ -56,10 +61,10 @@ def prepare_assets(dataset_override=None):
         dataset = checkout(LOCAL / "official-template", TEMPLATE, TEMPLATE_REV) / "dataset"
     if not (dataset / "BOM.csv").is_file():
         raise ValueError(f"Missing pinned CrunchCo dataset in {dataset}")
-    gateway = LOCAL / "webgateway"
+    gateway = gateway_folder or LOCAL / "webgateway"
     if not all((gateway / name).is_file() for name in ("CSP.conf", "CSP.ini")):
         source = checkout(LOCAL / "official-gateway", GATEWAY, GATEWAY_REV) / "webgateway"
-        gateway.mkdir(exist_ok=True)
+        gateway.mkdir(parents=True, exist_ok=True)
         for name in ("CSP.conf", "CSP.ini"):
             if not (gateway / name).exists():
                 shutil.copyfile(source / name, gateway / name)
@@ -79,8 +84,13 @@ def health(origin, seconds=30):
     raise RuntimeError("IRIS REST did not confirm the imported SCO dataset")
 
 
-def install(dataset, port):
+def install(dataset, port, project=None, *, rehearsal=False):
     env = {**os.environ, "SCO_DATASET_DIR": str(dataset), "SCO_GATEWAY_PORT": str(port)}
+    if rehearsal and not project:
+        raise ValueError("Use a dedicated project for rehearsal.")
+    if project:
+        env["COMPOSE_PROJECT_NAME"] = check_project(project)
+        env["SCO_GATEWAY_CONFIG_DIR"] = str(LOCAL / project / "webgateway")
     compose("up", "-d", "--wait", "--wait-timeout", "120", env=env)
     commands = [
         'zn "SC"',
@@ -93,6 +103,11 @@ def install(dataset, port):
         'write "HOLIDAY_RUSH_INSTALL_OK",!',
         'halt',
     ]
+    if rehearsal:
+        commands[-2:-2] = [
+            'try { set s=$SYSTEM.OBJ.LoadDir("/opt/holiday-rush/rehearsal/iris","ck") if $SYSTEM.Status.IsError(s) { do $SYSTEM.Status.DisplayError(s) halt } } catch ex { write ex.DisplayString(),! halt }',
+            'try { set s=##class(HolidayRushRehearsal.PromiseScenario).Install() if $SYSTEM.Status.IsError(s) { do $SYSTEM.Status.DisplayError(s) halt } } catch ex { write ex.DisplayString(),! halt }',
+        ]
     output = compose(
         "exec", "-T", "sco", "iris", "session", "IRIS", env=env, payload="\n".join(commands) + "\n", capture=True,
     )
@@ -110,19 +125,34 @@ def main():
     parser.add_argument("--port", type=int, default=58173)
     parser.add_argument("--serve", action="store_true", help="start the review workbench after installation")
     parser.add_argument("--workbench-port", type=int, default=58174)
+    isolated = parser.add_mutually_exclusive_group()
+    isolated.add_argument("--read-only-project", help="Use a separate hr06... project with the standard read-only app")
+    isolated.add_argument("--rehearsal-project", help="Opt into a new local-only hr06... Compose project and native SAM")
     args = parser.parse_args()
-    url = install(prepare_assets(args.dataset), args.port)
+    extra = []
+    folder = None
+    project = args.rehearsal_project or args.read_only_project
+    if project:
+        check_project(project)
+        if (len({args.port, args.workbench_port, 58173, 58174}) != 4
+                or not all(1024 <= p <= 65535 for p in (args.port, args.workbench_port))):
+            parser.error("Choose two distinct non-default ports for the isolated project.")
+        folder = LOCAL / project / "webgateway"
+        if args.rehearsal_project:
+            extra = ["--rehearsal-project", project]
+    url = install(prepare_assets(args.dataset, folder), args.port, project, rehearsal=bool(args.rehearsal_project))
     print(f"SCO data API ready: {url}")
     if args.serve:
         try:
             subprocess.run(
-                [sys.executable, "-B", "serve.py", "--sco-url", url, "--port", str(args.workbench_port)],
+                [sys.executable, "-B", "serve.py", "--sco-url", url, "--port", str(args.workbench_port), *extra],
                 cwd=ROOT, check=True,
             )
         except KeyboardInterrupt:
             pass
     else:
-        print(f"Run the workbench: {Path(sys.executable).name} serve.py --sco-url {url}")
+        print(f"Run the workbench: {Path(sys.executable).name} serve.py --sco-url {url} "
+              f"--port {args.workbench_port} {' '.join(extra)}")
 
 
 if __name__ == "__main__":

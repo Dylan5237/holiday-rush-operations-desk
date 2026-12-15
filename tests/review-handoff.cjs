@@ -3,7 +3,9 @@ const { chromium } = require('playwright-core');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const base = process.env.HR_URL || 'http://127.0.0.1:58174';
+const tls = process.env.HR_TEST_CERT && process.env.HR_URL?.startsWith('https://localhost:') ?
+  require('./joint-plan.cjs') : null;
+const base = tls ? tls.root.slice(0,-1) : process.env.HR_URL || 'http://127.0.0.1:58174';
 if (!['127.0.0.1', 'localhost'].includes(new URL(base).hostname)) throw new Error('Use an isolated local workbench');
 const out = process.env.HR_OUTPUT;
 const save = (name, data) => { if (out) fs.writeFileSync(path.join(out, name), data); };
@@ -214,6 +216,6 @@ async function run(browser) {
   }
 }
 (async () => {
-  const browser = await chromium.launch({ channel:'msedge', headless:true });
+  const browser = tls ? await tls.launch() : await chromium.launch({ channel:'msedge', headless:true });
   try {await run(browser);} finally {await browser.close();}
 })().catch(e => {console.error(e);process.exitCode=1});

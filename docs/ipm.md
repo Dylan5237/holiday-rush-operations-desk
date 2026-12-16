@@ -2,15 +2,11 @@
 
 The `holiday-rush-sco` package contains the IRIS REST application classes, Embedded Python rules, supplier and humidity analytics, weather Production service, and synthetic humidity replay. Use the pinned SCO Community Edition `2026.1-1.7.3` and its `SC` namespace. The official CrunchCo CSVs are provided separately by the pinned contest setup repository. The browser workbench is served from the source repository.
 
-## 0.6.0 candidate
+## Choose one 0.6.0 installation
 
-Use the matching 0.6.0 archive in a fresh isolated instance. The archive carries the joint engine and optional exercise files. IPM loads only the standard `HolidayRush` package. It leaves the handover classes, template, service account and application unregistered. Initialize the ordinary API first. The [isolated handover guide](handover.md#archive-only-backend) covers activation and verification without a source mount. The registry and public release links below describe the previous version.
+The [source quick start](../README.md#run-locally-with-sco) needs no IPM. For an exact IPM install, use the [0.6.0 archive](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/download/v0.6.0/holiday-rush-sco-0.6.0.tgz) in a fresh SCO instance. You can also load the source or use the [community registry](https://pm.community.intersystems.com/packages/holiday-rush-sco) once it serves the matching release. Use only one method per instance.
 
-## Choose a 0.5.0 installation
-
-The public demo includes the [delayed-receipt fix](final-validation.md#public-deployment-check) added after the v0.5.0 packages were built. To reproduce that behavior, use the [SCO source setup](../README.md#run-locally-with-sco). The steps below reproduce the original packaged backend.
-
-Both the [published community package](https://pm.community.intersystems.com/packages/holiday-rush-sco) and the [0.5.0 archive](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/download/v0.5.0/holiday-rush-sco-0.5.0.tgz) were installed on separate fresh SCO instances. Each import read back 30,938 rows. Choose one installation path per instance. If you need an exact version after the registry moves on, use the archive.
+IPM installs the joint engine and standard `HolidayRush` package. The optional exercise files are included but the handover classes, template, service account and application stay unregistered. Initialize the ordinary API first. The [isolated handover guide](handover.md#archive-only-backend) covers activation and verification without a source mount.
 
 ### Enable IPM in the SC namespace
 
@@ -46,7 +42,7 @@ zpm "install holiday-rush-sco"
 zpm "list holiday-rush-sco"
 ```
 
-The December 12, 2026 check returned `holiday-rush-sco 0.5.0`. IPM installs the server components. The dataset and browser UI are separate.
+If the result differs from `holiday-rush-sco 0.6.0`, stop and use the release archive on a fresh instance. Registry approval and GitHub release dates can differ.
 
 ### Load the source or archive locally
 
@@ -58,11 +54,11 @@ zpm "list holiday-rush-sco"
 ```
 
 ```objectscript
-zpm "load /path/to/holiday-rush-sco-0.5.0.tgz"
+zpm "load /path/to/holiday-rush-sco-0.6.0.tgz"
 zpm "list holiday-rush-sco"
 ```
 
-For either local 0.5.0 input, confirm that the list command reports `holiday-rush-sco 0.5.0`.
+For either local input, confirm that the list command reports `holiday-rush-sco 0.6.0`.
 
 ## Initialize the instance
 
@@ -76,7 +72,7 @@ do $system.Status.DisplayError(##class(HolidayRush.WeatherService).Configure())
 do $system.Status.DisplayError(##class(HolidayRush.WeatherService).SeedReplay())
 ```
 
-The import reports 30,938 rows with no mismatches. Use [the current verification script](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/scripts/verify.py) when checking 0.5.0. The script in the original source snapshot lacks the new zero-unallocated-stock assertion. With the local SCO web gateway exposed on port `58173`, verify the REST application, demo issue, and Production error totals:
+The import reports 30,938 rows with no mismatches. Use the matching release verifier. With the local SCO web gateway exposed on port `58173`, verify the REST application, demo issue, and Production error totals:
 
 ```shell
 python -m scripts.verify http://127.0.0.1:58173 --source sco --require-issue
@@ -88,7 +84,7 @@ The verification should print PASS lines. Start the UI from the **matching sourc
 python serve.py --sco-url http://127.0.0.1:58173
 ```
 
-Open [the workbench](http://127.0.0.1:58174/). The 0.5.0 UI opens on Today. Choose Start Morning Review. The [validation report](final-validation.md) distinguishes the clean archive installation from the public service check.
+Open [the workbench](http://127.0.0.1:58174/). Start in Warehouse Overview, then choose **Open joint plan**. The [validation report](final-validation.md) lists checks for the source and archive paths.
 
 ## Build the archive
 
@@ -98,4 +94,4 @@ After loading the 0.6.0 source package, write the archive to a directory writabl
 zpm "package -p /writable/path/holiday-rush-sco-0.6.0/ holiday-rush-sco"
 ```
 
-The generated file is `/writable/path/holiday-rush-sco-0.6.0.tgz`. The [0.5.0 release](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/tag/v0.5.0) includes the previous archive and its SHA-256 checksums. Open Exchange publishes packages to the community IPM registry after release approval. See the [official IPM publishing guide](https://docs.openexchange.intersystems.com/apps/ipm/).
+The generated file is `/writable/path/holiday-rush-sco-0.6.0.tgz`. The [release](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/tag/v0.6.0) includes the archive and its SHA-256 checksum. Open Exchange publishes packages to the community IPM registry after release approval. See the [official IPM publishing guide](https://docs.openexchange.intersystems.com/apps/ipm/).

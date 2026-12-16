@@ -7,8 +7,8 @@ Sam has one more pack to work with. Can the warehouse cover 135 orders without l
 1. Open **Today → Plan together**. Use December 14, **Synthetic replay**, a goal of 135 and **Protect overdue promises**. Inspect the temporary hold, the two inbound lines and the extra unit. Look at #113 Main Street Market, which loses coverage under this policy.
 2. Choose **SCO review → Run in SCO**. This explicit action creates an isolated comparison. The native worker usually checks its queue every 30 seconds. On this CE configuration several concurrent submissions can take multiple cycles. The desk checks status up to eight times while the plan stays visible. Keep the tab open or move the exercise to another device. **Check status** also works manually.
 3. SCO should reject zero extra units because they cover at most 134. Compare +1 for 135, +4 for 135 keeping the current list, and +19 for all 140. Each alternative has its own snapshot. Change the goal, policy or individual locks in the planner to explore a different decision. A handover can confirm only the validated choice for its original inputs.
-4. Choose **Confirm for next shift**. The next shift still has to verify both arrivals and inspect the lot. **Copy read-only code** gives one recipient up to 15 minutes to redeem it. In a second profile, open **SCO review**, paste the code into the masked field and choose **Recover handover**. The client can open the retained, entering and displaced lists. If the conditions differ, select the matching day and weather source and choose **Load these assumptions** to recompute.
-5. On the owner tab, **Move to another device → Copy owner code** creates a separate, private one-use code. Keep it safe before closing the tab. Choose **Resume as owner** on the destination and redeem it within an hour. Taking over revokes the old owner, the existing reader and unused read invitations. Generate a fresh read-only invitation if needed.
+4. Choose **Confirm +1 for next shift**. The next shift still has to verify both arrivals and inspect the lot. **Copy read-only code** gives one recipient up to 15 minutes to redeem it. In a second profile, open **SCO review**, paste the code into the masked field and choose **Open read-only handover**. The client can open the retained, entering and displaced lists. If the conditions differ, select the matching day and weather source and choose **Restore saved inputs** to recompute.
+5. On the owner tab, **Move to another device → Copy owner code** creates a separate, private one-use code. Keep it safe before closing the tab. Choose **Resume as owner** on the destination and use **Take over** within an hour. Taking over revokes the old owner, the existing reader and unused read invitations. Generate a fresh read-only invitation if needed.
 6. **Withdraw handover → Confirm withdrawal** invalidates the review. The reader sees the withdrawal on the next status check. Changing inputs immediately removes the current handover instructions. Returning to the same inputs requires a new check. Unrefreshed approvals are hidden after one minute or when the page goes into the background. There is no push notification to disconnected clients.
 
 To compare a new set of assumptions while keeping an earlier handover active, open a **new tab** from the desk address and set up the new plan there. Keep the first tab or save its owner recovery code. Do not use the browser’s duplicate-tab feature, which can copy the original tab’s storage. Each independently opened tab has a separate exercise. Reloading the tab and selecting **Check status** restores it. Use distinct browser profiles for independent people. Anyone controlling the same browser profile or holding an unused transfer code could act as that person. No accounts or real names are collected. Access expires eight hours after opening the exercise, even after a transfer. Losing both the owner tab and the owner transfer code means losing access. The service cannot list or recover someone else's plans.
@@ -43,7 +43,7 @@ Do not start `serve.py` for the HTTPS site. Continue with the TLS setup below. T
 
 ### Archive-only backend
 
-Skip this section when using the source backend. Use Compose 2.24.4+ for the override and a fresh project. The example keeps the checkout on the operator machine for the UI and helper scripts. The database container has only the separate volume and the pinned dataset. Put the candidate `holiday-rush-sco-0.6.0.tgz` outside the repository and set `ARCHIVE` to its absolute path.
+Skip this section when using the source backend. Use Compose 2.24.4+ for the override and a fresh project. The example keeps the checkout on the operator machine for the UI and helper scripts. The database container has only the separate volume and the pinned dataset. Put the matching `holiday-rush-sco-0.6.0.tgz` outside the repository and set `ARCHIVE` to its absolute path.
 
 ```sh
 python -c "from scripts.setup import LOCAL, prepare_assets; prepare_assets(gateway_folder=LOCAL/'hr06site'/'webgateway')"
@@ -102,6 +102,7 @@ Use only an isolated local HTTPS site. These tests create native analyses and wi
 python -m scripts.verify_handover --port 58715 --certificate "$HR_TLS_DIR/desk.crt" --parallel
 export HR_URL=https://localhost:58715
 export HR_TEST_CERT="$HR_TLS_DIR/desk.crt"
+node tests/warehouse-overview.cjs
 node tests/joint-plan.cjs
 node tests/shift-site.cjs
 ```

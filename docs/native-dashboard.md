@@ -1,12 +1,21 @@
 # Native SCO analytics and dashboard evidence
 
-Date: 2026-12-08 · SCO Community Edition `2026.1-1.7.3`
+Start in **Warehouse Overview** and choose **Verify in SCO**. The workbench reads operational APIs. The separate native dashboard is verified by opening its definition and executing its data sources in SCO Community Edition `2026.1-1.7.3`. This image has no DeepSee Web Portal at `/csp/sys/bi`.
+
+## Data integration and issue management
+
+[HolidayRush.WeatherService](../iris/HolidayRush/WeatherService.cls) extends `Ens.BusinessService`. Setup registers and enables `HolidayRushWeatherPoll` in the running SCO default interoperability production (`SC.Core.BP.SCDefaultProduction`). Its pool size is zero. A caller invokes `CreateBusinessService` and `ProcessInput` explicitly. This integration uses a custom service registered in code.
+
+- On a clean local installation, setup seeds the [authored replay](../data/humidity-replay.csv). The last two readings are 86% and 88%. Replaying the same episode reuses its inspection issue.
+- Run `python scripts/poll_weather.py --once` to fetch external KCXY observations from the US National Weather Service through Embedded Python. Check `GET /api/holiday-rush/weather/production` for poll results and error counts. Live readings and the replay have separate histories. The default installer does not schedule live polling.
+- The [weather rules](../rush/weather.py) require two consecutive hourly readings at or above 85% with a fresh signal. [WeatherJob](../iris/HolidayRush/WeatherJob.cls) calls `SC.Core.API.Data.IssueApiImpl.CreateIssue` for a sustained signal. The [KPI](../iris/kpi/outdoor-humidity.json) exposes the data with `issueKpi` set to false. Its unfiltered value takes the maximum across the latest source readings. A live poll may change that value.
+- The next step is an indoor inspection. [Native Scenario Analysis](joint-planning.md#optional-local-sco-rehearsal) can compare a possible hold. A confirmed exercise records a decision while the inspection stays open.
 
 ## Native objects
 
 | Object | Class / name | Runtime evidence |
 | --- | --- | --- |
-| Supplier Analytics Cube | `HolidayRush.SupplierCube` (`HolidayRushSupplier`) | `%DeepSee.Utils.%BuildCube` returns OK; MDX outcome axis size `2` |
+| Supplier Analytics Cube | `HolidayRush.SupplierCube` (`HolidayRushSupplier`) | Successful cube build and MDX outcome axis size `2` |
 | Humidity Analytics Cube | `HolidayRush.HumidityCube` (`HolidayRushHumidity`) | MDX humidity measure axis size `1` |
 | Supplier OTD Business KPI | `HolidayRushSupplierOTD` | `KpiApiImpl.GetKpiValue` returns `rawValue=994`, `baseValue=1667` |
 | Outdoor Humidity Business KPI | `HolidayRushOutdoorHumidity` | registered and read by the native verifier |
@@ -38,18 +47,14 @@ Date: 2026-12-08 · SCO Community Edition `2026.1-1.7.3`
 
 ## Verification
 
-`python -m scripts.verify <origin> --source sco --native` reads the dashboard evidence, asserts the four widget names and both cube axis sizes, and also reads the native KPIs, persisted inspection issue, Production error counts and unchanged lot quantity.
+From the matching source checkout, run `python -m scripts.verify http://127.0.0.1:58174 --source sco --native` against a local exercise instance. This repeats the synthetic episode. It checks both KPI values, the four widget names, both MDX axis sizes, the persistent inspection issue, Production error counts and unchanged warehouse lot quantity.
 
-## Limitation
+In an IRIS terminal in namespace `SC`, read the definition and the KPI details directly.
 
-The SCO Community Edition image does not register the DeepSee web portal (`/csp/sys/bi` is absent), so the dashboard is verified through the native dashboard definition and MDX queries rather than a portal screenshot. The browser workbench remains the operator UI; the native cubes, KPIs and dashboard definition are part of the evidence chain, not a second data copy.
+```objectscript
+write ##class(HolidayRush.Install).DashboardEvidence(),!
+write ##class(SC.Core.API.KPI.KpiApiImpl).GetKpiValue("HolidayRushSupplierOTD").%ToJSON(),!
+write ##class(SC.Core.API.KPI.KpiApiImpl).GetKpiValue("HolidayRushOutdoorHumidity").%ToJSON(),!
+```
 
-
-## 2026-12-11 re-validation
-
-- `python -m scripts.verify http://127.0.0.1:58174 --source sco --native --agent` PASS：四项官方任务、原生 KPI、Dashboard 定义、两个 cube、持久化 inspection issue、Production replay 错误计数与库存未变均通过。
-- 原生 KPI：`HolidayRushSupplierOTD` rawValue 994 / baseValue 1667；`HolidayRushOutdoorHumidity` value 88。
-- 原生 Dashboard：`HolidayRushWarehouse.dashboard` 存在，4 个 widget，supplierAxisSize=2，humidityAxisSize=1。
-- 原生库存：lot `258f96f8-0007-4008-9ec4-00623a2778ea` quantity=50；demo issue count=1；WeatherJob replay errors=4。
-- `HolidayRush.Dispatch` 新增 `/partner/today`、`/partner/artifact`、`/partner/ask` 三条只读路由，使独立 SCO 环境可承载候选工作台与情境式 Ask；未改业务计算。
-- Portal 限制不变：CE 镜像没有 DeepSee Web Portal，因此没有 `/csp/sys/bi` 截图；证据为原生定义 + widget/dataSource + MDX 轴大小 + 原生 KPI 查询，不是自建 UI 冒充。
+The supplier commitment KPI counts 994 on-time and 673 late deliveries. It excludes 110 shipments still in transit. A whole-percent card can show 60% where Warehouse Overview shows 59.6%. The PO request date is a separate comparison. See [supplier ranking](chase-priorities.md) and the [REST contract](api.md).

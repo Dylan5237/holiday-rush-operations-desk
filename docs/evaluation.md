@@ -21,7 +21,7 @@ The exercise starts below threshold, produces an isolated spike, sustains two hi
 ```shell
 python -m scripts.evaluate_replay
 python -m scripts.evaluate_replay --origin http://127.0.0.1:58174
-python scripts/verify.py http://127.0.0.1:58174 --source sco --native
+python -m scripts.verify http://127.0.0.1:58174 --source sco --native
 ```
 
 The first command checks **12 prewritten expected decisions** and **13 persisted event lifecycle steps** across the complete shift and a second run with missing observations. The lifecycle check uses a counting writer to verify two create requests per run. A new episode after the gap must wait for a second high reading and receive its own issue ID. The second command confirms that the running SCO API exposes all five checkpoints and a linked native inspection. The third reads native KPIs and verifies that two replays still leave one persisted issue for the default fixture.

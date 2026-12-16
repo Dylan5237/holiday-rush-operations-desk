@@ -4,19 +4,19 @@ Same-origin JSON under `/api/holiday-rush`. Default warehouse `LOC-WARE-001`, sn
 
 `GET /health` returns `status`, `source` (`sco` or `official-csv`) and `datasetVersion`.
 
-## Joint planning in the 0.6.0 candidate
+## Joint planning in 0.6.0
 
 `GET /dispatch/joint?pickDay=2026-12-14` lists eligible warehouse lots, in-transit shipment lines and the current context. `POST /dispatch/joint` computes a read-only plan using one initial receipt, an optional single lot hold, a distinct additional line and an order protection rule. Both methods use the existing API prefix.
 
 The [joint planning guide](joint-planning.md#decision-contract) includes the complete request, counterfactuals, order-level evidence, bounds, error behavior and revision checks. The joint paths in `POST /partner/ask` and `POST /partner/artifact` require both the scenario and its decision ID. The optional [HTTPS handover](handover.md#exchange-contract) uses a separate, authenticated IRIS application on a dedicated exercise instance. Neither the agent nor the ordinary desk API has a route to start or confirm an exercise.
 
-## Today and Ask Partner in 0.5.0
+## Today and Ask Partner
 
 The Today workspace makes the following requests under the same API prefix.
 
 | Route | Inputs | Result |
 | --- | --- | --- |
-| `GET /partner/today` | Query parameters `pickDay=2026-12-14&weatherMode=demo` | Deterministic context, situation, ranked decision cards, evidence and available drafts. `situation.bottlenecks` lists every material gap. The chase card’s `receipt.recommendedQty` is a proposed amount, even when `minimumToClearAll` is null. `recommendedReady` counts complete orders at that amount. `fullReady` uses the entire line. `receipt.withHold` compares that eligible arrival with and without the specified lot, including the IDs losing and gaining coverage in promise order. It excludes policy optimization and any extra supply. |
+| `GET /partner/today` | Query parameters `pickDay=2026-12-14&weatherMode=demo` | Deterministic context, situation, ranked decision cards, evidence and available drafts. `situation.bottlenecks` lists every material gap. The chase card’s `receipt.recommendedQty` is a proposed amount, even when `minimumToClearAll` is null. `recommendedReady` counts complete orders at that amount. `fullReady` uses the entire line. `receipt.withHold` compares the recommended eligible arrival with and without the specified lot, including the IDs losing and gaining coverage in promise order. It excludes policy optimization and any extra supply. |
 | `POST /partner/artifact` | JSON with `kind`, `params`, `pickDay`, `weatherMode` | A generated draft with source links. Valid kinds are `standup-brief`, `chase-message`, `hold-notice`, `customer-impact` and `policy-memo`. |
 | `POST /partner/ask` | JSON with `question`, `pickDay`, `weatherMode`, optional `sessionId` and `focus` | A context-aware live answer when configured. Without a live model the partner returns `mode: disabled`. The UI offers deterministic tool queries separately. |
 

@@ -126,7 +126,7 @@ Purchase Order	采购单
 Supplier	供应商
 Carrier	承运商
 SKU	SKU
-Candy Canes (12 ct)	糖杖糖（12 支装）
+Candy Canes (12 ct)	拐杖糖（12 支装）
 Shipped	已发运
 Delivered	已交付
 In Transit	在途
@@ -1190,6 +1190,22 @@ The selected shipment line changed.	已选供应线已变化。
 The draft assumptions differ from the current inputs.	草稿假设与当前输入不同。
 Regenerating replaces the current text.	重新生成会替换当前文本。
 Regenerating replaces the current text and your manual edits.	重新生成会替换当前文本及手工修改。
+Dispatch, stock and quality checks	履约、库存与质量巡检
+SCO connected	SCO 已连接
+Delivered on time against committed dates	按承诺交付日期计算的已交付准时率
+Material gap	物料缺口
+Materials short	短缺物料
+Candy Canes only	仅计拐杖糖
+Candy Canes	拐杖糖
+Gingerbread Cookies (10 ct)	姜饼（10 块装）
+{0} orders blocked across {1} shortages	{1} 种物料短缺，{0} 单受阻
+{0} newly covered, {1} displaced. {2} still blocked.	新增覆盖 {0} 单，{1} 单失去覆盖，仍有 {2} 单受阻。
+{0} units short	缺 {0} 件
+if the full line lands	若整条供应线到货
+Native warehouse dashboard · 4 widget definitions	原生仓库仪表盘 · 4 个组件定义
+Warehouse Overview is the web view. The separate native definition can be checked in IRIS without a DeepSee portal.	仓库总览是网页视图。可在 IRIS 中独立核验原生仪表盘定义，无需 DeepSee 门户。
+Business KPIs ·	业务 KPI ·
+Analytics cubes ·	分析立方体 ·
 `;
 
 export const chineseMessages = rows.trim().split('\n').filter(Boolean).map((row) => row.split('\t'));

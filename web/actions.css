@@ -195,6 +195,7 @@
   cursor: pointer;
 }
 .actions-sources .actions-meta-line { margin-block: 10px; font-size: 12px; }
+.actions-sources .kv-value { margin: 0; }
 .actions-footer {
   display: flex;
   align-items: center;

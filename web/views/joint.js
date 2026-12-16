@@ -453,8 +453,10 @@ export function createJointDesk({ host, getSeed, getData, onChange, onBack, onAs
     const { policy, protectOrderIds } = r.scenario;
     const pins = protectOrderIds.length;
     const overdue = r.basis.overdue.length;
+    const snapshot = new Date(r.scenario.context.snapshotDate + 'T00:00:00Z').toLocaleDateString(
+      tr('en-US', 'zh-CN'), { month: 'short', day: 'numeric', timeZone: 'UTC' });
     const label = policy === 'overdue' && overdue && !pins
-      ? tr(`Keep ${overdue} overdue promises`, `保住 ${overdue} 笔逾期承诺`)
+      ? tr(`Keep ${overdue} overdue promises (due before ${snapshot})`, `保住 ${overdue} 笔逾期承诺（早于 ${snapshot} 到期）`)
       : pins ? tr(`Protect ${r.locked.length} orders`, `保护 ${r.locked.length} 单`) : nameOf(policy);
     return tr(`Cover ${count} orders · ${label}`, `覆盖 ${count} 单 · ${label}`);
   }
@@ -597,6 +599,7 @@ export function createJointDesk({ host, getSeed, getData, onChange, onBack, onAs
 
   return { open, leave, reset, entry, render, summary, material, focus, click, input, change,
     isOpen: () => visible, isLinked: () => !!linked,
+    getScenario: () => dayValid() ? scenario : null,
     line: id => live() ? [result.receipt, result.relief].find(row => row.lineId === id) : null,
     unlink() { linked = null; },
     seedChanged() { if (seedKey && seedKey !== JSON.stringify(getSeed())) reset(); },

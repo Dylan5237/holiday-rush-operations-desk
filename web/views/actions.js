@@ -1,7 +1,7 @@
 import { fetchPartnerArtifact, fetchPartnerToday, isAbortError } from '../api.js';
 import { evidenceChip } from '../answer.js';
 import { tr } from './joint.js';
-import { copyText, escapeHtml, formatInt, formatTimestamp, renderErrorBanner } from '../format.js';
+import { copyText, draftText, escapeHtml, formatInt, formatTimestamp, parseChaseArtifact, renderErrorBanner } from '../format.js';
 
 const CATEGORY = {
   'standup-brief': 'Daily standup',
@@ -238,6 +238,7 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
       return;
     }
     const artifact = cache.artifact;
+    const lineFacts = artifact.sections?.find(section => section.heading === 'Line facts')?.blocks[0]?.rows;
     const stale = staleReason(item.kind, cache);
     els.editor.innerHTML = `
       <div class="actions-editor-head">
@@ -274,6 +275,8 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
           <span>Source <strong>${escapeHtml(artifact.scenario?.humidityLabel || getWeatherMode())}</strong></span>
           <span>Pick Day <strong class="mono">${escapeHtml(artifact.scenario?.pickDay || currentContext().pickDay || getPickDay())}</strong></span>
         </div>
+        ${lineFacts ? `<dl class="kv-grid">${lineFacts.map(([key, value]) =>
+          `<div class="kv-item"><dt class="kv-label">${escapeHtml(key)}</dt><dd class="kv-value">${escapeHtml(value)}</dd></div>`).join('')}</dl>` : ''}
         <div class="brief-evidence">${(artifact.sources || []).map((source) => evidenceChip(source)).join('') || '<span class="cell-secondary">No record links for this material.</span>'}</div>
       </details>
       <div class="actions-footer">
@@ -298,9 +301,11 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
       return;
     }
     state.confirmRegenerate = false;
-    if (state.artifactLoading) return;
+    // The shared channel cancels the previous request when Sam switches materials.
+    // Only the newest choice may clear the loading state or display an error.
+    const pending = Symbol(kind);
     state.selectedKind = kind;
-    state.artifactLoading = true;
+    state.artifactLoading = pending;
     state.artifactError = null;
     render();
     try {
@@ -319,9 +324,12 @@ export function createActionsView({ panel, getPickDay, getWeatherMode, getPartne
         pickDay: getPickDay(),
         weatherMode: getWeatherMode(),
       }, 'actions-artifact');
-      state.cache[kind] = { artifact, body: artifact.body, edited: false };
+      if (state.artifactLoading !== pending) return;
+      const body = kind === 'chase-message' ? draftText({ kind, ...parseChaseArtifact(artifact) }) : artifact.body;
+      state.cache[kind] = { artifact, body, edited: false };
       state.artifactLoading = false;
     } catch (error) {
+      if (state.artifactLoading !== pending) return;
       state.artifactLoading = false;
       state.artifactError = error;
     }

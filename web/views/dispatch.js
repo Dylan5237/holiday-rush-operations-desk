@@ -641,8 +641,13 @@ export function createDispatchView({
     }
   }
 
-  async function load(pickDay = state.pickDay) {
+  async function load(pickDay = state.pickDay, { filter, order } = {}) {
     mount();
+    if (order || filter === 'blocked' || filter === 'all') {
+      state.filter = order ? 'all' : filter;
+      state.searchQuery = order || '';
+      els.searchInput.value = state.searchQuery;
+    }
     state.pickDay = pickDay;
     if (!state.datesCustomized) {
       state.availableDate = pickDay;
@@ -682,13 +687,14 @@ export function createDispatchView({
 
       const orders = Array.isArray(data?.orders) ? data.orders : [];
       const defaultOrder = orders.find((o) => !o.ready) || orders[0] || null;
-      state.selectedOrderId = defaultOrder?.orderId || '';
+      state.selectedOrderId = order || defaultOrder?.orderId || '';
 
       notifyGlobalContext();
       renderAll();
 
       if (state.selectedOrderId) {
-        await selectOrder(state.selectedOrderId, { openMobileDrawer: false });
+        const showDetail = !!order && isCompactViewport();
+        await selectOrder(state.selectedOrderId, { openMobileDrawer: showDetail, focusDrawer: showDetail });
       }
     } catch (error) {
       if (isAbortError(error)) {
@@ -1965,21 +1971,6 @@ export function createDispatchView({
     }
   }
 
-  async function focusOrder(orderId, pickDay) {
-    mount();
-    if (!state.overview || (pickDay && state.pickDay !== pickDay)) {
-      await load(pickDay || state.pickDay);
-    }
-    state.filter = 'all';
-    if (els.searchInput) {
-      els.searchInput.value = orderId;
-      state.searchQuery = orderId;
-    }
-    renderQueue();
-    await selectOrder(orderId, { openMobileDrawer: false });
-    els.searchInput?.focus();
-  }
-
   function stepQty(delta) {
     setSimulationQty(Math.max(0, state.extraQty + delta));
   }
@@ -2036,7 +2027,6 @@ export function createDispatchView({
     mount,
     load,
     focusSearch,
-    focusOrder,
     stepQty,
     resetQty,
     closeDrawerIfOpen,

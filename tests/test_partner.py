@@ -95,6 +95,67 @@ class PartnerTest(unittest.TestCase):
         self.assertEqual(len(full["entered"]), 23)
         self.assertEqual(receipt["minimumToClearAll"], 50)
 
+    def test_two_shortages_are_not_a_promise_to_clear_all(self):
+        from rush.partner import build_artifact, build_today
+        day = "2026-12-18"
+        today = build_today(self.api, day)
+        self.assertEqual([row["shortfall"] for row in today["situation"]["bottlenecks"]], [104, 28])
+        receipt = today["decisions"][0]["receipt"]
+        self.assertIsNone(receipt["minimumToClearAll"])
+        self.assertEqual(receipt["recommendedQty"], 104)
+        full = receipt["scenarios"][-1]
+        self.assertEqual((len(full["entered"]), len(full["displaced"])), (41, 2))
+        self.assertEqual(today["situation"]["due"] - full["ready"], 12)
+        self.assertIn("12 remain blocked", today["situation"]["headline"])
+        for kind in ("standup-brief", "chase-message"):
+            draft = build_artifact(self.api, kind, {}, day, "demo")
+            self.assertEqual(draft["params"]["askQty"], 104)
+            self.assertIn("12 orders blocked", draft["body"])
+            self.assertNotIn("Clearing all", draft["body"])
+            if kind == "standup-brief":
+                self.assertIn("28 short", draft["body"])
+            else:
+                message = next(s for s in draft["sections"] if s["heading"] == "Message")
+                content = " ".join(p["text"] for p in message["blocks"])
+                self.assertIn("104 units", content)
+                self.assertIn("2026-12-18", content)
+                self.assertIn("lot expiry", content)
+                self.assertNotIn("blocked", content)
+                self.assertNotIn("coverage", content)
+
+    def test_delivery_and_hold_preview_matches_joint_order_changes(self):
+        from rush.joint import decide
+        from rush.partner import build_today
+        from scripts.verify_joint import scenario
+        for day in ("2026-12-11", "2026-12-14", "2026-12-15", "2026-12-18"):
+            with self.subTest(day=day):
+                today = build_today(self.api, day)
+                preview = today["decisions"][0]["receipt"]["withHold"]
+                d = self.api.dispatch_for({"pickDay": day})
+                case = scenario(d, candy=preview["quantity"], target=len(d.ids))
+                case["receipt"]["expirationDate"] = preview["expirationDate"]
+                self.assertEqual(preview["lineId"], case["receipt"]["lineId"])
+                self.assertEqual(preview["holdLotId"], case["holdLotId"])
+                self.assertEqual(preview["availableDate"], day)
+                result = decide(self.api, case)
+                self.assertEqual(preview["receiptReady"], len(result["basis"]["receipt"]))
+                self.assertEqual(preview["ready"], len(result["basis"]["current"]))
+                self.assertEqual(preview["lost"], result["holdImpact"]["lost"])
+                self.assertEqual(preview["gained"], result["holdImpact"]["gained"])
+                if day == "2026-12-14":
+                    self.assertEqual((preview["receiptReady"], preview["ready"]), (140, 131))
+                    self.assertNotEqual(preview["ready"], result["interaction"]["additiveCount"])
+
+    def test_warehouse_uses_the_actual_promise_queue(self):
+        from rush.api import PREFIX
+        for pick in ("2026-12-11", "2026-12-14", "2026-12-15", "2026-12-18"):
+            with self.subTest(pick=pick):
+                _, queue = self.api.response(PREFIX + "/dispatch/overview", "pickDay=" + pick)
+                _, warehouse = self.api.response(PREFIX + "/warehouse/overview", "pickDay=" + pick)
+                self.assertEqual(warehouse["dispatch"], queue["summary"])
+                self.assertEqual(warehouse["bottlenecks"], queue["bottlenecks"])
+                self.assertEqual(warehouse["blockedOrders"], [r for r in queue["orders"] if not r["ready"]])
+
     def test_hold_and_policy_numbers(self):
         hold = self.today["decisions"][1]
         self.assertEqual([row["value"] for row in hold["impact"]], [117, 116, 41, 1])
@@ -161,6 +222,10 @@ class PartnerTest(unittest.TestCase):
         self.assertEqual(harvest["eta"], "2026-12-08")
         self.assertEqual(harvest["committedDate"], "2026-12-16")
         params = {"lineId": harvest["shipmentLineId"], "askQty": 2, "availableDate": "2026-12-14"}
+        for qty, expected in ((1, "1 unit of Candy Canes"), (279, "the last unit"), (280, "280 units of Candy Canes")):
+            draft = build_artifact(self.api, "chase-message", {**params, "askQty": qty}, "2026-12-14", "demo")
+            self.assertIn(expected, draft["body"])
+            self.assertEqual("When can we expect" in draft["body"], qty < harvest["quantity"])
         for kind in ("standup-brief", "chase-message"):
             with self.subTest(kind=kind):
                 draft = build_artifact(self.api, kind, params, "2026-12-14", "demo")

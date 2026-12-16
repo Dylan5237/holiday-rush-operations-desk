@@ -1657,51 +1657,6 @@ kbd {
   background: var(--status-warn-fg);
 }
 
-/* Warehouse Overview Health Bar */
-.health-bar-track {
-  display: flex;
-  width: 100%;
-  height: 22px;
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  border: 1px solid var(--border-default);
-  background: var(--bg-subtle);
-}
-
-.health-seg-expired { background: var(--status-blocked-fg); }
-.health-seg-short { background: var(--status-warn-fg); }
-.health-seg-eligible { background: var(--status-ready-fg); }
-.health-seg-zero { background: var(--text-secondary); }
-
-.health-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 18px;
-  margin-top: 10px;
-}
-
-.legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  font-weight: 500;
-}
-
-.legend-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-  flex-shrink: 0;
-}
-
-.isolated-ref-card {
-  border: 1.5px dashed var(--border-strong);
-  background: var(--bg-surface);
-  border-radius: var(--radius-lg);
-  padding: 16px;
-}
-
 /* Modals */
 .modal-backdrop {
   position: fixed;

@@ -241,6 +241,19 @@ def validate_scenario(scenario):
     )
 
 
+def allocate_events(d, inbound, quantity, lot):
+    """Allocate all three cases in promise order before any policy optimization."""
+    stock = d.supply(inbound, quantity)
+    received, _ = d.allocate(stock)
+    held_stock = d.stock.copy()
+    if lot:
+        stock[lot["itemId"]] -= lot["quantity"]
+        held_stock[lot["itemId"]] -= lot["quantity"]
+    held_only, _ = d.allocate(held_stock)
+    current, _ = d.allocate(stock)
+    return stock, received, held_only, current
+
+
 def decide(api, scenario, expected=None):
     validate_scenario(scenario)
     context = scenario["context"]
@@ -260,14 +273,7 @@ def decide(api, scenario, expected=None):
     pins = scenario["protectOrderIds"]
     require(all(k in d.rank for k in pins), "Choose unique order IDs from this pick day.")
 
-    stock = d.supply(inbound, first["quantity"])
-    received, _ = d.allocate(stock)
-    held_stock = d.stock.copy()
-    if lot:
-        stock[lot["itemId"]] -= lot["quantity"]
-        held_stock[lot["itemId"]] -= lot["quantity"]
-    held_only, _ = d.allocate(held_stock)
-    current, _ = d.allocate(stock)
+    stock, received, held_only, current = allocate_events(d, inbound, first["quantity"], lot)
     # Diagnostic counterfactual only. Never use this estimate to allocate a lot.
     naive = (received - (d.baseline - held_only)) | (held_only - d.baseline)
     overdue = {

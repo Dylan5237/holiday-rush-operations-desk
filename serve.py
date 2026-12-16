@@ -25,7 +25,15 @@ def handler_for(api, upstream, rehearsal=None):
         def end_headers(self):
             self.send_header("X-Robots-Tag", "noindex, nofollow")
             self.send_header("X-Content-Type-Options", "nosniff")
+            path = getattr(self, "path", "").partition("?")[0]
+            if (upstream and path == PREFIX + "/health" and self.server.server_address[0] == "127.0.0.1"
+                    and self.headers.get("Host") in {f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}"}):
+                gateway = urlsplit(upstream)
+                port = f":{gateway.port}" if gateway.port else ""
+                self.send_header("X-HR-Local-Gateway", f"{gateway.scheme}://{gateway.hostname}{port}")
             self.send_header("Referrer-Policy", "no-referrer")
+            if path == "/" or path.endswith((".html", ".js", ".css")):
+                self.send_header("Cache-Control", "no-cache")
             if rehearsal:
                 self.send_header("Content-Security-Policy", "frame-ancestors 'none'; form-action 'self'; base-uri 'self'")
             super().end_headers()

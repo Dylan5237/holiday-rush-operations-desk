@@ -28,11 +28,9 @@ const VIEW_META = {
   fefo: { title: 'FEFO Lot Picker', subtitle: 'Strict shelf-life audit' },
   suppliers: { title: 'Suppliers & OTD', subtitle: 'Delivered shipment performance' },
   humidity: { title: 'Humidity & Alerts', subtitle: 'Outdoor advisory signal' },
-  overview: { title: 'Warehouse Overview', subtitle: 'Shelf-life and planning references' },
+  overview: { title: 'Warehouse Overview', subtitle: 'Dispatch, stock and quality checks' },
   actions: { title: 'Action Kit', subtitle: 'Prepared materials · draft only' },
 };
-
-const VIEW_ORDER = ['brief', 'dispatch', 'fefo', 'suppliers', 'humidity', 'overview', 'actions'];
 
 const state = {
   activeView: 'brief',
@@ -40,6 +38,7 @@ const state = {
   weatherMode: 'demo',
   context: null,
   partner: null,
+  partnerError: null,
   health: null,
   healthError: null,
   healthLoading: false,
@@ -258,11 +257,7 @@ const views = {
     onOpenLotHoldDemo: (trigger) => lotHoldDemo.open(trigger),
     onAsk: (focus, trigger) => askDrawer.open({ focus, trigger }),
     onResetAsk: (id) => askDrawer.invalidateDecision(id),
-    onData: (data) => {
-      state.partner = data;
-      updateSidebarBadges();
-      updateViewHeading();
-    },
+    onData: acceptPartner,
   }),
 
   dispatch: createDispatchView({
@@ -306,6 +301,7 @@ const views = {
     getWeatherMode: () => state.weatherMode,
     onWeatherModeChange: (mode) => setWeatherMode(mode, { fromView: true }),
     onWeatherUpdate: (data, err) => {
+      if (data && data.mode !== state.weatherMode) return;
       state.latestWeather = data;
       state.latestWeatherError = err;
       renderScenarioWeather();
@@ -317,9 +313,15 @@ const views = {
 
   overview: createOverviewView({
     panel: document.getElementById('panel-overview'),
-    onJumpToFefo: ({ itemId }) => activateView('fefo', { route: { item: itemId || 'PART004' }, historyMode: 'push' }),
-    onJumpToSuppliers: () => activateView('suppliers', { historyMode: 'push' }),
-    onOpenSco: () => openModal('modal-sco', dom.btnOpenSco),
+    signals: () => ({
+      partner: state.partner, partnerError: state.partnerError, mode: state.weatherMode,
+      weather: state.latestWeather, weatherError: state.latestWeatherError,
+      resume: views.brief.hasCurrentData() && views.brief.hasCustomArrival(),
+    }),
+    openView: (viewId, route) => activateView(viewId, { route, focusPanel: true }),
+    openSco: trigger => openModal('modal-sco', trigger),
+    retryChase: loadPartnerSummary,
+    retryWeather: loadWeatherSignal,
   }),
 
   actions: createActionsView({
@@ -332,11 +334,7 @@ const views = {
     regenerateReviewBrief: () => views.brief.regenerateReviewBrief(),
     onNavigate: handleEvidenceNavigation,
     onOpenView: (viewId, route) => activateView(viewId, { route: route || {}, historyMode: 'push' }),
-    onData: (data) => {
-      state.partner = data;
-      updateSidebarBadges();
-      updateViewHeading();
-    },
+    onData: acceptPartner,
   }),
 };
 
@@ -376,7 +374,7 @@ function renderHealthPill() {
     const source = state.health.source;
     pill.className = source === 'sco' ? 'status-pill is-live' : 'status-pill is-csv';
     textEl.textContent = formatBackendSourceLabel(state.health);
-    pill.title = `Backend ${state.health.status} · Source: ${source} · Dataset: ${state.health.datasetVersion || '—'} (click for details)`;
+    pill.title = `Frozen ERP snapshot · Backend ${state.health.status} · Source: ${source} · Dataset: ${state.health.datasetVersion || '—'} (click for details)`;
     return;
   }
   pill.className = 'status-pill is-checking';
@@ -399,7 +397,7 @@ function renderSideSource() {
   }
   const live = state.health.source === 'sco';
   dom.sideSourceDot.className = `side-source-dot ${live ? 'is-live' : 'is-csv'}`;
-  dom.sideSourceText.textContent = live ? 'Live SCO engine' : 'Official CSV engine';
+  dom.sideSourceText.textContent = live ? 'SCO connected' : 'Official CSV engine';
   dom.sideSourceMeta.textContent = `Dataset ${String(state.health.datasetVersion || '').slice(0, 10) || '—'} · stock unchanged`;
 }
 
@@ -425,14 +423,14 @@ async function loadHealth() {
 }
 
 function updateGlobalContext(ctx) {
-  if (!ctx) return;
+  if (!ctx || (ctx.pickDay && ctx.pickDay !== state.pickDay)) return;
   state.context = ctx;
   if (ctx.snapshotDate) dom.snapshotValue.textContent = ctx.snapshotDate;
 }
 
 function renderTopSimIndicator() {
   const { simulating, eligibleOnHand, extraQty, sku } = state.simSummary;
-  if (!simulating) {
+  if (!simulating || state.activeView !== 'dispatch') {
     dom.topSimIndicator.hidden = true;
     dom.topSimIndicator.textContent = '';
     return;
@@ -473,17 +471,20 @@ function updateSidebarBadges() {
     badge.hidden = !text;
   };
   const partner = state.partner;
+  if (!partner) ['brief', 'dispatch', 'suppliers', 'actions'].forEach(id => setBadge(id, ''));
   if (partner?.decisions) setBadge('brief', String(partner.decisions.length), 'Priority items', 'neutral');
   if (partner?.situation) {
     setBadge('dispatch', String(partner.situation.due), 'Orders due', 'neutral');
-    setBadge('suppliers', `${formatInt(partner.situation.pastEtaLines)} late`, 'Past-ETA chase lines', 'warn');
+    const rate = partner.situation.stats?.find(row => row.label === 'Inbound OTD');
+    setBadge('suppliers', rate?.value, 'Delivered on time against committed dates');
     setBadge('actions', String((partner.artifacts || []).length), 'Prepared materials', 'neutral');
   }
   const obs = state.latestWeather?.observations?.at(-1);
   if (obs) {
     const humidWatch = ['high', 'awaitingSecondObservation'].includes(state.latestWeather?.state);
     setBadge('humidity', `${formatNumber(obs.humidity)}%`, 'Outdoor relative humidity', humidWatch ? 'warn' : 'neutral');
-  }
+  } else setBadge('humidity', '');
+  if (state.activeView === 'overview') views.overview.renderSignals();
 }
 
 function viewSubtitle(viewId) {
@@ -497,7 +498,6 @@ function viewSubtitle(viewId) {
   if (viewId === 'fefo') return `Strict cutoff · Pick Day + 21d`;
   if (viewId === 'suppliers') return `Delivered OTD · committed basis`;
   if (viewId === 'humidity') return `${state.partner?.scenario?.humidityLabel || state.weatherMode} · outdoor advisory`;
-  if (viewId === 'overview') return 'Shelf-life health, demand plan and thresholds';
   if (viewId === 'actions') return `${formatInt((state.partner?.artifacts || []).length || 5)} prepared materials · draft only`;
   return meta.subtitle;
 }
@@ -521,13 +521,14 @@ function setNavigationState(viewId) {
 async function loadView(viewId, route = {}) {
   state.dirtyViews.delete(viewId);
   if (viewId === 'brief') {
-    await views.brief.load(state.pickDay, state.weatherMode);
-    if (route.decision || route.line || route.tab) views.brief.focusRoute(route);
+    const { pickDay, weatherMode } = state;
+    await views.brief.load(pickDay, weatherMode);
+    if (state.activeView === 'brief' && pickDay === state.pickDay && weatherMode === state.weatherMode
+        && (route.decision || route.line || route.tab)) views.brief.focusRoute(route);
     return;
   }
   if (viewId === 'dispatch') {
-    await views.dispatch.load(state.pickDay);
-    if (route.order) views.dispatch.focusOrder(route.order, state.pickDay);
+    await views.dispatch.load(state.pickDay, route);
     return;
   }
   if (viewId === 'fefo') {
@@ -560,6 +561,7 @@ async function loadView(viewId, route = {}) {
 function activateView(viewId, { route = {}, historyMode = 'push', focusPanel = false, skipLoad = false } = {}) {
   if (!VIEW_META[viewId]) return;
   state.activeView = viewId;
+  renderTopSimIndicator();
   setNavigationState(viewId);
   updateViewHeading();
   const workspaceEl = document.getElementById('main-workspace');
@@ -572,7 +574,8 @@ function activateView(viewId, { route = {}, historyMode = 'push', focusPanel = f
     window.history.replaceState(null, '', targetHash);
   }
   const shouldLoad = viewId === 'actions' || state.dirtyViews.has(viewId) || Object.keys(route).length > 0;
-  if (!skipLoad && viewId === 'brief' && route.tab === 'joint' && !state.dirtyViews.has(viewId)
+  if (!skipLoad && viewId === 'overview' && !shouldLoad) views.overview.renderSignals();
+  if (!skipLoad && viewId === 'brief' && (route.tab === 'joint' || route.decision) && !state.dirtyViews.has(viewId)
       && views.brief.hasCurrentData()) {
     // Do not let a late Today reload replace a more recent Morning Review action.
     views.brief.focusRoute(route);
@@ -594,15 +597,30 @@ function activateView(viewId, { route = {}, historyMode = 'push', focusPanel = f
   }
 }
 
+// A request from a previous workspace can finish after a day or weather change.
+function acceptPartner(data) {
+  if (data.context?.pickDay !== state.pickDay || data.scenario?.weatherMode !== state.weatherMode) return;
+  state.partner = data;
+  state.partnerError = null;
+  updateGlobalContext(data.context);
+  updateSidebarBadges();
+  updateViewHeading();
+}
+
 async function loadPartnerSummary() {
+  const { pickDay, weatherMode } = state;
+  state.partnerError = null;
+  if (state.activeView === 'overview') views.overview.renderSignals();
   try {
-    const data = await fetchPartnerToday({ pickDay: state.pickDay, weatherMode: state.weatherMode }, 'partner-summary');
-    state.partner = data;
-    updateGlobalContext(data.context);
-    updateSidebarBadges();
-    updateViewHeading();
+    const data = await fetchPartnerToday({ pickDay, weatherMode }, 'partner-summary');
+    if (data.context?.pickDay !== pickDay || data.scenario?.weatherMode !== weatherMode) {
+      throw new Error('The delivery advice belongs to a different scenario.');
+    }
+    acceptPartner(data);
   } catch (error) {
-    if (isAbortError(error)) return;
+    if (isAbortError(error) || state.pickDay !== pickDay || state.weatherMode !== weatherMode) return;
+    state.partnerError = error;
+    if (state.activeView === 'overview') views.overview.renderSignals();
   }
 }
 
@@ -623,6 +641,8 @@ function setPickDay(nextDay) {
     <button type="button" class="btn btn-xs" id="btn-dismiss-ctx-banner">Dismiss</button>
   `;
   state.partner = null;
+  state.partnerError = null;
+  updateSidebarBadges();
   updateViewHeading();
   if (state.activeView !== 'brief') loadPartnerSummary();
   loadView(state.activeView, {});
@@ -636,6 +656,9 @@ function setWeatherMode(nextMode, { fromView = false } = {}) {
     return;
   }
   state.weatherMode = nextMode;
+  state.latestWeather = null;
+  state.latestWeatherError = null;
+  renderScenarioWeather();
   if (state.activeView !== 'brief') views.brief.invalidateJoint();
   dom.weatherModeSelect.value = nextMode;
   state.dirtyViews.add('brief');
@@ -643,6 +666,8 @@ function setWeatherMode(nextMode, { fromView = false } = {}) {
   state.dirtyViews.add('actions');
   askDrawer.resetSession();
   state.partner = null;
+  state.partnerError = null;
+  updateSidebarBadges();
   updateViewHeading();
   loadWeatherSignal();
   if (state.activeView === 'humidity') views.humidity.load({ mode: nextMode });
@@ -653,17 +678,24 @@ function setWeatherMode(nextMode, { fromView = false } = {}) {
 }
 
 async function loadWeatherSignal() {
+  const mode = state.weatherMode;
+  state.latestWeatherError = null;
+  if (state.activeView === 'overview') views.overview.renderSignals();
   try {
-    const data = await fetchWeatherHumidity({ mode: state.weatherMode }, 'top-weather');
+    const data = await fetchWeatherHumidity({ mode }, 'top-weather');
+    if (state.weatherMode !== mode) return;
+    if (data.mode !== mode) throw new Error('The weather source has changed.');
     state.latestWeather = data;
     state.latestWeatherError = null;
     renderScenarioWeather();
     updateSidebarBadges();
     updateViewHeading();
   } catch (error) {
-    if (isAbortError(error)) return;
+    if (isAbortError(error) || state.weatherMode !== mode) return;
+    state.latestWeather = null;
     state.latestWeatherError = error;
     renderScenarioWeather();
+    updateSidebarBadges();
   }
 }
 
@@ -696,14 +728,19 @@ function closeModal() {
   const trigger = state.modalTriggerEl;
   state.activeModalId = '';
   state.modalTriggerEl = null;
-  if (trigger && typeof trigger.focus === 'function') trigger.focus();
+  if (trigger?.isConnected) trigger.focus();
+  else if (trigger?.dataset.wh === 'sco') document.querySelector('[data-wh="sco"]')?.focus();
 }
 
 function renderScoModalBody() {
-  const summary = views.dispatch.getContextSummary();
-  const ctx = summary.context || state.context || {};
+  const dispatch = views.dispatch.getContextSummary();
+  const summary = state.activeView === 'dispatch' && dispatch.context?.pickDay === state.pickDay
+    ? dispatch : { sku: state.partner?.situation?.bottleneck?.itemId || 'PART001' };
+  const ctx = state.context || summary.context || {};
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
-  const scoUrl = (window.__HOLIDAY_RUSH_SCO_URL__ || (local ? 'http://127.0.0.1:58173' : '')).replace(/\/+$/, '');
+  const gateway = String(window.__HOLIDAY_RUSH_SCO_URL__ || state.health?.localGateway || '').replace(/\/+$/, '');
+  const scoUrl = local && !state.healthError && state.health?.source === 'sco'
+    && /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d{1,5})?$/.test(gateway) ? gateway : '';
   const apiUrl = new URL(getApiBase(), window.location.origin).href;
   const bottleneck = state.partner?.situation?.bottleneck;
   const stock = summary.eligibleOnHand ?? (bottleneck?.itemId === summary.sku ? bottleneck.eligibleOnHand : null);
@@ -740,6 +777,9 @@ function renderScoModalBody() {
   const curlCommands = [
     `# Read-only Dispatch baseline (${state.pickDay})`,
     `curl -s "${apiUrl}/dispatch/overview?pickDay=${state.pickDay}"`,
+    ``,
+    `# Warehouse queue and shelf life`,
+    `curl -s "${apiUrl}/warehouse/overview?pickDay=${state.pickDay}"`,
     ``,
     `# Live backend health status`,
     `curl -s "${apiUrl}/health"`,
@@ -778,7 +818,7 @@ function renderScoModalBody() {
         <div class="kv-grid">
           <div class="kv-item" style="grid-column: 1 / -1;"><span class="kv-label">Warehouse</span><span class="kv-value mono">${escapeHtml(warehouseDisplay)}</span></div>
           <div class="kv-item"><span class="kv-label">ERP Snapshot (Read-Only)</span><span class="kv-value mono">${escapeHtml(ctx.snapshotDate || '—')}</span></div>
-          <div class="kv-item"><span class="kv-label">Workbench Pick Day</span><span class="kv-value mono">${escapeHtml(ctx.pickDay || state.pickDay)}</span></div>
+          <div class="kv-item"><span class="kv-label">Workbench Pick Day</span><span class="kv-value mono">${escapeHtml(state.pickDay)}</span></div>
           <div class="kv-item"><span class="kv-label">Dataset Version</span><span class="kv-value mono">${escapeHtml(ctx.datasetVersion || state.health?.datasetVersion || '—')}</span></div>
           <div class="kv-item"><span class="kv-label">Rule Version</span><span class="kv-value mono">${escapeHtml(ctx.ruleVersion || '—')}</span></div>
         </div>
@@ -794,6 +834,15 @@ function renderScoModalBody() {
         </div>
       </div>
     </div>
+
+    ${state.health?.source === 'sco' ? `
+      <details class="diff-list-box">
+        <summary>Native warehouse dashboard · 4 widget definitions</summary>
+        <p><code>HolidayRushWarehouse.dashboard</code> · <code>HolidayRush.Install.DashboardEvidence()</code></p>
+        <p>Business KPIs · <code>HolidayRushSupplierOTD</code> / <code>HolidayRushOutdoorHumidity</code></p>
+        <p>Analytics cubes · <code>HolidayRushSupplier</code> / <code>HolidayRushHumidity</code></p>
+        <p>Warehouse Overview is the web view. The separate native definition can be checked in IRIS without a DeepSee portal.</p>
+      </details>` : ''}
 
     <div class="diff-list-box">
       <div class="order-card-row" style="margin-bottom: 8px;">

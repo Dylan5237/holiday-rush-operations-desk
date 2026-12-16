@@ -10,7 +10,9 @@ import { createJointDesk, tr } from './joint.js';
 import {
   addCalendarDays,
   copyText,
+  draftText,
   escapeHtml,
+  parseChaseArtifact,
   formatDateLabel,
   formatInt,
   renderErrorBanner,
@@ -78,8 +80,8 @@ function queueImpactTone(decision) {
 
 function queueImpact(decision) {
   if (decision.id === 'candy-canes') {
-    const blocked = decision.impact?.find((item) => item.label === 'Full line clears')?.value;
-    return blocked != null ? `+${formatInt(blocked)} ready` : '';
+    const gain = decision.impact?.find((item) => item.label === 'Net ready gain')?.value;
+    return gain != null ? `${gain > 0 ? '+' : ''}${formatInt(gain)} ready` : '';
   }
   if (decision.id === 'gingerbread-hold') {
     const [before, after] = decision.impact || [];
@@ -115,27 +117,6 @@ function workspaceTabs(decision) {
     ['draft', draftTabLabel(decision)],
     ['evidence', 'Evidence'],
   ];
-}
-
-function parseChaseArtifact(artifact) {
-  const section = (artifact.sections || []).find((item) => item.heading === 'Message');
-  const paragraphs = (section?.blocks || [])
-    .filter((block) => block.type === 'p')
-    .map((block) => String(block.text || ''));
-  const to = paragraphs.find((text) => text.startsWith('To:'))?.replace(/^To:\s*/, '') || '';
-  const subject = paragraphs.find((text) => text.startsWith('Subject:'))?.replace(/^Subject:\s*/, '') || '';
-  const body = paragraphs
-    .filter((text) => !text.startsWith('To:') && !text.startsWith('Subject:'))
-    .join('\n\n');
-  return { to, subject, body };
-}
-
-function draftText(draft) {
-  if (!draft) return '';
-  if (draft.kind === 'chase-message') {
-    return `To: ${draft.to}\nSubject: ${draft.subject}\n\n${draft.body}`;
-  }
-  return draft.body || '';
 }
 
 function artifactBoundary(artifact) {
@@ -272,7 +253,8 @@ export function createTodayView({
   }
 
   function recommendedQty(decision) {
-    return Math.min(decision.receipt?.minimumToClearAll || 1, selectedLine(decision)?.quantity || 1);
+    const ask = decision.receipt?.recommendedQty ?? decision.receipt?.minimumToClearAll ?? 1;
+    return Math.min(ask, selectedLine(decision)?.quantity || 1);
   }
 
   function rankedOptions(decision) {
@@ -429,7 +411,8 @@ export function createTodayView({
         committed: line?.committedDate || '—',
         supplier: line?.supplierName || '—',
         quantity: Number(line?.quantity) || 0,
-        minAsk: Number(receipt.minimumToClearAll) || 0,
+        minAsk: receipt.minimumToClearAll,
+        afterDelivery: state.data.situation.due - receipt.fullReady,
         blocked: Number(state.data?.situation?.blocked) || 0,
         sim: reviewSimCurrent(line) && summary ? {
           compare: Number(state.sim.compare) || 0,
@@ -521,7 +504,7 @@ export function createTodayView({
         state.selectedLineId = inputs.lineId;
       }
       state.draftParams = {
-        askQty: Number(inputs.draft?.askQty) || decision.receipt?.minimumToClearAll || 1,
+        askQty: Number(inputs.draft?.askQty) || recommendedQty(decision),
         availableDate: inputs.draft?.availableDate || state.data?.context?.pickDay || '',
       };
       state.simParams = {
@@ -564,7 +547,9 @@ export function createTodayView({
     if (!snapshot) return [];
     if (snapshot.kind === 'candy-canes') {
       const facts = [
-        `${snapshot.supplier} ${formatInt(snapshot.quantity)}u line · ${formatInt(snapshot.minAsk)}u needed to clear all ${formatInt(snapshot.blocked)} blocked orders.`,
+        snapshot.minAsk == null
+          ? `${snapshot.supplier} ${formatInt(snapshot.quantity)}u line · ${formatInt(snapshot.afterDelivery)} still blocked after full delivery.`
+          : `${snapshot.supplier} ${formatInt(snapshot.quantity)}u line · ${formatInt(snapshot.minAsk)}u needed to clear all ${formatInt(snapshot.blocked)} blocked orders.`,
       ];
       if (snapshot.sim) {
         facts.push(`Read-only what-if ${formatInt(snapshot.sim.qty)}u on ${snapshot.sim.availableDate}: ready ${formatInt(snapshot.sim.comparisonReady)} → ${formatInt(snapshot.sim.simulatedReady)}, ${formatInt(snapshot.sim.entered)} entered, ${formatInt(snapshot.sim.displaced)} displaced.`);
@@ -695,7 +680,7 @@ export function createTodayView({
       }
       if (decision?.id === 'candy-canes' && decision.line) {
         state.draftParams = {
-          askQty: state.draftParams.askQty || decision.receipt?.minimumToClearAll || 1,
+          askQty: state.draftParams.askQty || recommendedQty(decision),
           availableDate: state.draftParams.availableDate || data.context.pickDay,
         };
         state.simParams = {
@@ -788,7 +773,9 @@ export function createTodayView({
         <div class="today-summary-metrics">
           <span class="today-kpi">Ready <b>${formatInt(ready)}</b><small>/${formatInt(situation.due)} · ${readyPct}%</small></span>
           <span class="today-kpi">Blocked <b class="is-danger">${formatInt(blocked)}</b></span>
-          <span class="today-kpi">Short <b class="is-warning">-${formatInt(short)}</b></span>
+          ${data.situation.bottlenecks?.length > 1
+            ? `<span class="today-kpi">Materials short <b class="is-warning">${formatInt(data.situation.bottlenecks.length)}</b></span>`
+            : `<span class="today-kpi">Short <b class="is-warning">-${formatInt(short)}</b></span>`}
           <span class="today-kpi">OTD <b class="${otdTone}">${escapeHtml(otd)}</b></span>
         </div>
         <span class="today-readonly-note"><span class="today-readonly-dot" aria-hidden="true"></span>ERP read-only</span>
@@ -944,7 +931,9 @@ export function createTodayView({
       <div class="today-ws-head">
         <div class="today-ws-copy">
           <div class="today-ws-top">${priorityBadge(decision)}<span class="today-ws-object">${escapeHtml(objectLabel(decision, data))}</span></div>
-          <h2>${decision.id === 'candy-canes'
+          <h2>${decision.id === 'candy-canes' && data.situation.bottlenecks?.length > 1
+            ? `${formatInt(data.situation.blocked)} orders blocked across ${formatInt(data.situation.bottlenecks.length)} shortages`
+            : decision.id === 'candy-canes'
             ? `${formatInt(data.situation.blocked)} orders waiting for ${escapeHtml(objectLabel(decision, data).replace(/\s*\(\d+ ct\)$/, ''))}`
             : escapeHtml(decision.title)}</h2>
         </div>
@@ -1203,10 +1192,13 @@ export function createTodayView({
       const receipt = decision.receipt || {};
       const rate = (decision.options || []).find((item) => item.shipmentLineId === line?.shipmentLineId)?.otdRate ?? line?.otdRate;
       const fullReady = receipt.fullReady ?? data.situation.ready;
+      const remaining = data.situation.due - fullReady;
       return [
         { label: 'Ready', parts: [{ text: `${formatInt(data.situation.ready)} → ` }, { text: formatInt(fullReady), tone: fullReady > data.situation.ready ? 'positive' : '' }], detail: receipt.minimumToClearAll == null ? 'if the full line lands' : `if ${formatInt(receipt.minimumToClearAll)} arrive by pick day` },
-        { label: 'Blocked', parts: [{ text: `${formatInt(data.situation.blocked)} → ` }, { text: '0', tone: 'positive' }], detail: 'orders' },
-        { label: 'Minimum ask', value: `${formatInt(receipt.minimumToClearAll ?? 0)} units`, detail: 'clears all blocked orders' },
+        { label: 'Blocked', parts: [{ text: `${formatInt(data.situation.blocked)} → ` }, { text: formatInt(remaining), tone: remaining ? 'warn' : 'positive' }], detail: 'orders' },
+        receipt.minimumToClearAll == null
+          ? { label: 'Material gap', value: `${formatInt(receipt.recommendedQty)} units`, detail: 'Candy Canes only' }
+          : { label: 'Minimum ask', value: `${formatInt(receipt.minimumToClearAll)} units`, detail: 'clears all blocked orders' },
         { label: 'Supplier OTD', value: `${formatRate(rate)}%`, detail: 'selected line · committed' },
       ];
     }
@@ -1271,7 +1263,10 @@ export function createTodayView({
         <div class="today-recommendation">
           <div class="today-rec-copy">
             <span class="today-rec-label">Recommended follow-up</span>
-            <strong>Ask ${escapeHtml(recommended?.supplierName || '—')} for ${formatInt(decision.receipt.minimumToClearAll)} units</strong>
+            <strong>Ask ${escapeHtml(recommended?.supplierName || '—')} for ${formatInt(decision.receipt.recommendedQty)} units</strong>
+            ${decision.receipt.minimumToClearAll == null ? `<span>${escapeHtml(decision.receipt.scenarios.at(-1).note)}</span>
+            ${data.situation.bottlenecks.filter(row => row.itemId !== recommended.itemId).map(row =>
+              `<span>${escapeHtml(row.itemName)} · ${formatInt(row.shortfall)} units short</span>`).join('')}` : ''}
             <span>${formatInt(recommended?.quantity ?? 0)} units in transit · ETA ${escapeHtml((recommended?.eta || '').slice(0, 10) || '—')} · ${formatRate(rate)}% on time</span>
             ${usingOther ? `<span class="today-rec-selected">Draft and simulation now use ${escapeHtml(line.supplierName)} ${formatInt(line.quantity)} units. <button type="button" class="today-link" data-action="reset-line">Use recommended</button></span>` : ''}
           </div>
@@ -1615,6 +1610,10 @@ export function createTodayView({
               <button type="button" class="btn btn-primary btn-xs" data-action="draft-copy" ${locked ? 'disabled' : ''}>Copy</button>
             </div>
           </div>
+          ${isChase && !stale && !reviewStale && decision.receipt.minimumToClearAll == null
+            ? `<p class="today-partial">${tr(
+              `Internal only · Even a full delivery leaves ${formatInt(state.data.situation.due - decision.receipt.fullReady)} orders blocked.`,
+              `仅供内部复核 · 即使整条供应线到货，仍有 ${formatInt(state.data.situation.due - decision.receipt.fullReady)} 单受阻。`)}</p>` : ''}
           ${isChase && !stale && !reviewStale && draft.params.askQty < decision.receipt.minimumToClearAll
             ? `<p class="today-partial">Partial request · ${formatInt(draft.params.askQty)} of ${formatInt(decision.receipt.minimumToClearAll)} units needed to clear all blocked orders.</p>` : ''}
           ${locked && !stale && !reviewStale ? '<p class="today-note">Mark this step reviewed to enable copying and downloading.</p>' : ''}
@@ -1639,7 +1638,7 @@ export function createTodayView({
             isChase
               ? `<h3>Draft assumptions</h3>
                 <label class="today-field">Ask quantity
-                  <input class="text-input" type="number" id="today-draft-qty" min="1" max="${formatInt(line?.quantity ?? 1)}" value="${formatInt(state.draftParams.askQty ?? decision.receipt?.minimumToClearAll ?? 1)}">
+                  <input class="text-input" type="number" id="today-draft-qty" min="1" max="${formatInt(line?.quantity ?? 1)}" value="${formatInt(state.draftParams.askQty ?? recommendedQty(decision))}">
                 </label>
                 <div class="today-quick-row">
                   ${[2, 25, 50].map((qty) => `<button type="button" class="btn btn-ghost btn-xs" data-draft-qty="${qty}">${qty}</button>`).join('')}
@@ -1826,7 +1825,9 @@ export function createTodayView({
         lines.push(
           `Procurement · ${snapshot.supplier} · ${snapshot.quantity}u line`,
           `PO ${snapshot.po} · ETA ${snapshot.eta} · committed ${snapshot.committed}`,
-          `${snapshot.draftAskQty < snapshot.minAsk ? 'Partial request · ' : ''}Confirm ${snapshot.draftAskQty}u for ${snapshot.draftAvailableDate}. Clearing all ${snapshot.blocked} blocked orders requires ${snapshot.minAsk}u by ${state.pickDay}.`,
+          snapshot.minAsk == null
+            ? `Confirm ${snapshot.draftAskQty}u for ${snapshot.draftAvailableDate}. Even full delivery by ${state.pickDay} leaves ${snapshot.afterDelivery} orders blocked.`
+            : `${snapshot.draftAskQty < snapshot.minAsk ? 'Partial request · ' : ''}Confirm ${snapshot.draftAskQty}u for ${snapshot.draftAvailableDate}. Clearing all ${snapshot.blocked} blocked orders requires ${snapshot.minAsk}u by ${state.pickDay}.`,
         );
         if (snapshot.sim) {
           const sim = snapshot.sim;
@@ -1973,7 +1974,7 @@ export function createTodayView({
       const params = {};
       if (decision.id === 'candy-canes' && line) {
         params.lineId = line.shipmentLineId;
-        const requested = Number(state.draftParams.askQty || decision.receipt?.minimumToClearAll || 1);
+        const requested = Number(state.draftParams.askQty || recommendedQty(decision));
         params.askQty = Math.max(1, Math.min(Math.trunc(requested), Number(line.quantity) || 1));
         params.availableDate = state.draftParams.availableDate || state.data.context.pickDay;
       }
@@ -2174,7 +2175,7 @@ export function createTodayView({
     if (!line) return null;
     return {
       lineId: line.shipmentLineId,
-      askQty: Number(state.draftParams.askQty || decision.receipt?.minimumToClearAll || 1),
+      askQty: Number(state.draftParams.askQty || recommendedQty(decision)),
       availableDate: state.draftParams.availableDate || state.data?.context?.pickDay || state.pickDay,
     };
   }
@@ -2712,6 +2713,15 @@ export function createTodayView({
     getAskFocus,
     getJointFocus: () => joint?.isLinked() ? joint.focus() : null,
     getJointLine: id => joint?.line(id),
+    hasCustomArrival() {
+      const preview = reviewDecisionById('candy-canes')?.receipt?.withHold;
+      if (!preview || state.pickDay !== getPickDay() || state.weatherMode !== getWeatherMode()) return false;
+      const plan = joint?.getScenario();
+      const arrival = plan?.receipt || jointSeed();
+      return preview.lineId !== arrival.lineId || preview.quantity !== (arrival.quantity ?? arrival.qty)
+        || preview.availableDate !== arrival.availableDate
+        || !!(plan && (preview.holdLotId !== plan.holdLotId || preview.expirationDate !== arrival.expirationDate));
+    },
     invalidateJoint: () => joint?.reset(),
     hasCurrentData: () => !!state.data && !state.loading && state.pickDay === getPickDay()
       && state.weatherMode === getWeatherMode(),

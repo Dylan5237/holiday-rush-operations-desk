@@ -99,7 +99,9 @@ async function requestJson(path, params = {}, channel = 'default', { timeoutMs =
       headers: { Accept: 'application/json' },
       signal,
     });
-    return await readPayload(response);
+    const payload = await readPayload(response);
+    if (path === '/health') payload.localGateway = response.headers.get('X-HR-Local-Gateway');
+    return payload;
   } catch (error) {
     if (timedOut) {
       throw new ApiError({

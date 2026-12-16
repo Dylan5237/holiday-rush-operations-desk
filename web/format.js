@@ -322,3 +322,25 @@ export function buildChaseBrief({ context, order, shortages, candidate }) {
     `Action Requested: Confirm delivery status / dock ETA with carrier & supplier before accepting stock.`,
   ].join('\n');
 }
+
+// Only the Message section belongs in supplier-facing copy. Keep internal line facts in the desk.
+export function parseChaseArtifact(artifact) {
+  const section = (artifact.sections || []).find((item) => item.heading === 'Message');
+  const paragraphs = (section?.blocks || [])
+    .filter((block) => block.type === 'p')
+    .map((block) => String(block.text || ''));
+  const to = paragraphs.find((text) => text.startsWith('To:'))?.replace(/^To:\s*/, '') || '';
+  const subject = paragraphs.find((text) => text.startsWith('Subject:'))?.replace(/^Subject:\s*/, '') || '';
+  const body = paragraphs
+    .filter((text) => !text.startsWith('To:') && !text.startsWith('Subject:'))
+    .join('\n\n');
+  return { to, subject, body };
+}
+
+export function draftText(draft) {
+  if (!draft) return '';
+  if (draft.kind === 'chase-message') {
+    return `To: ${draft.to}\nSubject: ${draft.subject}\n\n${draft.body}`;
+  }
+  return draft.body || '';
+}

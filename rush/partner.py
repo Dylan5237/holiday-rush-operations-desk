@@ -7,6 +7,7 @@ weather engines; it does not add agent tools and it never writes business data.
 from datetime import date, datetime, timezone
 
 from .data import PICK_DAY, RequestError, label
+from .joint import allocate_events
 from .policies import compare, load_maximum_plans
 from .tools import DeskTools, WEATHER_LABELS, receipt_unit
 
@@ -101,14 +102,14 @@ def _recommend_line(chase, rates):
     return pool[0], candidates
 
 
-def _receipt_tradeoff(dispatch, line, pick_day):
+def _receipt_tradeoff(dispatch, line, pick_day, lot, shortfall):
     target = line["targetOrderId"]
     from datetime import timedelta
     expiry = pick_day + timedelta(days=31)
     receipt = dispatch.receipt(target, line["shipmentLineId"], line["itemId"], pick_day, expiry)
     target_row = dispatch.order_row(target, dispatch.baseline, dispatch.baseline_shortages)
 
-    def scenario(label, quantity, compare_quantity, note):
+    def scenario(label, quantity, compare_quantity):
         result = dispatch.simulate(target, receipt, quantity, compare_quantity)
         return {
             "label": label,
@@ -117,28 +118,40 @@ def _receipt_tradeoff(dispatch, line, pick_day):
             "ready": result["summary"]["simulatedReady"],
             "entered": [_order_brief(row) for row in result["enteredOrders"]],
             "displaced": [_order_brief(row) for row in result["displacedOrders"]],
-            "note": note,
+            "note": (
+                f"{len(result['enteredOrders'])} newly covered, {len(result['displacedOrders'])} displaced. "
+                f"{result['summary']['blocked']} still blocked."
+            ),
         }
 
-    one = scenario("1 unit arrives", 1, 0, "Rank 98 becomes ready; no order leaves the queue.")
-    two = scenario(
-        "2 units arrive", 2, 1,
-        "Rank 92 takes the slot from rank 98: the older promise wins, the newer promise leaves.",
-    )
-    full = scenario(
-        f"Full {line['quantity']}-unit line", int(line["quantity"]), 0,
-        f"All {int(line.get('unlockableOrders') or 0)} blocked orders become ready.",
-    )
+    one = scenario("1 unit arrives", 1, 0)
+    two = scenario("2 units arrive", 2, 1)
+    full = scenario(f"Full {line['quantity']}-unit line", int(line["quantity"]), 0)
     minimum = None
-    for quantity in range(1, int(line["quantity"]) + 1):
+    # Above the total material gap the allocator sees no additional demand for this item.
+    ask = min(int(line["quantity"]), shortfall)
+    for quantity in range(1, ask + 1):
         ready, _ = dispatch.allocate(dispatch.supply(receipt, quantity))
         if len(ready) == len(dispatch.ids):
             minimum = quantity
             break
+    recommended = minimum or ask
+    preview = None
+    if lot["eligibility"] == "ELIGIBLE_BACKUP":
+        _, received, _, current = allocate_events(dispatch, receipt, recommended, lot)
+        preview = {
+            "lineId": receipt.line_id, "quantity": recommended,
+            "availableDate": receipt.available.isoformat(), "expirationDate": receipt.expiry.isoformat(),
+            "holdLotId": lot["lotId"], "receiptReady": len(received), "ready": len(current),
+            "lost": [key for key in dispatch.ids if key in received and key not in current],
+            "gained": [key for key in dispatch.ids if key in current and key not in received],
+        }
     return {
         "target": _order_brief(target_row),
         "scenarios": [one, two, full],
         "minimumToClearAll": minimum,
+        "recommendedQty": recommended,
+        "withHold": preview,
         "fullReady": full["ready"],
         "blocked": len(dispatch.ids) - len(dispatch.baseline),
     }
@@ -150,7 +163,7 @@ def _supplier_context(api):
     return report, rates
 
 
-def _candy_decision(dispatch, chase, rates, receipt):
+def _candy_decision(dispatch, chase, rates, receipt, shortfall):
     line, candidates = _recommend_line(chase, rates)
     line = _line_detail(dispatch, line)
     options = []
@@ -169,6 +182,7 @@ def _candy_decision(dispatch, chase, rates, receipt):
             "requestedDate": detail["requestedDate"],
             "carrierName": detail["carrierName"],
             "unlockableOrders": detail["unlockableOrders"],
+            "displacedOrders": detail["displacedOrders"],
             "minimumQualifiedQty": detail["minimumQualifiedQty"],
             "itemId": detail["itemId"],
             "itemName": detail["itemName"],
@@ -184,10 +198,6 @@ def _candy_decision(dispatch, chase, rates, receipt):
         and row["shipmentLineId"] != line["shipmentLineId"]
         and not row["etaPastSnapshot"]
     ]
-    shortfall = next(
-        (row for row in dispatch.overview()["bottlenecks"] if row["itemId"] == line["itemId"]),
-        None,
-    )
     blocked = len(dispatch.ids) - len(dispatch.baseline)
     same_supplier_text = ""
     if same_supplier_future:
@@ -196,10 +206,17 @@ def _candy_decision(dispatch, chase, rates, receipt):
             f" The other {line['supplierName']} lines ({specs}) share the same OTD "
             f"but are future-dated, so they sit outside the first pool."
         )
+    full = receipt["scenarios"][-1]
+    remaining = len(dispatch.ids) - full["ready"]
+    effect = (
+        f"With the full line, {len(full['entered'])} orders gain coverage, "
+        f"{len(full['displaced'])} lose it and {remaining} remain blocked."
+        if remaining else f"A full delivery covers all {blocked} blocked orders."
+    )
     line_basis = (
         f"{len(past_pool)} of {len(options)} in-transit lines are already past ETA. "
-        f"All {len(options)} unlock the same {blocked} blocked orders, so the engine considers the past-ETA pool first, "
-        f"then sorts by supplier OTD, ETA, order rank and quantity. {line['supplierName']} at "
+        f"{effect} Within the past-ETA pool, rank by newly covered orders, supplier OTD, ETA, "
+        f"order rank and quantity. {line['supplierName']} at "
         f"{rates.get(line['supplierId'], 0.0)}% OTD leads that pool; the {line['quantity']}-unit line is its only past-ETA line."
         + same_supplier_text
     )
@@ -208,10 +225,10 @@ def _candy_decision(dispatch, chase, rates, receipt):
         f"the only past-ETA line from {line['supplierName']}. Other {line['supplierName']} lines share its OTD but are future-dated."
     )
     why = [
-        f"{shortfall['itemName']} is the only bottleneck: {shortfall['demand']} demanded, "
+        f"{shortfall['itemName']}: {shortfall['demand']} demanded, "
         f"{shortfall['eligibleOnHand']} eligible, {shortfall['shortfall']} units short."
         if shortfall else f"{blocked} orders are blocked by {line['itemName']}.",
-        f"{len(candidates)} in-transit lines map to the blocked orders; each unlocks all {blocked}.",
+        effect,
         (
             f"The engine prefers lines already past ETA, then supplier OTD, ETA, order rank and quantity. "
             f"{line['supplierName']} at {rates.get(line['supplierId'], 0.0)}% OTD leads the past-ETA pool; "
@@ -232,15 +249,13 @@ def _candy_decision(dispatch, chase, rates, receipt):
         "id": "candy-canes",
         "priority": "now",
         "eyebrow": "Now",
-        "title": "Clear the Candy Canes blockage",
+        "title": "Chase the Candy Canes delivery" if remaining else "Clear the Candy Canes blockage",
         "subtitle": f"{blocked} orders · {shortfall['shortfall'] if shortfall else 0} units short · {len(candidates)} candidate lines",
         "recommendation": f"Chase {line['supplierName']} first.",
         "recommendationDetail": (
             f"The {line['quantity']}-unit line (ETA {line.get('eta', '')[:10]}) is the only "
             f"{line['supplierName']} line already past the snapshot ETA; its other lines are future-dated. "
-            f"All {len(options)} unlock the same {blocked} blocked orders, so the engine takes the past-ETA pool first "
-            f"and {line['supplierName']} leads it with {rates.get(line['supplierId'], 0.0)}% OTD. "
-            f"Ask for the full line, or at least {receipt['minimumToClearAll'] or 'enough'} units today."
+            f"Ask for {receipt['recommendedQty']} eligible units by {dispatch.pick_day.isoformat()}. {effect}"
         ),
         "lineBasis": line_basis,
         "lineBasisShort": line_basis_short,
@@ -248,7 +263,7 @@ def _candy_decision(dispatch, chase, rates, receipt):
             {"label": "Ready now", "value": len(dispatch.baseline)},
             {"label": "Blocked", "value": blocked},
             {"label": "Units short", "value": shortfall["shortfall"] if shortfall else 0},
-            {"label": "Full line clears", "value": blocked},
+            {"label": "Net ready gain", "value": full["ready"] - len(dispatch.baseline)},
         ],
         "why": why,
         "assumptions": chase.get("assumptions") or [],
@@ -537,10 +552,10 @@ def build_today(api, pick_day=None, weather_mode="demo"):
     hold = dispatch.simulate_lot_hold(HOLD_LOT)
     weather = api.weather.view(mode)
     line, candidates = _recommend_line(chase, rates)
-    receipt = _receipt_tradeoff(dispatch, line, pick)
-    candy = _candy_decision(dispatch, chase, rates, receipt)
+    bottleneck = next(row for row in overview["bottlenecks"] if row["itemId"] == line["itemId"])
+    receipt = _receipt_tradeoff(dispatch, line, pick, hold["lot"], bottleneck["shortfall"])
+    candy = _candy_decision(dispatch, chase, rates, receipt, bottleneck)
     summary = overview["summary"]
-    bottleneck = overview["bottlenecks"][0] if overview["bottlenecks"] else None
     past_eta = len([row for row in candidates if row.get("etaPastSnapshot")])
     situation = {
         "due": summary["dueOrders"],
@@ -548,8 +563,13 @@ def build_today(api, pick_day=None, weather_mode="demo"):
         "blocked": summary["blocked"],
         "baskets": summary["totalBaskets"],
         "bottleneck": bottleneck,
+        "bottlenecks": overview["bottlenecks"],
         "pastEtaLines": past_eta,
         "headline": (
+            f"{summary['blocked']} of {summary['dueOrders']} orders are blocked across "
+            f"{len(overview['bottlenecks'])} shortages. {summary['dueOrders'] - receipt['fullReady']} "
+            f"remain blocked even if the full {candy['line']['itemName']} line arrives."
+            if receipt["minimumToClearAll"] is None else
             f"{summary['blocked']} of {summary['dueOrders']} orders are blocked by "
             f"{bottleneck['itemName'] if bottleneck else 'one item'}. "
             f"{past_eta} lines are past ETA. Any one could clear the shortage if it arrives in time."
@@ -686,11 +706,15 @@ def build_artifact(api, kind, params=None, pick_day=None, weather_mode="demo"):
                 available_date = date.fromisoformat(str(raw_available))
             except ValueError as error:
                 raise RequestError("INVALID_DATE", "availableDate must be YYYY-MM-DD") from error
-        timing = "today" if available_date.isoformat() == pick else f"on {available_date.isoformat()}"
+        timing = f"on {available_date.isoformat()}"
+        requested = f"{ask_qty} unit" if ask_qty == 1 else f"{ask_qty} units"
         params = {"lineId": line["shipmentLineId"], "askQty": ask_qty, "availableDate": available_date.isoformat()}
-        threshold = candy["receipt"]["minimumToClearAll"] or shortfall_units
+        threshold = candy["receipt"]["minimumToClearAll"]
         coverage = (
             f"Clearing all {today['situation']['blocked']} blocked orders requires {threshold} eligible units by {pick}."
+            if threshold is not None else
+            f"Even the full line by {pick} would leave "
+            f"{today['situation']['due'] - candy['receipt']['fullReady']} orders blocked."
         )
 
     if kind == "standup-brief":
@@ -698,16 +722,13 @@ def build_artifact(api, kind, params=None, pick_day=None, weather_mode="demo"):
         sections = [
             {"heading": "The situation", "blocks": [{"type": "ul", "items": [
                 f"{today['situation']['due']} orders due; {today['situation']['ready']} ready; {today['situation']['blocked']} blocked.",
-                f"Only bottleneck: {today['situation']['bottleneck']['itemName']} — "
-                f"{today['situation']['bottleneck']['eligibleOnHand']} eligible vs "
-                f"{today['situation']['bottleneck']['demand']} demanded "
-                f"({today['situation']['bottleneck']['shortfall']} short)."
-                if today["situation"]["bottleneck"] else "No material bottleneck is reported.",
+                *[f"{gap['itemName']}: {gap['eligibleOnHand']} eligible vs {gap['demand']} demanded "
+                  f"({gap['shortfall']} short)." for gap in today["situation"]["bottlenecks"]],
                 f"Supplier OTD: {today['situation']['stats'][3]['value']} against committed dates.",
             ]}]},
             {"heading": "What I am doing", "blocks": [{"type": "ol", "items": [
                 f"Follow up with {line['supplierName']} on the {line['quantity']}-unit line. "
-                f"Request {ask_qty} units for {available_date.isoformat()}. {coverage}",
+                f"Request {requested} for {available_date.isoformat()}. {coverage}",
                 hold["recommendationDetail"],
                 policy["recommendationDetail"],
             ]}]},
@@ -727,22 +748,23 @@ def build_artifact(api, kind, params=None, pick_day=None, weather_mode="demo"):
                          today["scenario"], params)
 
     if kind == "chase-message":
+        balance = int(line["quantity"]) - ask_qty
+        remaining = "the last unit" if balance == 1 else f"the remaining {balance} units"
+        remainder = f" When can we expect {remaining}?" if balance else ""
         sections = [
             {"heading": "Message", "blocks": [
                 {"type": "p", "text": f"To: {line['supplierName']}"},
-                {"type": "p", "text": f"Subject: Delivery follow-up for PO {po} — {ask_qty} units of {line['itemName']} needed {timing}"},
+                {"type": "p", "text": f"Subject: Delivery follow-up for PO {po} — {requested} of {line['itemName']} needed {timing}"},
                 {"type": "p", "text": (
                     f"Hello {line['supplierName']} team, I am following up on PO {po} / shipment {line['shipmentId']}, "
                     f"committed for {committed}. The line is still showing in transit with ETA {eta}."
                 )},
                 {"type": "p", "text": (
-                    f"We have {today['situation']['blocked']} gift-basket orders blocked on {line['itemName']}. "
-                    f"{coverage} Can you confirm {ask_qty} units can be delivered {timing}, "
-                    f"with the balance confirmed?"
+                    f"Can you deliver {requested} of {line['itemName']} {timing}? "
+                    f"Please confirm the arrival time and lot expiry date.{remainder}"
                 )},
                 {"type": "p", "text": (
-                    f"If {ask_qty} units are not possible, tell me the earliest partial quantity and time. "
-                    "I need to decide which promises to protect."
+                    "If you can only make a partial delivery, please let us know how many units can arrive and when."
                 )},
             ]},
             {"heading": "Line facts", "blocks": [{"type": "table", "headers": ["Field", "Value"], "rows": [
@@ -751,12 +773,13 @@ def build_artifact(api, kind, params=None, pick_day=None, weather_mode="demo"):
                 ["Shipment", line["shipmentId"]],
                 ["Shipment line", line["shipmentLineId"]],
                 ["Line quantity", f"{line['quantity']} units"],
-                ["Ask quantity", f"{ask_qty} units"],
+                ["Ask quantity", requested],
                 ["Requested arrival", available_date.isoformat()],
                 ["ETA", eta],
                 ["Committed", committed],
                 ["Carrier", line.get("carrierName") or "not recorded"],
-                ["Full line potential", f"{line['unlockableOrders']} blocked orders"],
+                ["Internal coverage check", coverage],
+                ["Full line potential", f"{line['unlockableOrders']} newly covered, {line['displacedOrders']} displaced"],
             ]}]},
             {"heading": "Boundary", "blocks": [{"type": "note", "text": (
                 "Draft generated from the pinned December 11 snapshot. Read-only simulation; "
@@ -937,7 +960,8 @@ def partner_ask(api, question, pick_day=None, weather_mode="demo", session_id=No
     line = today["decisions"][0]["line"]
     candy = today["decisions"][0]
     prepared_line = (
-        f"Prepared partner context: all {len(candy['options'])} lines unlock {today['situation']['blocked']}. "
+        f"Prepared partner context: {today['situation']['headline']} "
+        f"{candy['receipt']['scenarios'][-1]['note']} "
         f"Recommended: {line['supplierName']} {line['quantity']} (ETA {(line.get('eta') or '')[:10]}), the only "
         f"past-ETA {line['supplierName']} line; its other lines are future-dated. Rule: past-ETA first, then "
         f"unlockable orders, highest supplier OTD, ETA, rank, quantity. OTD is the first differentiator; "

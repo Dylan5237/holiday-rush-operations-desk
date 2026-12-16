@@ -78,8 +78,11 @@ def warehouse_overview(dispatch, suppliers, tables):
     for lots in dispatch.lots.values():
         for row in lots:
             stock[dispatch.lot_status(row)] += 1
+    allocation = dispatch.overview()
     return {
-        "context": dispatch.context(), "dispatch": dispatch.summary(dispatch.baseline, dispatch.baseline),
+        "context": allocation["context"], "dispatch": allocation["summary"],
+        "bottlenecks": allocation["bottlenecks"],
+        "blockedOrders": [row for row in allocation["orders"] if not row["ready"]],
         "supplierOtd": suppliers.report("committed")["overall"], "stock": dict(stock),
         "references": {"forecastRows": len(tables["demandPlan"]), "thresholdRows": len(tables["inventoryThresholds"])},
     }

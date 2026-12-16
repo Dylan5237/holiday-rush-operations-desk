@@ -55,7 +55,7 @@ docker cp "$ARCHIVE" hr06site-sco-1:/tmp/holiday-rush-sco-0.6.0.tgz
 docker exec -it hr06site-sco-1 iris session IRIS
 ```
 
-[Enable IPM in SC](ipm.md#enable-ipm-in-the-sc-namespace), then load the archive in that namespace. A bootstrap downgrade warning can leave IPM 0.10.7 installed. Check its version in both namespaces before continuing.
+[Enable IPM in SC](ipm.md#enable-ipm-in-the-sc-namespace), then load the archive in that namespace. A bootstrap downgrade warning can leave IPM 0.10.7 installed. Keep 0.10.7 and explicitly run the SC mapping step in the IPM guide even if the version output already lists SC.
 
 ```objectscript
 zn "SC"

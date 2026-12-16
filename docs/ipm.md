@@ -17,14 +17,15 @@ zn "%SYS"
 do $system.OBJ.Load($system.Util.InstallDirectory()_"dist/install/misc/zpm.xml","ck")
 ```
 
-On the pinned image, the bootstrap can report a downgrade warning after installing IPM `0.10.7`. Check `zpm "version"` in `%SYS` before rerunning the installer. If it reports version `0.10.7`, proceed with mapping into `SC`.
+On the pinned image, the bootstrap can finish with `Cannot downgrade zpm from version 0.10.7 to 0.10.5`. Check `zpm "version"` in `%SYS`. If 0.10.7 is present, keep that version. Stop and investigate any other installation error.
 
-Enable IPM in `SC` if it is installed only in `%SYS`:
+**Explicitly map IPM into SC on this fresh instance**, even if `zpm "version"` already lists SC. The version listing alone does not prove the module document handler is registered. Skipping the mapping can cause `User defined document 'holiday-rush-sco.ZPM' not supported`.
 
 ```objectscript
 zn "%SYS"
 zpm "enable -map -ns SC"
 zn "SC"
+zpm "version"
 ```
 
 ### Install from the public registry
@@ -88,9 +89,12 @@ Open [the workbench](http://127.0.0.1:58174/). Start in Warehouse Overview, then
 
 ## Build the archive
 
-After loading the 0.6.0 source package, write the archive to a directory writable by IRIS.
+Build in a **separate, clean** SCO instance with IPM mapped to SC. Load the 0.6.0 source root and package it before initialization. `RegisterApi()` creates a weather event SQL view at runtime. Packaging an initialized instance can include a generated class for this view. Write the archive to a directory writable by IRIS.
 
 ```objectscript
+zn "SC"
+zpm "load /path/to/holiday-rush-source"
+zpm "list holiday-rush-sco"
 zpm "package -p /writable/path/holiday-rush-sco-0.6.0/ holiday-rush-sco"
 ```
 

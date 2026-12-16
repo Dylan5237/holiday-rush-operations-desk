@@ -61,7 +61,7 @@ zpm "list holiday-rush-sco"
 
 Confirm `0.6.0`. Follow the [IPM guide](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.6.0/docs/ipm.md) to initialize data, analytics, REST and the Production. Serve the UI from the matching source. Community registry availability depends on Open Exchange approval.
 
-[What changed](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.6.0/docs/release-notes-0.6.0.md) · [Verification](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.6.0/docs/final-validation.md) · [API](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.6.0/docs/api.md) · [Reporting scope](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.6.0/docs/analytics.md) · [Contest](https://community.intersystems.com/post/intersystems-programming-contest-holiday-rush-supply-chain)
+[What changed](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/main/docs/release-notes-0.6.0.md) · [Verification](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.6.0/docs/final-validation.md) · [API](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.6.0/docs/api.md) · [Reporting scope](https://github.com/Dylan5237/holiday-rush-operations-desk/blob/v0.6.0/docs/analytics.md) · [Contest](https://community.intersystems.com/post/intersystems-programming-contest-holiday-rush-supply-chain)
 
 ### Development with the pinned CSV files
 

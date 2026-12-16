@@ -83,6 +83,7 @@ async function run(browser) {
     await click(owner,'start');
     await status(owner,'Queued');
     await clean(owner);
+    assert.match(await owner.text('.jp-records'),/Pick day 2026-12-14/);
     await owner.shot('02-queued');
     const cookies = (await owner.ctx.cookies(shift)).filter(c => c.name.startsWith('__Secure-HRShift'));
     assert.equal(cookies.length,1);
@@ -248,6 +249,7 @@ async function run(browser) {
     await redeem(reader,updated);
     await reader.click('button[aria-label="切换为简体中文"]');
     await status(reader,'已确认交接');
+    assert.match(await reader.text('.jp-records'),/拣货日 2026-12-14/);
     assert.equal(await reader.text('.today-readonly-note'),'ERP 只读');
     assert.match(await reader.text('.jp-native-proof'),/最多覆盖 134 单/);
     for (const [width,height] of [[1280,720],[1024,768],[390,844]]) {
@@ -284,10 +286,16 @@ async function run(browser) {
       assert.equal((await ui.ctx.cookies(shift)).filter(c=>c.name.startsWith('__Secure-HRShift')).length,0);
     }
     // Inject admission failures only. Open and leave still use the real session.
-    for (const [code, hint] of [['SHIFT_QUEUE','No run was added'], ['SHIFT_RATE','try again shortly'],
+    const reset = new Date(Math.ceil((Date.now()+60000)/60000)*60000).toISOString();
+    const clock = await owner.page.evaluate(t => {
+      const d = new Date(t);
+      return [d.getHours(),d.getMinutes()].map(n=>String(n).padStart(2,'0')).join(':');
+    },reset);
+    for (const [code, hint, retryAt] of [['SHIFT_QUEUE','No run was added'],
+      ['SHIFT_RATE','Try again at '+clock,reset], ['SHIFT_RATE','try again shortly','invalid'],
       [null,'try again shortly'], ['SHIFT_LIMIT','Native analysis limit reached']]) {
       const limit = route => route.request().postDataJSON()?.action === 'start'
-        ? route.fulfill(code ? {status:429,json:{error:{code}}} : {status:429,body:'Too many requests'})
+        ? route.fulfill(code ? {status:429,json:{error:{code,retryAt}}} : {status:429,body:'Too many requests'})
         : route.continue();
       await owner.page.route(shift,limit);
       await click(owner,'start');
@@ -296,7 +304,7 @@ async function run(browser) {
       assert.equal(await owner.at(cmd('start')).count(),code === 'SHIFT_LIMIT' ? 0 : 1);
       assert.ok(await owner.at(cmd('recover')).isVisible());
       assert.deepEqual(errors.splice(0),['429 '+new URL(shift).pathname]);
-      await owner.shot('limit-'+(code || 'gateway'));
+      await owner.shot('limit-'+(retryAt === reset ? 'timed' : code || 'gateway'));
     }
     await owner.click('[data-jpolicy="current"]');
     await owner.result(4,135);

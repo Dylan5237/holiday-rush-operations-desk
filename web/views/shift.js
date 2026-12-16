@@ -165,7 +165,7 @@ export function createShiftReview({ tr, advanceNotice, refresh, current, restore
         state === 'ready' ? tr('Ready for your review · no changes made to ERP', '可人工复核 · 业务数据未变更') :
         tr('SCO did not verify the plan. Confirmation blocked.', '原生核验未通过，禁止确认。')}</strong>
         ${record.runId && same ? `<div class="jp-records">
-          <span>${esc(record.nativeStatus)} · ${esc(record.scenario.context.pickDay)} · ${esc(record.decisionId.slice(0,10))}</span>
+          <span>${esc(record.nativeStatus)} · ${tr('Pick day','拣货日')} ${esc(record.scenario.context.pickDay)} · ${esc(record.decisionId.slice(0,10))}</span>
           <label><input type="checkbox" data-jaudit> ${tr('Show SCO record IDs', '显示 SCO 记录编号')}</label>
           <code class="jp-native-id">SCO ${esc(record.runId)} · ${esc(record.decisionId)}</code>
         </div>` : ''}
@@ -196,9 +196,15 @@ export function createShiftReview({ tr, advanceNotice, refresh, current, restore
     </section>`;
   }
 
-  function explain(code) {
+  function explain(code, retryAt) {
     if (code === 'SHIFT_QUEUE') return tr('SCO is busy. No run was added. Try again later or use the joint plan now.',
       'SCO 队列已满，本次未提交。可稍后再试，或直接使用当前联合测算。');
+    if (code === 'SHIFT_RATE' && Number.isFinite(retryAt)) {
+      const local = new Date(retryAt).toLocaleTimeString(tr('en-GB','zh-CN'), {
+        hour:'2-digit', minute:'2-digit', hourCycle:'h23', timeZoneName:'short',
+      });
+      return tr(`Temporary request limit. Try again at ${local}.`, `请求暂时受限，请于 ${local} 重试。`);
+    }
     if (code === 'SHIFT_RATE') return tr('Temporary request limit. Please try again shortly.',
       '请求暂时受限，请稍后重试。');
     if (code === 'SHIFT_LIMIT') return tr('Native analysis limit reached. Joint planning remains available.',
@@ -329,7 +335,7 @@ export function createShiftReview({ tr, advanceNotice, refresh, current, restore
       if (site) needsCheck = true;
       if (generation === turn) {
         if (op === 'start' && err.message === 'SHIFT_LIMIT') exhausted = true;
-        else error = op === 'restore' && !err.status ? err.message : explain(err.message);
+        else error = op === 'restore' && !err.status ? err.message : explain(err.message, err.retryAt);
         if (transfer) mode = 'transfer';
       }
     } finally {

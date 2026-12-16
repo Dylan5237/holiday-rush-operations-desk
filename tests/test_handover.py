@@ -13,6 +13,7 @@ from rehearsal.site_api import (
     OWNER_TTL,
     READ_TTL,
     Site,
+    iso,
     parse,
 )
 from rush.data import RequestError
@@ -53,6 +54,7 @@ class Handover(unittest.TestCase):
         with self.assertRaises(RequestError) as failure:
             fn(*args)
         self.assertEqual(failure.exception.code, code)
+        return failure.exception
 
     def test_exact_origin_and_closed_verb_contract(self):
         for name in ("https://localhost:58715", "https://warehouse.example"):
@@ -173,9 +175,18 @@ class Handover(unittest.TestCase):
         self.error("SHIFT_RATE", Site(self.db, self.now).capacity, "192.0.2.1")
         for i in range(MAX_PER_MINUTE - MAX_PER_ADDRESS):
             self.site.capacity("192.0.2.2")
-        self.error("SHIFT_RATE", self.site.capacity, "192.0.2.3")
+        self.site.now += 59
+        minute = self.error("SHIFT_RATE", self.site.capacity, "192.0.2.3")
+        both = self.error("SHIFT_RATE", self.site.capacity, "192.0.2.1")
+        self.assertEqual(minute.retry_at, iso(self.now + 60))
+        self.assertEqual(both.retry_at, iso(self.now + 300))
+        self.site.now = self.now + 60
+        self.site.capacity("192.0.2.3", reserve=False)
+        self.site.now = self.now + 299
+        address = self.error("SHIFT_RATE", self.site.capacity, "192.0.2.1")
+        self.assertEqual(address.retry_at, iso(self.now + 300))
         self.assertEqual(self.db["total"], MAX_PER_MINUTE)
-        self.site.now += 300
+        self.site.now = self.now + 300
         self.site.capacity("192.0.2.1")
         self.db["total"] = MAX_RUNS
         self.error("SHIFT_LIMIT", Site(self.db, self.now + 3600).capacity, "192.0.2.1")

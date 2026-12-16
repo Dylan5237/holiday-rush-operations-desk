@@ -57,6 +57,9 @@ export function shiftSession() {
       if (!res.ok || !record?.state) {
         const error = new Error(record?.error?.code || (res.status === 429 ? 'SHIFT_RATE' : 'SHIFT_UNAVAILABLE'));
         error.status = res.status;
+        if (res.status === 429 && typeof record?.error?.retryAt === 'string') {
+          error.retryAt = Date.parse(record.error.retryAt);
+        }
         throw error;
       }
       return record;

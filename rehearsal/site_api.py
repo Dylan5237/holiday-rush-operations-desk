@@ -46,6 +46,12 @@ def iso(epoch):
     return datetime.fromtimestamp(epoch, timezone.utc).isoformat()
 
 
+class ShiftRateLimit(RequestError):
+    def __init__(self, retry_at):
+        super().__init__("SHIFT_RATE", "Temporary request limit. Please try again shortly.", 429)
+        self.retry_at = iso(retry_at)
+
+
 def denied():
     raise RequestError("SHIFT_DENIED", "Access is unavailable or expired.", 403)
 
@@ -129,10 +135,11 @@ class Site:
             raise RequestError(
                 "SHIFT_LIMIT", "Native analysis limit reached. Joint planning remains available.", 429
             )
-        if int(db["starts"] or 0) >= MAX_PER_MINUTE or int(db[address_key] or 0) >= MAX_PER_ADDRESS:
-            raise RequestError(
-                "SHIFT_RATE", "Temporary request limit. Please try again shortly.", 429
-            )
+        # The five-minute window always ends at or after the current minute.
+        if int(db[address_key] or 0) >= MAX_PER_ADDRESS:
+            raise ShiftRateLimit((window + 1) * 300)
+        if int(db["starts"] or 0) >= MAX_PER_MINUTE:
+            raise ShiftRateLimit((minute + 1) * 60)
         # Count native jobs under the submission lock, including withdrawn work.
         require(
             queue_depth() < MAX_IN_FLIGHT,
@@ -376,6 +383,8 @@ def exchange(raw, slot, cookie, address):
     except RequestError as exc:
         status = exc.status
         body = {"error": {"code": exc.code, "message": str(exc)}}
+        if isinstance(exc, ShiftRateLimit):
+            body["error"]["retryAt"] = exc.retry_at
     return json.dumps(
         {"code": status, "status": f"{status} {HTTPStatus(status).phrase}", "body": body, **extra},
         separators=(",", ":"),

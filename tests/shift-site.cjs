@@ -283,6 +283,25 @@ async function run(browser) {
       await ui.at(cmd('start')).waitFor();
       assert.equal((await ui.ctx.cookies(shift)).filter(c=>c.name.startsWith('__Secure-HRShift')).length,0);
     }
+    // Inject admission failures only. Open and leave still use the real session.
+    for (const [code, hint] of [['SHIFT_QUEUE','No run was added'], ['SHIFT_RATE','try again shortly'],
+      [null,'try again shortly'], ['SHIFT_LIMIT','Native analysis limit reached']]) {
+      const limit = route => route.request().postDataJSON()?.action === 'start'
+        ? route.fulfill(code ? {status:429,json:{error:{code}}} : {status:429,body:'Too many requests'})
+        : route.continue();
+      await owner.page.route(shift,limit);
+      await click(owner,'start');
+      await owner.at('.jp-shift:has-text("'+hint+'")').waitFor();
+      await owner.page.unroute(shift,limit);
+      assert.equal(await owner.at(cmd('start')).count(),code === 'SHIFT_LIMIT' ? 0 : 1);
+      assert.ok(await owner.at(cmd('recover')).isVisible());
+      assert.deepEqual(errors.splice(0),['429 '+new URL(shift).pathname]);
+      await owner.shot('limit-'+(code || 'gateway'));
+    }
+    await owner.click('[data-jpolicy="current"]');
+    await owner.result(4,135);
+    assert.equal(await owner.at(cmd('start')).count(),0);
+    note('Queue, temporary throttling, gateway 429 and exhausted capacity preserve recovery and planning');
     await owner.page.route(shift,route=>route.abort());
     await owner.page.reload();
     await owner.click('.jp-entry');

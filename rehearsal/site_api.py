@@ -113,7 +113,7 @@ class Site:
             "expires": formatdate(end, usegmt=True),
         }
 
-    def budget(self, address, *, reserve=True):
+    def capacity(self, address, *, reserve=True):
         # Keep only this five-minute window's pseudonymous address counters.
         db = self.db
         minute, window = self.now // 60, self.now // 300
@@ -124,16 +124,15 @@ class Site:
             db["minute"] = minute
             db["starts"] = 0
         addr = self.sign("rate", f"{window}/{address}")
-        limits = [(("total",), MAX_RUNS), (("starts",), MAX_PER_MINUTE), (("address", addr), MAX_PER_ADDRESS)]
-        if any(int(db[path] or 0) >= limit for path, limit in limits):
+        address_key = ("address", addr)
+        if int(db["total"] or 0) >= MAX_RUNS:
             raise RequestError(
-                "SHIFT_LIMIT", "Native runs are limited. Joint planning is still available.", 429
+                "SHIFT_LIMIT", "Native analysis limit reached. Joint planning remains available.", 429
             )
-        if reserve:
-            for path, _ in limits:
-                db[path] = int(db[path] or 0) + 1
-
-    def capacity(self, address, *, reserve):
+        if int(db["starts"] or 0) >= MAX_PER_MINUTE or int(db[address_key] or 0) >= MAX_PER_ADDRESS:
+            raise RequestError(
+                "SHIFT_RATE", "Temporary request limit. Please try again shortly.", 429
+            )
         # Count native jobs under the submission lock, including withdrawn work.
         require(
             queue_depth() < MAX_IN_FLIGHT,
@@ -141,7 +140,9 @@ class Site:
             "SHIFT_QUEUE",
             429,
         )
-        self.budget(address, reserve=reserve)
+        if reserve:
+            for path in (("total",), ("starts",), address_key):
+                db[path] = int(db[path] or 0) + 1
 
     def drop_ticket(self, record, kind):
         ticket = record.pop(kind + "Ticket", None)

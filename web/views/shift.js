@@ -5,7 +5,7 @@ export function createShiftReview({ tr, advanceNotice, refresh, current, restore
   const session = shiftSession();
   const site = session.secure;
   let enabled = false, record = null, waiting = false, needsCheck = false;
-  let checkedUntil = 0, accessLost = false;
+  let checkedUntil = 0, accessLost = false, exhausted = false;
   let mode = '', error = '', message = '', manual = '', timer = null, checks = 0, generation = 0;
   session.discover().then(value => {
     enabled = value;
@@ -59,7 +59,7 @@ export function createShiftReview({ tr, advanceNotice, refresh, current, restore
     const transfer = site && mode === 'transfer';
     const label = transfer ? tr('Owner recovery code', '负责人恢复码') : tr('Read-only handover code','只读交接码');
     return `<div class="jp-shift-actions">
-      ${allowed ? button('start',tr('Run in SCO','在 SCO 中复算'),true) :
+      ${exhausted ? `<strong class="jp-capacity" role="status">${esc(explain('SHIFT_LIMIT'))}</strong>` : allowed ? button('start',tr('Run in SCO','在 SCO 中复算'),true) :
         `<span>${tr('Choose a feasible plan in Synthetic replay to run SCO.', '请选择合成回放中的可行方案。')}</span>`}
       <input type="password" autocomplete="off" spellcheck="false" data-shift-key placeholder="${label}" aria-label="${label}" maxlength="80">
       ${button('recover',transfer ? tr('Take over','接管演练') : tr('Open read-only handover','打开只读交接'))}
@@ -159,8 +159,8 @@ export function createShiftReview({ tr, advanceNotice, refresh, current, restore
         stale && matching ? tr('Check SCO again before using this handover.', '请刷新 SCO 状态后再使用这份交接。') :
         stale ? tr('Different inputs. This plan is unapproved. Restore the saved inputs or explore changes in a new tab.',
           '条件已变，当前方案未获确认。若要保留原交接，请在新标签页中设置新条件并复核。') :
-        pending ? tr('Queued in SCO. The worker checks about every 30 seconds. Keep this tab and check back later.',
-          '已进入 SCO 队列，通常每 30 秒处理一项。请保留当前标签页，稍后可刷新状态。') :
+        pending ? tr('Queued in SCO. You can review the plan while you wait. Keep this tab open.',
+          '已进入 SCO 队列，等待期间可继续查看方案。请保留当前标签页。') :
         final ? tr('Confirmed for handover · inspection still pending', '已确认交接 · 现场检查仍待完成') :
         state === 'ready' ? tr('Ready for your review · no changes made to ERP', '可人工复核 · 业务数据未变更') :
         tr('SCO did not verify the plan. Confirmation blocked.', '原生核验未通过，禁止确认。')}</strong>
@@ -199,8 +199,10 @@ export function createShiftReview({ tr, advanceNotice, refresh, current, restore
   function explain(code) {
     if (code === 'SHIFT_QUEUE') return tr('SCO is busy. No run was added. Try again later or use the joint plan now.',
       'SCO 队列已满，本次未提交。可稍后再试，或直接使用当前联合测算。');
-    if (code === 'SHIFT_LIMIT') return tr('SCO is at its exercise limit. You can still compare plans here.',
-      'SCO 本轮演练已达上限。仍可在本页比较方案。');
+    if (code === 'SHIFT_RATE') return tr('Temporary request limit. Please try again shortly.',
+      '请求暂时受限，请稍后重试。');
+    if (code === 'SHIFT_LIMIT') return tr('Native analysis limit reached. Joint planning remains available.',
+      '本实例的原生分析名额已用完，仍可使用联合决策。');
     if (code === 'CONFLICT' || code === 'STALE_DECISION' || code === 'WITHDRAWN') {
       return tr('The decision or access changed. Check status before continuing.', '决策或权限已变化，请先刷新状态。');
     }
@@ -326,7 +328,8 @@ export function createShiftReview({ tr, advanceNotice, refresh, current, restore
       // A lost reply is not a sign-out. Hide the evidence until a fresh server check.
       if (site) needsCheck = true;
       if (generation === turn) {
-        error = op === 'restore' && !err.status ? err.message : explain(err.message);
+        if (op === 'start' && err.message === 'SHIFT_LIMIT') exhausted = true;
+        else error = op === 'restore' && !err.status ? err.message : explain(err.message);
         if (transfer) mode = 'transfer';
       }
     } finally {

@@ -65,8 +65,10 @@ async function desk(browser, width = 1440, height = 920) {
   const result = async (q, count) => {
     await page.waitForFunction(([amount, n]) => {
       const header = document.querySelector('.jp-head h2')?.innerText || '';
-      return header.includes('Cover ' + n + ' orders with ' + amount + ' extra unit')
-        || header.includes('追加 ' + amount + ' 份，覆盖 ' + n + ' 单');
+      const supply = document.querySelector('.jp-requirement')?.innerText || '';
+      const quantity = amount ? supply.startsWith(amount + ' extra unit') || supply.includes('追加 ' + amount + ' 份')
+        : /No additional supply needed|无需追加补货/.test(supply);
+      return quantity && (header.includes('Cover ' + n + ' orders') || header.includes('覆盖 ' + n + ' 单'));
     }, [q,count]);
   };
   const edit = async (name, value) => {
@@ -109,6 +111,8 @@ async function run(browser) {
     assert.match(await text('.jp-proof'), /#113 Main Street Market/);
     assert.match(await text('.jp-early'), /2026-12-17.*2026-12-14/);
     assert.match(await text('.jp-interaction'), /predicts 139.*131/);
+    assert.match(await text('.jp-head h2'), /Keep 82 overdue promises/);
+    assert.match(await text('.jp-requirement'), /1 extra unit of Gingerbread Cookies needed by 2026-12-14/);
     await shot('joint-monday');
     assert.deepEqual(await page.locator('[data-jgoal] span').allTextContents(),['+0','+1','+4','+7','+11','+15','+19']);
     await click('[data-jgoal="136"]');
@@ -117,6 +121,7 @@ async function run(browser) {
     await result(1,135);
     await click('[data-jpolicy="maximum"]');
     await result(0,135);
+    assert.match(await text('.jp-head h2'), /Maximize count/);
     assert.ok(await at('.jp-proof .is-risk[data-jlist="overdueLost"]').isVisible());
     await click('[data-jlist="overdueLost"]');
     assert.match(await text('.jp-orders'),/#74.*Hilltop General Store/s);

@@ -160,19 +160,25 @@ class Handover(unittest.TestCase):
         depth.return_value -= 1
         self.assertEqual(start(second)["role"], "owner")
         self.assertEqual(self.db["total"], 2)
+        self.db["total"] = MAX_RUNS
+        depth.return_value = MAX_IN_FLIGHT
+        self.error("SHIFT_LIMIT", start, self.new_tab())
+        self.assertEqual(start(first), first_record)
+        self.assertEqual(self.db["total"], MAX_RUNS)
 
-    def test_limits_survive_fresh_workers_and_preserve_existing_access(self):
+    @patch("rehearsal.site_api.queue_depth", return_value=0)
+    def test_limits_survive_fresh_workers_and_preserve_existing_access(self, depth):
         for _ in range(MAX_PER_ADDRESS):
-            self.site.budget("192.0.2.1")
-        self.error("SHIFT_LIMIT", Site(self.db, self.now).budget, "192.0.2.1")
+            self.site.capacity("192.0.2.1")
+        self.error("SHIFT_RATE", Site(self.db, self.now).capacity, "192.0.2.1")
         for i in range(MAX_PER_MINUTE - MAX_PER_ADDRESS):
-            self.site.budget("192.0.2.2")
-        self.error("SHIFT_LIMIT", self.site.budget, "192.0.2.3")
+            self.site.capacity("192.0.2.2")
+        self.error("SHIFT_RATE", self.site.capacity, "192.0.2.3")
         self.assertEqual(self.db["total"], MAX_PER_MINUTE)
         self.site.now += 300
-        self.site.budget("192.0.2.1")
+        self.site.capacity("192.0.2.1")
         self.db["total"] = MAX_RUNS
-        self.error("SHIFT_LIMIT", Site(self.db, self.now + 3600).budget, "192.0.2.1")
+        self.error("SHIFT_LIMIT", Site(self.db, self.now + 3600).capacity, "192.0.2.1")
         self.assertEqual(self.db["total"], MAX_RUNS)
         self.assertTrue(self.site.session(*self.new_tab()))
 

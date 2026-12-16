@@ -55,7 +55,7 @@ export function shiftSession() {
       });
       const record = await res.json().catch(() => null);
       if (!res.ok || !record?.state) {
-        const error = new Error(record?.error?.code || (res.status === 429 ? 'SHIFT_LIMIT' : 'SHIFT_UNAVAILABLE'));
+        const error = new Error(record?.error?.code || (res.status === 429 ? 'SHIFT_RATE' : 'SHIFT_UNAVAILABLE'));
         error.status = res.status;
         throw error;
       }

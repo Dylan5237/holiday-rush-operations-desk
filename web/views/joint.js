@@ -448,13 +448,24 @@ export function createJointDesk({ host, getSeed, getData, onChange, onBack, onAs
     }
   }
 
+  function planTitle(r) {
+    const count = r.minimum.plan.ready;
+    const { policy, protectOrderIds } = r.scenario;
+    const pins = protectOrderIds.length;
+    const overdue = r.basis.overdue.length;
+    const label = policy === 'overdue' && overdue && !pins
+      ? tr(`Keep ${overdue} overdue promises`, `保住 ${overdue} 笔逾期承诺`)
+      : pins ? tr(`Protect ${r.locked.length} orders`, `保护 ${r.locked.length} 单`) : nameOf(policy);
+    return tr(`Cover ${count} orders · ${label}`, `覆盖 ${count} 单 · ${label}`);
+  }
+
   function render() {
     if (!visible) return;
     host.classList.add('jp-active');
     host.classList.remove('has-review-footer', 'jp-pending');
     const r = result, best = r?.minimum, canUse = live() && best?.feasible;
     const heading = !r ? tr('Joint dispatch plan', '联合履约决策') : canUse ?
-      tr(`Cover ${best.plan.ready} orders with ${best.quantity} extra unit${best.quantity === 1 ? '' : 's'}`, `追加 ${best.quantity} 份，覆盖 ${best.plan.ready} 单`) :
+      planTitle(r) :
       tr('Target beyond this supply limit', '当前补货条件无法达到目标');
     const edit = host.querySelector('.jp-inputs');
     if (edit && !failure) expanded = edit.open;
@@ -464,7 +475,11 @@ export function createJointDesk({ host, getSeed, getData, onChange, onBack, onAs
       <header class="jp-head">
         <div><button class="jp-link" data-jact="back">← ${tr('Back', '返回')}</button>
           <span>${tr('Joint plan', '联合决策')} · ${esc(getSeed().pickDay)} · ${r ? r.decisionId.slice(0,10) : '…'}</span>
-          <h2>${heading}</h2></div>
+          <h2>${heading}</h2>
+          ${canUse ? `<p class="jp-requirement">${best.quantity ? tr(
+            `${best.quantity} extra unit${best.quantity === 1 ? '' : 's'} of ${esc(sku(r.relief))} needed by ${esc(r.relief.availableDate)}`,
+            `需在 ${esc(r.relief.availableDate)} 前追加 ${best.quantity} 份${esc(sku(r.relief))}`) :
+            tr('No additional supply needed', '无需追加补货')}</p>` : ''}</div>
         <div class="jp-buttons">
           ${r ? shift.shortcut() : ''}
           <button class="btn btn-secondary btn-sm" data-jact="ask" ${live() ? '' : 'disabled'}>${tr('Ask Partner','询问助手')}</button>
@@ -524,6 +539,7 @@ export function createJointDesk({ host, getSeed, getData, onChange, onBack, onAs
       invalidate();
       busy = true;
       host.classList.add('jp-pending');
+      host.querySelector('.jp-requirement')?.remove();
       host.querySelector('.jp-head h2').textContent = tr('Check the new inputs', '正在核对新条件');
       host.querySelectorAll('.jp-buttons button, .jp-grid button').forEach(el => { el.disabled = true; });
       host.querySelectorAll('.jp-ledger, .jp-shift').forEach(el => { el.inert = true; });

@@ -739,6 +739,7 @@ tbody tr.is-focused-lot td { background: #EFF6FF !important; box-shadow: inset 2
 }
 .today-joint-prompt:hover { border-color: var(--brand-accent); }
 .today-joint-prompt b { color: var(--brand-accent); flex-shrink: 0; }
+.today-test-target .today-link { margin-inline-start: 10px; }
 .today-test-target, .today-partial {
   margin: 12px 0 0;
   line-height: 1.5;

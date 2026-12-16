@@ -177,7 +177,7 @@ export function createTodayView({
     sim: null,
     simLoading: false,
     simError: null,
-    simParams: { qty: 2, compare: 1, availableDate: '' },
+    simParams: { qty: null, compare: 0, availableDate: '' },
     holdSim: null,
     holdLoading: false,
     holdError: null,
@@ -269,6 +269,10 @@ export function createTodayView({
   function selectedLine(decision = selectedDecision()) {
     if (!decision || decision.id !== 'candy-canes') return null;
     return (decision.options || []).find((item) => item.shipmentLineId === state.selectedLineId) || decision.line || null;
+  }
+
+  function recommendedQty(decision) {
+    return Math.min(decision.receipt?.minimumToClearAll || 1, selectedLine(decision)?.quantity || 1);
   }
 
   function rankedOptions(decision) {
@@ -521,7 +525,7 @@ export function createTodayView({
         availableDate: inputs.draft?.availableDate || state.data?.context?.pickDay || '',
       };
       state.simParams = {
-        qty: Number(inputs.sim?.qty) || 2,
+        qty: Number(inputs.sim?.qty) || recommendedQty(decision),
         compare: Number(inputs.sim?.compare) || 0,
         availableDate: inputs.sim?.availableDate || state.data?.context?.pickDay || '',
       };
@@ -623,7 +627,7 @@ export function createTodayView({
     state.sim = null;
     state.simError = null;
     state.simLoading = false;
-    state.simParams = { qty: 2, compare: 1, availableDate: '' };
+    state.simParams = { qty: null, compare: 0, availableDate: '' };
     state.holdSim = null;
     state.holdError = null;
     state.holdLoading = false;
@@ -695,8 +699,8 @@ export function createTodayView({
           availableDate: state.draftParams.availableDate || data.context.pickDay,
         };
         state.simParams = {
-          qty: state.simParams.qty || 2,
-          compare: state.simParams.compare ?? 1,
+          qty: state.simParams.qty || recommendedQty(decision),
+          compare: state.simParams.compare ?? 0,
           availableDate: state.simParams.availableDate || data.context.pickDay,
         };
       }
@@ -1346,6 +1350,7 @@ export function createTodayView({
         ${target ? `<p class="today-test-target">
           <strong>#${formatInt(target.rank)} ${escapeHtml(target.customerName)}</strong> · due ${escapeHtml(target.committedShipDate)}
           ${line.minimumQualifiedQty != null ? `<span> · ${formatInt(line.minimumQualifiedQty)} ${line.minimumQualifiedQty === 1 ? 'unit' : 'units'} needed by pick day</span>` : ''}
+          ${line.minimumQualifiedQty === 2 && line.quantity >= 2 ? `<button type="button" class="today-link" data-action="test-order" ${state.simLoading ? 'disabled' : ''}>${tr(`Test order #${formatInt(target.rank)} · 1 vs 2 units`, `试算订单 #${formatInt(target.rank)} · 1 份与 2 份对比`)}</button>` : ''}
         </p>` : ''}
         ${renderSimResult(decision, line)}
       </div>
@@ -2546,6 +2551,12 @@ export function createTodayView({
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
+      return;
+    }
+    if (action === 'test-order') {
+      panel.querySelector('#today-sim-qty').value = '2';
+      panel.querySelector('#today-sim-compare').value = '1';
+      runSimulation();
       return;
     }
     if (action === 'simulate') {

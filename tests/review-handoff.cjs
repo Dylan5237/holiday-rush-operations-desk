@@ -69,8 +69,15 @@ async function run(browser) {
     assert.match(await at('.today-recommendation').innerText(), /Cocoa Ridge Chocolatiers for 50 units/);
     await act('review-start');
     assert.match(await at('.today-test-target').innerText(), /#92 Main Street Market.*2 units needed by pick day/s);
-    assert.equal(await value('#today-sim-qty'), '2');
+    assert.equal(await value('#today-sim-qty'), '50');
+    assert.equal(await value('#today-sim-compare'), '0');
     await primary('review-simulate');
+    await at('.today-sim-metrics:has-text("117 → 140")').waitFor();
+    assert.equal(await page.locator('.today-partial').count(), 0);
+    await act('test-order');
+    await at('.today-sim-metrics:has-text("118 → 118")').waitFor();
+    assert.equal(await value('#today-sim-qty'), '2');
+    assert.equal(await value('#today-sim-compare'), '1');
     assert.match(await at('.today-partial').innerText(), /2 of 50 units/);
     await primary('review-to-draft');
     await at('#today-draft-body').waitFor();

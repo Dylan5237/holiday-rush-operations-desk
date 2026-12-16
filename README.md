@@ -2,7 +2,7 @@
 
 **TL;DR** — On Monday morning, Sam has 140 orders due and can fill 117. The other 23 need the same ingredient. Start in **Warehouse Overview** to see who is waiting, which supplier to call and what to inspect. **Open joint plan** shows what happens if the shipment arrives and quality control holds a second ingredient. All four contest tasks and the planner work locally without an AI key.
 
-[Open the live SCO demo](https://43.139.159.100/holiday-rush/) · [Download v0.6.0](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/tag/v0.6.0) · [Open Exchange](https://openexchange.intersystems.com/package/Holiday-Rush-AI-Operations-Desk-1) · [Watch Morning Review in v0.5.0](https://www.youtube.com/watch?v=sep1cCbBQwA)
+[Open the live SCO demo](https://43.139.159.100/holiday-rush/) · [Watch the v0.6.0 demo · Which orders can we fill?](https://www.youtube.com/watch?v=w3Rcw6BL3_g) · [Download v0.6.0](https://github.com/Dylan5237/holiday-rush-operations-desk/releases/tag/v0.6.0) · [Open Exchange](https://openexchange.intersystems.com/package/Holiday-Rush-AI-Operations-Desk-1)
 
 ![Monday morning in Warehouse Overview. The shipment, blocked customers, inspection, shelf life and supplier performance are visible together.](https://raw.githubusercontent.com/Dylan5237/holiday-rush-operations-desk/v0.6.0/docs/warehouse-0.6.0.png)
 
@@ -84,7 +84,7 @@ A plus indicates submitted evidence. The organizers determine eligibility. Links
 | Complete the Survey | [Official SCO contest survey](https://forms.cloud.microsoft/r/AGuRKF5Jpn) completed and submitted on December 9, 2026. | + |
 | First Article on Developer Community | [From Data to Decisions](https://community.intersystems.com/post/data-decisions-ai-native-supply-chain-operations-desk-intersystems-sco) · [中文版](https://cn.community.intersystems.com/node/591493). Business walkthrough and allocation trade-offs. | + |
 | Second Article on Developer Community | [Beyond Q&A](https://community.intersystems.com/post/beyond-qa-building-tool-calling-supply-chain-decision-agent-intersystems-sco). Tool calls, bounded context and evidence checks. | + |
-| Video | [0.5.0 walkthrough](https://www.youtube.com/watch?v=sep1cCbBQwA) (4:01, English narration, English and Simplified Chinese subtitles). Morning Review, two live supplier questions, a changed shipment and the native SCO records. | + |
+| Video | [Which orders can we fill?](https://www.youtube.com/watch?v=w3Rcw6BL3_g) (v0.6.0, under four minutes, English narration and captions). Follow the four contest tasks in the public demo, compare customer commitments at 2:12 and ask for the minimum delivery at 2:49. | + |
 
 ## License
 

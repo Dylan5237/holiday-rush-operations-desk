@@ -37,10 +37,14 @@ def check_contention(owner, reader, other, approval, withdraw_other):
             assert result["state"] == "confirmed" and result["approval"] == approval
         return {"state": result["state"], "ms": round(1000 * (time.monotonic() - started))}
 
-    # Let the single-address edge burst allowance refill after the access checks.
-    time.sleep(2)
+    # shift.conf permits four requests per second with a burst of 13. Reserve
+    # that burst for the simultaneous requests only, then let it drain before
+    # asserting access errors. A gateway 429 must never count as a 403.
+    burst_seconds = 13 / 4 + 0.1
+    time.sleep(burst_seconds)
     with ThreadPoolExecutor(13) as pool:
         rows = list(pool.map(run, range(13)))
+    time.sleep(burst_seconds)
     return {"simultaneousChecks": 12, "checks": rows[:-1], "otherWithdrawal": rows[-1]}
 
 
@@ -51,7 +55,16 @@ def verify(port, certificate, parallel=False):
     tls = ssl.create_default_context(cafile=certificate)
     desk = Api(load_csv(Path(".local/official-template/dataset")), None, "official-csv")
 
+    last_serial = 0.0
+
     def request(body=None, expected=200, path=SHIFT, extra=None):
+        nonlocal last_serial
+        if path == SHIFT and threading.current_thread() is threading.main_thread():
+            # Pace serial checks on fast machines. Keep worker races simultaneous.
+            delay = last_serial + 0.26 - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+            last_serial = time.monotonic()
         headers = {"Origin": origin, "Content-Type": "application/json", "X-HR-Shift": "1", **(extra or {})}
         req = Request(origin + path, None if body is None else json.dumps(body).encode(), headers)
         try:

@@ -146,11 +146,14 @@ def _receipt_tradeoff(dispatch, line, pick_day, lot, shortfall):
             "lost": [key for key in dispatch.ids if key in received and key not in current],
             "gained": [key for key in dispatch.ids if key in current and key not in received],
         }
+    else:
+        received, _ = dispatch.allocate(dispatch.supply(receipt, recommended))
     return {
         "target": _order_brief(target_row),
         "scenarios": [one, two, full],
         "minimumToClearAll": minimum,
         "recommendedQty": recommended,
+        "recommendedReady": len(received),
         "withHold": preview,
         "fullReady": full["ready"],
         "blocked": len(dispatch.ids) - len(dispatch.baseline),

@@ -33,7 +33,7 @@ const VIEW_META = {
 };
 
 const state = {
-  activeView: 'brief',
+  activeView: 'overview',
   pickDay: '2026-12-14',
   weatherMode: 'demo',
   context: null,
@@ -157,7 +157,7 @@ function routeForView(viewId, params = {}) {
 function parseRoute() {
   const raw = window.location.hash.replace(/^#\/?/, '');
   const [pathPart, queryPart] = raw.split('?');
-  const view = VIEW_META[pathPart] ? pathPart : 'brief';
+  const view = Object.hasOwn(VIEW_META, pathPart) ? pathPart : 'overview';
   return { view, params: new URLSearchParams(queryPart || '') };
 }
 

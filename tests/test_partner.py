@@ -138,6 +138,7 @@ class PartnerTest(unittest.TestCase):
                 self.assertEqual(preview["holdLotId"], case["holdLotId"])
                 self.assertEqual(preview["availableDate"], day)
                 result = decide(self.api, case)
+                self.assertEqual(today["decisions"][0]["receipt"]["recommendedReady"], len(result["basis"]["receipt"]))
                 self.assertEqual(preview["receiptReady"], len(result["basis"]["receipt"]))
                 self.assertEqual(preview["ready"], len(result["basis"]["current"]))
                 self.assertEqual(preview["lost"], result["holdImpact"]["lost"])

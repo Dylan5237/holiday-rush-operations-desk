@@ -48,15 +48,15 @@ function followUp({ dispatch, context }, chase, unavailable) {
   const { line, receipt } = chase;
   const candidates = chase.options.filter(row => row.itemId === line.itemId);
   const late = candidates.filter(row => row.etaPastSnapshot).length;
-  const remaining = dispatch.dueOrders - receipt.fullReady;
+  const remaining = dispatch.dueOrders - receipt.recommendedReady;
   const qty = count(receipt.recommendedQty);
-  const ready = count(receipt.fullReady);
+  const ready = count(receipt.recommendedReady);
   const ask = tr(`Ask ${esc(line.supplierName)} for ${qty} units`, `向 ${esc(line.supplierName)} 催货 ${qty} 件`);
   const effect = remaining
-    ? tr(`Full delivery by ${date(context.pickDay)} would still leave ${count(remaining)} orders blocked.`,
-         `即使最迟于 ${date(context.pickDay)} 全部到货，仍有 ${count(remaining)} 单受阻。`)
-    : tr(`Eligible stock by ${date(context.pickDay)} covers all ${ready} orders before any hold.`,
-         `合格物料最迟于 ${date(context.pickDay)} 到齐且无暂扣，全部 ${ready} 单可履约。`);
+    ? tr(`Even if ${qty} eligible units arrive by ${date(context.pickDay)}, ${count(remaining)} orders remain blocked.`,
+         `即使 ${qty} 件合格物料最迟于 ${date(context.pickDay)} 到仓，仍有 ${count(remaining)} 单受阻。`)
+    : tr(`If ${qty} eligible units arrive by ${date(context.pickDay)}, all ${ready} orders can be filled before any hold.`,
+         `若 ${qty} 件合格物料最迟于 ${date(context.pickDay)} 到仓且无暂扣，全部 ${ready} 单可履约。`);
   const source = tr(`${count(line.quantity)} in transit`, `在途 ${count(line.quantity)} 件`)
     + (line.eta ? ` · ETA ${date(line.eta)}` : '');
   return `

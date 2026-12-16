@@ -33,19 +33,19 @@
 
       <nav class="side-group" aria-label="Operations views">
         <div class="side-label">Operations workspace</div>
-        <button type="button" class="side-item" data-view="brief" aria-current="page">
-          <span class="side-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/></svg>
-          </span>
-          <span class="side-item-label">Today</span>
-          <span class="side-badge" data-badge="brief"></span>
-        </button>
-        <button type="button" class="side-item" data-view="overview">
+        <button type="button" class="side-item" data-view="overview" aria-current="page">
           <span class="side-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
           </span>
           <span class="side-item-label">Warehouse Overview</span>
           <span class="side-badge" data-badge="overview"></span>
+        </button>
+        <button type="button" class="side-item" data-view="brief">
+          <span class="side-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/></svg>
+          </span>
+          <span class="side-item-label">Today</span>
+          <span class="side-badge" data-badge="brief"></span>
         </button>
         <button type="button" class="side-item" data-view="dispatch">
           <span class="side-icon" aria-hidden="true">
@@ -105,8 +105,8 @@
         <button type="button" class="btn-icon mobile-nav-trigger" id="btn-mobile-nav" aria-label="Open navigation" aria-expanded="false" aria-controls="side-nav">☰</button>
 
         <div class="view-heading">
-          <h1 class="view-title" id="view-title">Today</h1>
-          <p class="view-subtitle" id="view-subtitle">Decision workspace</p>
+          <h1 class="view-title" id="view-title">Warehouse Overview</h1>
+          <p class="view-subtitle" id="view-subtitle">Dispatch, stock and quality checks</p>
         </div>
 
         <div class="scenario-bar" role="group" aria-label="Business dates and weather basis">
@@ -201,12 +201,12 @@
           </div>
           <noscript><p class="boot-splash-noscript">JavaScript is required to load the workspace.</p></noscript>
         </div>
-        <section id="panel-brief" class="view-panel" data-view-panel="brief" aria-label="Today decision workspace"></section>
+        <section id="panel-brief" class="view-panel" data-view-panel="brief" aria-label="Today decision workspace" hidden></section>
         <section id="panel-dispatch" class="view-panel" data-view-panel="dispatch" aria-label="Monday Dispatch" hidden></section>
         <section id="panel-fefo" class="view-panel" data-view-panel="fefo" aria-label="FEFO Lot Picker" hidden></section>
         <section id="panel-suppliers" class="view-panel" data-view-panel="suppliers" aria-label="Suppliers and OTD" hidden></section>
         <section id="panel-humidity" class="view-panel" data-view-panel="humidity" aria-label="Humidity and Alerts" hidden></section>
-        <section id="panel-overview" class="view-panel" data-view-panel="overview" aria-label="Warehouse Overview" hidden></section>
+        <section id="panel-overview" class="view-panel" data-view-panel="overview" aria-label="Warehouse Overview"></section>
         <section id="panel-actions" class="view-panel" data-view-panel="actions" aria-label="Action Kit" hidden></section>
       </main>
     </div>

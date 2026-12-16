@@ -36,7 +36,9 @@ async function warehouse(browser) {
     const health = page.waitForResponse(r => r.url().endsWith('/health'));
     const baseline = page.waitForResponse(r => r.url().includes('/warehouse/overview?'));
     const partner = page.waitForResponse(r => r.url().includes('/partner/today?'));
-    await page.goto(root + '#/overview');
+    await page.goto(root);
+    await at('[data-view="overview"][aria-current="page"]').waitFor();
+    assert.equal(new URL(page.url()).hash, '#/overview');
     const report = await (await baseline).json();
     const data = await (await partner).json();
     const gateway = (await health).headers()['x-hr-local-gateway'];
@@ -45,6 +47,7 @@ async function warehouse(browser) {
     assert.match(await text('.wh-ring'), /117\s*of 140 ready/);
     assert.match(await text('.wh-next'), /Cocoa Ridge Chocolatiers for 50 units/);
     assert.match(await text('.wh-next'), /4 of 10 lines past ETA/);
+    assert.match(await text('.wh-next'), /If 50 eligible units arrive by Dec 14, all 140 orders can be filled before any hold/);
     assert.match(await text('.wh-if'), /9 orders lose coverage/);
     assert.equal(await text('[data-badge="suppliers"]'), '59.6%');
     assert.match(await text('.wh-life'), /65 of 120 lots \(54\.2%\)/);
@@ -58,6 +61,7 @@ async function warehouse(browser) {
     assert.match(await text('.wh-references'),/38 forecast rows and 24 reorder thresholds/);
     await click('[data-language-toggle]');
     await check('.wh-hero','拐杖糖');
+    await check('.wh-next','50 件合格物料');
     await check('#side-source-text','SCO 已连接');
     assert.match(await text('.wh-if'), /9 单失去覆盖/);
     assert.equal(await at('.wh-references').evaluate(el=>el.open),true);
@@ -136,7 +140,9 @@ async function warehouse(browser) {
       await check('.wh-if',day === 11 ? '97 still ready · same orders' : '→ ' + ready + ' ready');
     }
     await check('.wh-gaps','28 short');
-    await check('.wh-action','12 orders blocked');
+    await check('.wh-action','Even if 104 eligible units arrive by Dec 18, 12 orders remain blocked.');
+    assert.doesNotMatch(await text('.wh-action'), /Full delivery/);
+    await check('.wh-cta','440 in transit');
     await click(button('chase'));
     await check('.today-ws-head','51 orders blocked across 2 shortages');
     await check('.today-impact','169');
@@ -205,6 +211,13 @@ async function warehouse(browser) {
     await click(button('retry-chase'));
     await check('.wh-if','140 → 131');
     note('Rapid date changes, independent request failures, no stale guidance and retry');
+    // Link and history navigation must still open Today directly and return to the overview.
+    await page.goto(root + '#/brief');
+    await at('#panel-brief .today-ws-head').waitFor();
+    await page.goBack();
+    await at('#panel-overview .wh-next').waitFor();
+    await page.reload();
+    await check('.wh-if', '140 → 131');
     assert.deepEqual(errors,[]);
   } finally {
     await ctx.close();

@@ -16,7 +16,7 @@ The Today workspace makes the following requests under the same API prefix.
 
 | Route | Inputs | Result |
 | --- | --- | --- |
-| `GET /partner/today` | Query parameters `pickDay=2026-12-14&weatherMode=demo` | Deterministic context, situation, ranked decision cards, evidence and available drafts. `situation.bottlenecks` lists every material gap. The chase card’s `receipt.recommendedQty` is a proposed amount, even when `minimumToClearAll` is null. `receipt.withHold` compares that eligible arrival with and without the specified lot, including the IDs losing and gaining coverage in promise order. It excludes policy optimization and any extra supply. |
+| `GET /partner/today` | Query parameters `pickDay=2026-12-14&weatherMode=demo` | Deterministic context, situation, ranked decision cards, evidence and available drafts. `situation.bottlenecks` lists every material gap. The chase card’s `receipt.recommendedQty` is a proposed amount, even when `minimumToClearAll` is null. `recommendedReady` counts complete orders at that amount. `fullReady` uses the entire line. `receipt.withHold` compares that eligible arrival with and without the specified lot, including the IDs losing and gaining coverage in promise order. It excludes policy optimization and any extra supply. |
 | `POST /partner/artifact` | JSON with `kind`, `params`, `pickDay`, `weatherMode` | A generated draft with source links. Valid kinds are `standup-brief`, `chase-message`, `hold-notice`, `customer-impact` and `policy-memo`. |
 | `POST /partner/ask` | JSON with `question`, `pickDay`, `weatherMode`, optional `sessionId` and `focus` | A context-aware live answer when configured. Without a live model the partner returns `mode: disabled`. The UI offers deterministic tool queries separately. |
 
